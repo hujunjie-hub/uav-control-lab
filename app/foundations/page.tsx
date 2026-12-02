@@ -38,6 +38,10 @@ export default function FoundationsPage() {
           <div><span className="concept-number">C</span><h3>概率与统计</h3><p>用于理解噪声、参数估计、不确定度、残差和独立验证。</p></div>
           <div><span className="concept-number">D</span><h3>最优化</h3><p>用于在目标与约束之间寻找最合适的控制序列。</p></div>
         </div>
+        <div className="two-col-grid">
+          <MathBlock label="随机模型中的两类噪声" formula={String.raw`\mathbf{x}_{k+1}=f(\mathbf{x}_k,\mathbf{u}_k)+\mathbf{w}_k,\qquad \mathbf{y}_k=h(\mathbf{x}_k)+\mathbf{v}_k`} note="w：过程噪声，影响系统状态如何演化；v：测量噪声，影响我们观察到什么。二者进入模型的位置不同，统计特性也应分别估计。" />
+          <MathBlock label="优化问题的基本语言" formula={String.raw`\min_{\mathbf{z}}\ J(\mathbf{z})\qquad\text{s.t.}\quad g(\mathbf{z})\leq0,\quad h(\mathbf{z})=0`} note="z：待选择的决策变量；J：希望最小化的目标；g、h：不等式和等式约束。后续 KKT、QP 和 MPC 都围绕这三个对象展开。" />
+        </div>
       </section>
       <section className="panel" id="system-description">
         <div className="panel-heading"><div><div className="eyebrow">01 / SYSTEM ABSTRACTION</div><h2>二、先把一个物理对象描述清楚</h2></div><Compass size={19} /></div>
