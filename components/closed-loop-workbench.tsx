@@ -583,6 +583,7 @@ export function ClosedLoopWorkbench() {
     { type: "scatter", mode: "lines", name: "北向 N", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.position_ned_m[0])] },
     { type: "scatter", mode: "lines", name: "东向 E", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.position_ned_m[1])] },
     { type: "scatter", mode: "lines", name: "地向 D", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.position_ned_m[2])] },
+    { type: "scatter", mode: "lines", name: "测量北向 N（含噪声）", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.measured_position_ned_m[0])], line: { dash: "dot" } },
   ];
   const motorData: Data[] = [0, 1, 2, 3].map((motor) => ({
     type: "scatter",
@@ -753,7 +754,7 @@ export function ClosedLoopWorkbench() {
             {sessions.map((session) => (
               <div className="closed-loop-session-row" key={session.id}>
                 <div><strong>{session.id}</strong><small>{new Date(session.createdAt).toLocaleString()} · {session.modelVersion.id}</small><span className="tiny-tag">{session.status === "completed" ? "完成" : session.status === "stopped" ? "手动停止" : session.status === "infeasible" ? "不可行" : "异常终止"}</span>{session.failureMessage && <small>{session.failureMessage}</small>}</div>
-                <div className="closed-loop-session-metrics"><span>{session.summary.steps} 周期</span><span>终点误差 {session.summary.finalDistance.toFixed(3)} m</span><span>{session.summary.totalSolverTimeMs.toFixed(1)} ms 求解累计</span></div>
+                <div className="closed-loop-session-metrics"><span>{session.summary.steps} 周期</span><span>终点误差 {session.summary.finalDistance.toFixed(3)} m</span><span>{session.summary.totalSolverTimeMs.toFixed(1)} ms 求解累计</span><span>{session.summary.solverFailures} 次求解失败</span></div>
                 <div className="closed-loop-session-actions">
                   <button className="ghost-button" onClick={() => loadSession(session)}><History size={12} />回放</button>
                   <button className="icon-button" title="导出 JSON" aria-label={"导出 " + session.id} onClick={() => exportSessionJson(session)}><Download size={13} /></button>
