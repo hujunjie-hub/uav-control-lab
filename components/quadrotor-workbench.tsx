@@ -394,7 +394,7 @@ export function QuadrotorWorkbench() {
         <span className="tiny-tag">Rigid body · 4 motors · 17 states</span>
       </div>
       <p className="panel-intro">改变机体质量、惯量、初始姿态或四个电机指令，观察推力差如何产生机体力矩，并通过刚体动力学影响位置、速度和姿态。仿真由后端 RK4 积分，不是前端动画。</p>
-      <div className="quad-identified-model-import"><button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入最新推进系统辨识参数</button>{identifiedModelNotice && <span>{identifiedModelNotice}</span>}</div>
+      <div className="quad-identified-model-import"><button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入当前推进系统模型</button>{identifiedModelNotice && <span>{identifiedModelNotice}</span>}</div>
 
       <div className="quadrotor-frame-note">
         <div><strong>NED 世界系</strong><span>X 北 / Y 东 / Z 地</span></div>
