@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Atom, Clock3, GitCompareArrows, Sigma } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { LearningContext } from "@/components/learning-context";
+import { KnowledgeCheckpoints } from "@/components/knowledge-checkpoints";
 import { MathBlock } from "@/components/math-block";
 import { equationTraces } from "@/lib/equation-traces";
 import { DiscretizationLab } from "@/components/discretization-lab";
@@ -17,5 +18,6 @@ export default function DiscretizationPage() {
     <div className="callout"><strong>先分清两个问题</strong><span>系统辨识回答“模型参数是多少”；离散化回答“已知连续模型如何按采样周期更新”。ZOH 与 RK4 也不是简单比较谁更精确：ZOH 在线性模型和零阶保持假设下求采样点精确转移；RK4 是对一般微分方程进行数值积分。</span></div>
     <div id="discretization-lab"><DiscretizationLab /></div>
     <section className="panel"><div className="panel-heading"><div><div className="eyebrow">METHOD COMPARISON</div><h2>ZOH 与 RK4 的工程分工</h2></div><GitCompareArrows size={19} /></div><div className="table-wrap"><table><thead><tr><th>比较项</th><th>ZOH</th><th>RK4</th></tr></thead><tbody><tr><td>主要对象</td><td>线性连续状态空间模型</td><td>一般非线性微分方程</td></tr><tr><td>输入假设</td><td>采样周期内零阶保持</td><td>通常在积分子步内固定输入，需明确实现假设</td></tr><tr><td>结果性质</td><td>在模型与保持假设下采样点精确</td><td>有限步长下的数值近似</td></tr><tr><td>常见用途</td><td>线性 MPC、离散状态空间设计</td><td>非线性仿真、NMPC 预测模型</td></tr></tbody></table></div><div className="footnote"><Sigma size={14} /> RK4 专项工作台已提供四阶段中间值、步长细分、Euler/RK2/RK4 误差对比和观测收敛阶；高精度参考曲线使用细步长 RK4 数值积分。</div></section>
+    <KnowledgeCheckpoints stageIds={["05"]} />
   </>;
 }

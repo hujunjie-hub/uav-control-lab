@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BrainCircuit, Gauge, GitBranch, Scale, ShieldAlert } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { LearningContext } from "@/components/learning-context";
+import { KnowledgeCheckpoints } from "@/components/knowledge-checkpoints";
 import { MathBlock } from "@/components/math-block";
 import { equationTraces } from "@/lib/equation-traces";
 import { MpcWorkbench } from "@/components/mpc-workbench";
@@ -96,6 +97,7 @@ export default function MpcPage() {
         <section className="panel"><ShieldAlert size={18} /><h3>约束不可行与求解失败</h3><p>先检查冲突约束和模型假设，再考虑有物理意义的松弛变量或调整局部参考。教学仿真中若求解失败，则停止当前仿真步且不应用无效控制量。</p></section>
       </div>
       <div className="info-strip"><Gauge size={16} /><span>采样周期、预测时域、模型精度与求解计算量相互制约。增大 N 会增加预测范围，也会增加优化规模；不能只通过增加 N 来追求更高精度。</span></div>
+      <KnowledgeCheckpoints stageIds={["06", "07", "08"]} />
     </>
   );
 }

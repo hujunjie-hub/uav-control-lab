@@ -4,6 +4,7 @@ import { PageHeading } from "@/components/page-heading";
 import { MathBlock } from "@/components/math-block";
 import { equationTraces } from "@/lib/equation-traces";
 import { LearningContext } from "@/components/learning-context";
+import { KnowledgeCheckpoints } from "@/components/knowledge-checkpoints";
 
 export default function FoundationsPage() {
   return (
@@ -74,6 +75,7 @@ export default function FoundationsPage() {
         <p className="panel-intro">现在已经知道状态、输入、输出、扰动、参数和坐标系分别是什么。接下来从力、力矩和运动学关系出发，推导四旋翼的平动、转动与电机动态。</p>
         <Link href="/models" className="primary-link">进入阶段 02：四旋翼物理建模 <ArrowRight size={15} /></Link>
       </section>
+      <KnowledgeCheckpoints stageIds={["00", "01"]} />
     </>
   );
 }

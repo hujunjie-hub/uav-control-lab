@@ -1,5 +1,6 @@
 import { PageHeading } from "@/components/page-heading";
 import { LearningContext } from "@/components/learning-context";
+import { KnowledgeCheckpoints } from "@/components/knowledge-checkpoints";
 import { ModelRegistry } from "@/components/model-registry";
 import { QuadrotorWorkbench } from "@/components/quadrotor-workbench";
 import { NewtonEulerLesson } from "@/components/derivation-lessons";
@@ -17,6 +18,7 @@ export default function ModelsPage() {
       <NewtonEulerLesson />
       <div id="quadrotor-simulator"><QuadrotorWorkbench /></div>
       <ModelRegistry />
+      <KnowledgeCheckpoints stageIds={["02"]} />
     </>
   );
 }

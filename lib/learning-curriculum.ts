@@ -11,6 +11,13 @@ export type CurriculumStage = {
   purpose: string;
   topics: CurriculumTopic[];
   output: string;
+  checkpoint: {
+    question: string;
+    options: string[];
+    correctIndex: number;
+    hint: string;
+    explanation: string;
+  };
   nextStep: string;
   continuation?: { label: string; href: string };
 };
@@ -44,6 +51,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "能够读懂状态方程、噪声模型和约束优化表达。",
+    "checkpoint": {
+      "question": "在连续状态方程 ẋ = f(x, u, t) 中，函数 f 的输出代表什么？",
+      "options": ["状态向量的变化率","传感器直接测量值","优化器求出的控制序列"],
+      "correctIndex": 0,
+      "hint": "注意等号左侧是 x 对时间的导数。",
+      "explanation": "f 根据当前状态、输入和时间返回状态变化率。给定初始状态和输入后，积分 ẋ 才能得到状态轨迹。"
+    },
     "nextStep": "用统一的数学语言定义研究对象、输入、输出和状态。"
   },
   {
@@ -74,6 +88,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "统一的系统边界图、变量表、单位和坐标约定。",
+    "checkpoint": {
+      "question": "真实状态 x 与传感器测量 y 应如何区分？",
+      "options": ["二者始终相等","y = h(x) + v，且可能只观测部分状态","y 是控制器主动施加的输入"],
+      "correctIndex": 1,
+      "hint": "考虑测量映射以及传感器噪声。",
+      "explanation": "x 是模型内部状态，y 是通过测量函数 h 得到的观测，并受到测量噪声 v 影响。测量值不一定等于真实状态。"
+    },
     "nextStep": "从力、力矩和运动学关系建立四旋翼物理模型。"
   },
   {
@@ -104,6 +125,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "带有假设、坐标约定和变量定义的连续时间非线性模型。",
+    "checkpoint": {
+      "question": "在本项目采用的 FRD 机体系中，四旋翼总推力沿哪个方向？",
+      "options": ["机体 +z 方向","机体 −z 方向","NED 世界系 +D 方向"],
+      "correctIndex": 1,
+      "hint": "FRD 的 D 轴正方向朝下，而旋翼推力使飞行器向上。",
+      "explanation": "FRD 的 z 轴向下为正，因此旋翼推力沿机体 −z。必须先用 body-to-NED 旋转矩阵变换到世界系，再与 NED 重力相加。"
+    },
     "nextStep": "分析模型在不同输入下如何响应，并理解局部线性近似。"
   },
   {
@@ -134,6 +162,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "能够解释动态响应，并得到一个有明确工作点的局部线性模型。",
+    "checkpoint": {
+      "question": "非线性模型在工作点附近线性化得到的 A、B 矩阵，通常在哪个范围内有效？",
+      "options": ["对所有状态和输入都精确","仅在选定工作点附近的小扰动范围","只在传感器无噪声时有效"],
+      "correctIndex": 1,
+      "hint": "线性化保留了一阶泰勒项，舍弃了高阶项。",
+      "explanation": "A 和 B 是动力学函数在工作点处的雅可比矩阵。偏离工作点越远，高阶非线性影响通常越明显，局部线性近似误差也可能增大。"
+    },
     "nextStep": "模型结构明确后，使用输入输出数据估计未知参数。"
   },
   {
@@ -164,6 +199,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "带数据来源、工况、参数不确定度和独立验证指标的模型版本。",
+    "checkpoint": {
+      "question": "当 ARX 最小二乘回归量中含有带测量噪声的上一时刻输出时，可能发生什么？",
+      "options": ["OLS 一定无偏，只要样本足够多","测量噪声进入解释变量，破坏外生性并造成偏差","只会增加计算时间，不影响估计"],
+      "correctIndex": 1,
+      "hint": "检查回归量是否与回归误差相关。",
+      "explanation": "测量噪声进入回归矩阵后，经典 OLS 外生性假设可能不成立。增加样本量不能保证消除误差变量偏差；可在工具变量满足相关性与外生性时考虑 IV/2SLS。"
+    },
     "nextStep": "把连续模型转换成数字计算与预测使用的离散模型。"
   },
   {
@@ -194,6 +236,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "具有明确采样假设、离散状态方程和误差评估的预测模型。",
+    "checkpoint": {
+      "question": "ZOH 与 RK4 的关键区别是什么？",
+      "options": ["ZOH 在线性系统且输入区间内保持常值时给出精确采样点转移；RK4 是一般微分方程的数值积分近似","RK4 会把非线性系统转换成线性系统","ZOH 不需要定义输入在采样区间内如何变化"],
+      "correctIndex": 0,
+      "hint": "一个是输入保持假设下的解析采样转移，另一个是数值积分方法。",
+      "explanation": "ZOH 的精确性依赖线性时不变模型和区间内常值输入假设；RK4 通过四个阶段斜率近似积分一般非线性状态方程，有限步长下仍有截断误差。"
+    },
     "nextStep": "在离散模型上建立有目标、有边界的数学优化问题。"
   },
   {
@@ -224,6 +273,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "能够从一个有约束的二次优化问题写出 QP，并解释求解结果。",
+    "checkpoint": {
+      "question": "KKT、QP 和数值求解器分别承担什么职责？",
+      "options": ["三者都是同一种优化算法","KKT 描述最优性条件，QP 是优化问题形式，求解器负责数值求解","QP 是传感器模型，KKT 是状态方程"],
+      "correctIndex": 1,
+      "hint": "区分数学条件、问题结构和计算实现。",
+      "explanation": "KKT 是带约束优化的一阶最优性条件；QP 是二次目标与线性约束构成的问题类型；OSQP、SLSQP 等求解器通过数值算法寻找解。"
+    },
     "nextStep": "把单次优化扩展成对未来多个采样点的预测控制。"
   },
   {
@@ -254,6 +310,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "可调参数、可观察预测序列和约束活动的一维线性 MPC 实验。",
+    "checkpoint": {
+      "question": "线性 MPC 为什么预测 N 步，却通常只执行当前最优序列的第一个控制量？",
+      "options": ["后续控制量没有参与优化","未来控制量帮助当前决策预见后果；执行一步后用新测量状态重新优化","因为预测模型只能计算一个控制量"],
+      "correctIndex": 1,
+      "hint": "把 N 步看作前瞻规划窗口，而不是一次性执行的开环命令。",
+      "explanation": "未来控制序列参与当前优化，帮助当前控制考虑未来状态、约束和代价；实际只执行首个输入，下一采样点再用最新状态滚动求解，以反馈修正模型误差和扰动。"
+    },
     "nextStep": "将线性预测模型替换为四旋翼非线性动力学，进入 NMPC。"
   },
   {
@@ -284,6 +347,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "能够检查四旋翼 NMPC 的预测节点、RK4 残差、约束和求解诊断。",
+    "checkpoint": {
+      "question": "在当前四旋翼 NMPC 求解链路中，RK4、多重打靶和 SQP 分别是什么？",
+      "options": ["三种可互换的积分器","RK4 负责数值积分，多重打靶把节点与动力学关系写成优化约束，SQP 迭代求解非线性规划","RK4 是求解器，多重打靶是传感器，SQP 是控制输入"],
+      "correctIndex": 1,
+      "hint": "它们位于模型推进、优化问题转录和数值求解三个不同层次。",
+      "explanation": "RK4 将连续动力学推进一个采样区间；多重打靶把未来状态节点作为决策变量并用动力学缺陷约束连接；SQP 在当前迭代点构造局部 QP 并更新决策变量。"
+    },
     "nextStep": "把控制器、被控对象、测量噪声和扰动放入同一个闭环实验。"
   },
   {
@@ -314,6 +384,13 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "可复现、可回放、可比较，并能解释误差来源的闭环仿真实验。",
+    "checkpoint": {
+      "question": "闭环 SIL 的一步预测误差与最终目标跟踪误差有什么区别？",
+      "options": ["二者是同一个量，只是画图方式不同","一步预测误差比较被控对象实际下一状态与控制器预测；跟踪误差比较实际状态与参考目标","一步预测误差只由求解器耗时决定"],
+      "correctIndex": 1,
+      "hint": "确认误差两端分别是什么状态或参考量。",
+      "explanation": "一步预测误差衡量模型对下一采样状态的预测准确性，可能包含测量噪声、模型失配、外部扰动和求解残差；跟踪误差衡量实际状态相对目标/参考的偏差。两者不能混为一谈。"
+    },
     "nextStep": "将实验结论沉淀为模型版本、知识卡片和下一轮待验证问题。",
     "continuation": {
       "label": "实验记录与知识沉淀",

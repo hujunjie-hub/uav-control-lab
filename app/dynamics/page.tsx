@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Activity, Sigma } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { LearningContext } from "@/components/learning-context";
+import { KnowledgeCheckpoints } from "@/components/knowledge-checkpoints";
 import { MathBlock } from "@/components/math-block";
 import { equationTraces } from "@/lib/equation-traces";
 
@@ -72,6 +73,7 @@ export default function DynamicsPage() {
         <p className="panel-intro">现在已经知道系统模型如何描述动态响应，也理解了局部线性模型从哪里来。下一阶段研究：当模型结构已知、参数未知时，如何设计激励并用含噪测量数据估计参数。</p>
         <Link href="/identification" className="primary-link">进入阶段 04：系统辨识与统计验证 <ArrowRight size={15} /></Link>
       </section>
+      <KnowledgeCheckpoints stageIds={["03"]} />
     </>
   );
 }

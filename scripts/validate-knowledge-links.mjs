@@ -62,6 +62,15 @@ const stageIds = [...curriculum.matchAll(/"id": "(\d+)"/g)].map((match) => match
 const stageIdSet = new Set(stageIds);
 if (stageIds.length !== stageIdSet.size) errors.push("Curriculum stage IDs are not unique.");
 if (stageRecords.length !== stageIds.length) errors.push("Every curriculum stage must define prerequisiteStageIds.");
+const checkpointRecords = [...curriculum.matchAll(/"checkpoint": \{\s*"question": "([^"]+)",\s*"options": \[([^\]]+)\],\s*"correctIndex": (\d+),\s*"hint": "([^"]+)",\s*"explanation": "([^"]+)"\s*\}/g)];
+if (checkpointRecords.length !== stageIds.length) errors.push("Every curriculum stage must define one complete knowledge checkpoint.");
+for (const checkpoint of checkpointRecords) {
+  const options = [...checkpoint[2].matchAll(/"([^"]+)"/g)].map((item) => item[1]);
+  const correctIndex = Number(checkpoint[3]);
+  if (options.length < 2 || correctIndex < 0 || correctIndex >= options.length) {
+    errors.push("A knowledge checkpoint has an invalid option list or correctIndex.");
+  }
+}
 const stageOrder = new Map(stageIds.map((id, index) => [id, index]));
 for (const stage of stageRecords) {
   if (new Set(stage.prerequisites).size !== stage.prerequisites.length) {
@@ -75,6 +84,10 @@ for (const stage of stageRecords) {
     }
   }
 }
+const checkpointComponent = read("components/knowledge-checkpoints.tsx");
+if (!checkpointComponent.includes("stage.checkpoint") || !checkpointComponent.includes("correctIndex")) {
+  errors.push("KnowledgeCheckpoints must render question data from the curriculum source.");
+}
 const learningPages = [
   "app/foundations/page.tsx",
   "app/models/page.tsx",
@@ -87,14 +100,19 @@ const learningPages = [
 const boundStageIds = [];
 for (const path of learningPages) {
   const source = read(path);
-  const contexts = [...source.matchAll(/<LearningContext\s+stageIds=\{\[([^\]]+)\]\}\s*\/>/g)];
+  const contexts = [...source.matchAll(/<LearningContext\\s+stageIds=\\{\\[([^\\]]+)\\]\\}\\s*\\/>/g)];
+  const checkpoints = [...source.matchAll(/<KnowledgeCheckpoints\\s+stageIds=\\{\\[([^\\]]+)\\]\\}\\s*\\/>/g)];
   if (contexts.length !== 1) errors.push(`${path}: expected exactly one curriculum-bound LearningContext.`);
+  if (checkpoints.length !== 1) errors.push(`${path}: expected exactly one stage-bound KnowledgeCheckpoints component.`);
   for (const context of contexts) {
     for (const match of context[1].matchAll(/"([^"]+)"/g)) {
       const id = match[1];
       boundStageIds.push(id);
       if (!stageIdSet.has(id)) errors.push(`${path}: unknown curriculum stage ID "${id}".`);
     }
+  }
+  if (contexts.length === 1 && checkpoints.length === 1 && contexts[0][1] !== checkpoints[0][1]) {
+    errors.push(`${path}: LearningContext and KnowledgeCheckpoints stage IDs do not match.`);
   }
   if (/<LearningContext\b(?!\s+stageIds=)/.test(source)) {
     errors.push(`${path}: legacy manually-authored LearningContext metadata remains.`);

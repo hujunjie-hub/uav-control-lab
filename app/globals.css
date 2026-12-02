@@ -636,3 +636,35 @@
 .phase-prerequisite-links a:hover,.learning-context-prerequisite-links a:hover{border-color:#4e827d;color:#d0fff4}
 .phase-prerequisite small,.learning-context-prerequisites small{display:block;margin-top:7px;color:#8298aa;font-size:8px;line-height:1.55}
 .learning-context-prerequisites>strong{font-size:9px;color:#a7b8c8;font-weight:500}
+
+
+.knowledge-checkpoints{margin-top:18px}
+.knowledge-checkpoint-list{display:grid;gap:8px}
+.knowledge-checkpoint{border:1px solid #2b4155;border-radius:7px;background:#101d2b;overflow:hidden}
+.knowledge-checkpoint>summary{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 13px;cursor:pointer;list-style:none}
+.knowledge-checkpoint>summary::-webkit-details-marker{display:none}
+.knowledge-checkpoint-stage{display:grid;place-items:center;width:27px;height:27px;border-radius:6px;background:#1a3040;color:#a8d9d0;font:9px var(--mono)}
+.knowledge-checkpoint>summary strong{font-size:10px;color:#c1d0dc;font-weight:600}
+.knowledge-checkpoint-summary-state{font-size:8px;color:#7f9aaa}
+.knowledge-checkpoint-body{padding:12px 14px 14px;border-top:1px solid #26394c}
+.knowledge-checkpoint-body fieldset{display:grid;gap:7px;min-width:0;border:0;padding:0;margin:0}
+.knowledge-checkpoint-body legend{padding:0 0 9px;color:#d0dce6;font-size:10px;font-weight:600;line-height:1.65}
+.knowledge-checkpoint-option{display:flex;align-items:flex-start;gap:9px;padding:9px 10px;border:1px solid #293e52;border-radius:6px;background:#142235;color:#9dafbf;font-size:9px;line-height:1.55;cursor:pointer}
+.knowledge-checkpoint-option.is-selected{border-color:#4c7d79;background:#172f36;color:#c5e7e0}
+.knowledge-checkpoint-option input{margin:2px 0 0;accent-color:#8acfc2;flex:0 0 auto}
+.knowledge-checkpoint-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.knowledge-checkpoint-actions button{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:6px 10px;font-size:8px}
+.knowledge-checkpoint-actions button:disabled{opacity:.45;cursor:not-allowed}
+.knowledge-checkpoint-hint{display:flex;align-items:flex-start;gap:7px;margin-top:10px;padding:9px 10px;border-left:2px solid #779dba;background:#15283a;color:#a9c4d8;font-size:9px;line-height:1.6}
+.knowledge-checkpoint-feedback{margin-top:10px;padding:10px 11px;border-radius:6px;background:#172a36;border:1px solid #36566a}
+.knowledge-checkpoint-feedback strong{font-size:9px;color:#c3d8e4}
+.knowledge-checkpoint-feedback p,.knowledge-checkpoint-feedback span{display:block;margin:5px 0 0;color:#9fb1bf;font-size:9px;line-height:1.65}
+.knowledge-checkpoint-feedback.is-correct{background:#132a28;border-color:#37655b}
+.knowledge-checkpoint-feedback.is-correct strong{color:#a6ded0}
+.knowledge-checkpoint-feedback.is-retry{background:#2a241b;border-color:#685337}
+.knowledge-checkpoint-feedback.is-retry strong{color:#e0c493}
+.knowledge-checkpoint-footnote{display:flex;align-items:center;gap:7px;margin-top:11px;color:#71899b;font-size:8px;line-height:1.5}
+@media(max-width:640px){
+  .knowledge-checkpoint>summary{grid-template-columns:28px minmax(0,1fr);gap:8px}
+  .knowledge-checkpoint-summary-state{grid-column:2}
+}

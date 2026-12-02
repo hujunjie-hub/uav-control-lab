@@ -178,6 +178,17 @@
 
 **Interpretation:** the course is still presented in a progressive order, but the dependency graph is no longer assumed to be a simple chain. For example, NMPC explicitly consumes physical modelling, numerical integration, and linear MPC rather than only the immediately preceding chapter.
 
+## Phase 5.7 — Progressive knowledge checkpoints (implemented)
+
+- [x] Add one concept checkpoint to each of the ten curriculum stages.
+- [x] Keep question, answer options, correct index, hint, and explanation in the curriculum source.
+- [x] Render stage-specific checkpoints at the end of each learning page; multi-stage pages expose each included stage's checkpoint.
+- [x] Support answer selection, hint reveal, answer checking, explanation feedback, and retry without interrupting the main experiment flow.
+- [x] Keep checkpoint results local to the current page session; do not imply persistent mastery or certification.
+- [x] Validate checkpoint coverage, option counts, answer indices, and page/stage alignment in CI.
+
+**Teaching rule:** a correct option is not enough. Every checkpoint explains why the answer follows from the model assumptions and why common alternatives are incorrect.
+
 ## Remaining Phase 5 audit
 
 - [ ] Continue chapter-by-chapter equation coverage beyond the five priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.

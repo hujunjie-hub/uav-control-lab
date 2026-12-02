@@ -1,5 +1,6 @@
 import { PageHeading } from "@/components/page-heading";
 import { LearningContext } from "@/components/learning-context";
+import { KnowledgeCheckpoints } from "@/components/knowledge-checkpoints";
 import { ClosedLoopWorkbench } from "@/components/closed-loop-workbench";
 
 export default function WorkspacePage() {
@@ -27,6 +28,7 @@ export default function WorkspacePage() {
         <span>控制器使用名义模型求解；被控仿真模型可以单独设置质量、惯量、推进参数偏差和外力扰动；测量噪声单独作用于反馈测量。通过对比预测状态、测量状态和实际仿真状态，定位误差来源。</span>
       </div>
       <ClosedLoopWorkbench />
+      <KnowledgeCheckpoints stageIds={["09"]} />
     </>
   );
 }
