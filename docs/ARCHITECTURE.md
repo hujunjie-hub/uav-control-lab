@@ -97,3 +97,12 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Each derivation separates static mathematical reasoning from a client-side workbench. The workbench must recompute all displayed intermediate values from the current controls.
 - Synthetic data and local numeric examples must be labelled; a derivation workbench is not evidence of measured aircraft behaviour.
 - See [DERIVATION_TRACEABILITY.md](DERIVATION_TRACEABILITY.md) for the trace contract, shared conventions, coverage, and remaining audit work.
+
+
+## Live-linked simulation presentation
+
+- The shared workbench presentation uses a split control/visualization surface with consistent range-slider styling, readable live values, dark chart surfaces, and a responsive single-column fallback.
+- Lightweight deterministic previews are derived directly from current React state: the first/second-order response curves, ZOH/RK4 comparison, ARX least-squares preview, propulsion-bench raw signal generation, Lagrange geometry, and quadrotor instantaneous force/torque preview.
+- The linear MPC preview debounces parameter changes before requesting a new QP solution. The full quadrotor RK4, nonlinear SQP, and closed-loop SIL solvers remain explicit actions; their live geometry previews are not presented as solver output.
+- NMPC and closed-loop target plots update as the reference coordinates move. Their displayed trajectories and solver diagnostics are only populated by actual solver/SIL runs.
+- Detailed interaction rules and acceptance checks live in [INTERACTIVE_SIMULATION_DESIGN.md](INTERACTIVE_SIMULATION_DESIGN.md).

@@ -212,3 +212,19 @@
 ## Acceptance principle
 
 A module is complete only when the learner can explain the underlying idea, follow the derivation, identify every important variable, change meaningful inputs, observe synchronized numerical and visual consequences, reproduce the experiment, inspect diagnostics, and explain limitations. Numerical algorithms require automated tests before they are marked complete. Teaching clarity and interaction quality take priority over hardware integration.
+
+## Phase 7 — Live-linked visual simulation system (implemented baseline)
+
+- [x] Establish a shared split-panel layout and range-slider visual language across existing workbenches.
+- [x] Add a 3D Lagrange geometry experiment with objective switching, a movable feasible point, gradient vectors, multiplier projection, and boundary extrema.
+- [x] Add live first-/second-order time-response curves with steady-state, overshoot, and time-scale metrics.
+- [x] Convert the linear ZOH/RK4 comparison to deterministic client-side live recomputation using the closed-form ZOH matrices for this linear model; report position and velocity errors separately with their own units.
+- [x] Add an immediate local ARX least-squares preview for excitation/noise changes while preserving the explicit FastAPI run and saved-run workflow.
+- [x] Add a deterministic propulsion-bench signal preview for motor RPM, thrust, and yaw torque; keep OLS/IV estimation and independent holdout validation explicit.
+- [x] Debounce linear MPC QP recomputation after slider changes.
+- [x] Add instantaneous thrust/torque/acceleration previews to the quadrotor model and live target-geometry views to NMPC and closed-loop SIL.
+- [ ] Audit remaining chart-based workbenches for missing intermediate-state visualizations and linked explanatory callouts.
+- [ ] Add automated browser interaction tests for slider-to-formula, slider-to-plot, reset, and solver-preview invalidation paths.
+- [ ] Add visual regression coverage for desktop split layout, narrow-screen stacking, and 3D chart resize behaviour.
+
+**Interaction rule:** inexpensive mathematical previews update immediately; expensive nonlinear optimization and multi-step SIL are explicitly run and are never simulated by decorative animation. See [INTERACTIVE_SIMULATION_DESIGN.md](INTERACTIVE_SIMULATION_DESIGN.md).

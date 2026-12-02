@@ -598,6 +598,39 @@ export function ClosedLoopWorkbench() {
     configuration.targetDown - currentState.position[2],
   );
   const latestTime = samples[samples.length - 1]?.time_s ?? 0;
+  const liveTargetData: Data[] = [
+    {
+      type: "scatter3d",
+      mode: "lines",
+      name: "目标误差向量",
+      x: [currentState.position[0], configuration.targetNorth],
+      y: [currentState.position[1], configuration.targetEast],
+      z: [currentState.position[2], configuration.targetDown],
+      line: { color: "#e9b96e", width: 5, dash: "dash" },
+    },
+    {
+      type: "scatter3d",
+      mode: "text+markers",
+      name: "当前被控对象",
+      x: [currentState.position[0]],
+      y: [currentState.position[1]],
+      z: [currentState.position[2]],
+      text: ["当前状态"],
+      textposition: "top center",
+      marker: { color: "#7db5ed", size: 6 },
+    },
+    {
+      type: "scatter3d",
+      mode: "text+markers",
+      name: "参考目标",
+      x: [configuration.targetNorth],
+      y: [configuration.targetEast],
+      z: [configuration.targetDown],
+      text: ["目标点"],
+      textposition: "top center",
+      marker: { color: "#6ed6c5", size: 7, symbol: "diamond" },
+    },
+  ];
 
   return (
     <section className="panel closed-loop-workbench">
@@ -626,9 +659,9 @@ export function ClosedLoopWorkbench() {
 
           <div className="lab-section-label closed-loop-section-divider">02 / REFERENCE & EXECUTION</div>
           <div className="closed-loop-control-grid">
-            <NumberControl id="cl-target-n" label="目标北向 N" value={configuration.targetNorth} min={-20} max={20} step={0.05} unit="m" onChange={(value) => updateConfiguration("targetNorth", value)} />
-            <NumberControl id="cl-target-e" label="目标东向 E" value={configuration.targetEast} min={-20} max={20} step={0.05} unit="m" onChange={(value) => updateConfiguration("targetEast", value)} />
-            <NumberControl id="cl-target-d" label="目标地向 D" value={configuration.targetDown} min={-20} max={20} step={0.05} unit="m" onChange={(value) => updateConfiguration("targetDown", value)} />
+            <RangeControl id="cl-target-n" label="目标北向 N" value={configuration.targetNorth} min={-20} max={20} step={0.1} unit="m" onChange={(value) => updateConfiguration("targetNorth", value)} />
+            <RangeControl id="cl-target-e" label="目标东向 E" value={configuration.targetEast} min={-20} max={20} step={0.1} unit="m" onChange={(value) => updateConfiguration("targetEast", value)} />
+            <RangeControl id="cl-target-d" label="目标地向 D" value={configuration.targetDown} min={-20} max={20} step={0.1} unit="m" onChange={(value) => updateConfiguration("targetDown", value)} />
             <NumberControl id="cl-ts" label="控制采样周期 Ts" value={configuration.sampleTime} min={0.005} max={0.02} step={0.001} unit="s" onChange={(value) => updateConfiguration("sampleTime", value)} />
             <NumberControl id="cl-horizon" label="预测步长 N" value={configuration.horizon} min={4} max={15} step={1} onChange={(value) => updateConfiguration("horizon", Math.round(value))} />
             <NumberControl id="cl-steps" label="SIL 控制周期数" value={configuration.maxSteps} min={1} max={10} step={1} onChange={(value) => updateConfiguration("maxSteps", Math.round(value))} />
@@ -692,6 +725,33 @@ export function ClosedLoopWorkbench() {
             <div><span>当前 Roll / Pitch</span><b>{currentState.attitude[0].toFixed(2)}° / {currentState.attitude[1].toFixed(2)}°</b></div>
             <div><span>控制周期</span><b>{samples.length}</b></div>
           </div>
+          <section className="closed-loop-live-target">
+            <div className="chart-card-heading"><strong>当前状态与参考目标 · 实时几何预览</strong><span>拖动目标坐标即时更新</span></div>
+            <Plot
+              data={liveTargetData}
+              layout={{
+                ...BASE_LAYOUT,
+                height: 235,
+                margin: { l: 0, r: 0, t: 4, b: 0 },
+                showlegend: true,
+                scene: {
+                  aspectmode: "data",
+                  xaxis: { title: { text: "北 N (m)" }, gridcolor: "#34404a", color: "#9aabc0" },
+                  yaxis: { title: { text: "东 E (m)" }, gridcolor: "#34404a", color: "#9aabc0" },
+                  zaxis: { title: { text: "地 D (m)" }, gridcolor: "#34404a", color: "#9aabc0", autorange: "reversed" },
+                  bgcolor: "#111c2a",
+                },
+              }}
+              config={{ displayModeBar: false, responsive: true }}
+              useResizeHandler
+              style={{ width: "100%" }}
+            />
+            <div className="quad-nmpc-live-summary">
+              <span>目标距离 <strong>{finalDistance.toFixed(3)} m</strong></span>
+              <span>预测时域 <strong>{configuration.horizon} × {configuration.sampleTime.toFixed(3)} = {(configuration.horizon * configuration.sampleTime).toFixed(3)} s</strong></span>
+            </div>
+            <p className="small-hint">这是参考几何预览，不是闭环仿真结果。修改目标时图形立即更新；真实轨迹、扰动和求解器诊断只在运行 SIL 后产生。</p>
+          </section>
           {latestSolver && (
             <>
               <div className="closed-loop-solver-grid">

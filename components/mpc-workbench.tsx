@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Play, RotateCcw, StepForward } from "lucide-react";
 import { MpcCharts } from "@/components/mpc-charts";
 
@@ -62,8 +62,65 @@ export function MpcWorkbench() {
   const [result, setResult] = useState<MpcResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const requestVersion = useRef(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      const request = ++requestVersion.current;
+      setBusy(true);
+      setError("");
+      setSimulation({
+        position: config.initialPosition,
+        velocity: config.initialVelocity,
+        step: 0,
+      });
+      try {
+        const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+        const response = await fetch(`${base}/mpc/linear-double-integrator`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            initial_position: config.initialPosition,
+            initial_velocity: config.initialVelocity,
+            target_position: config.targetPosition,
+            sample_time: config.sampleTime,
+            horizon: config.horizon,
+            q_position: config.qPosition,
+            q_velocity: config.qVelocity,
+            r_acceleration: config.rAcceleration,
+            max_acceleration: config.maxAcceleration,
+            max_velocity: config.maxVelocity,
+            time_limit: 0.05,
+            max_iterations: 4000,
+          }),
+        });
+        if (!response.ok) {
+          const body = await response.json().catch(() => null);
+          throw new Error(typeof body?.detail === "string" ? body.detail : `MPC API 返回 ${response.status}`);
+        }
+        const body = await response.json() as MpcResponse;
+        if (controller.signal.aborted || request !== requestVersion.current) return;
+        setResult(body);
+        if (!body.feasible) setError(body.message);
+      } catch (cause) {
+        if (!controller.signal.aborted && request === requestVersion.current) {
+          setResult(null);
+          setError(cause instanceof Error ? cause.message : "MPC 实时预览求解失败");
+        }
+      } finally {
+        if (!controller.signal.aborted && request === requestVersion.current) setBusy(false);
+      }
+    }, 420);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [config]);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
+    requestVersion.current += 1;
     setConfig((previous) => ({ ...previous, [key]: value }));
     setSimulation(null);
     setResult(null);
@@ -71,6 +128,7 @@ export function MpcWorkbench() {
   }
 
   async function solveAt(position: number, velocity: number) {
+    const request = ++requestVersion.current;
     const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
     const response = await fetch(`${base}/mpc/linear-double-integrator`, {
       method: "POST",
@@ -95,8 +153,10 @@ export function MpcWorkbench() {
       throw new Error(typeof body?.detail === "string" ? body.detail : `MPC API 返回 ${response.status}`);
     }
     const body = await response.json() as MpcResponse;
-    setResult(body);
-    if (!body.feasible) setError(body.message);
+    if (request === requestVersion.current) {
+      setResult(body);
+      if (!body.feasible) setError(body.message);
+    }
     return body;
   }
 
@@ -141,6 +201,7 @@ export function MpcWorkbench() {
   }
 
   function reset() {
+    requestVersion.current += 1;
     setConfig({
       initialPosition: 0, initialVelocity: 0, targetPosition: 5, sampleTime: 0.1,
       horizon: 25, qPosition: 20, qVelocity: 2, rAcceleration: 0.2,
@@ -155,13 +216,13 @@ export function MpcWorkbench() {
     <section className="panel mpc-workbench">
       <div className="panel-heading">
         <div><div className="eyebrow">INTERACTIVE EXPERIMENT 03</div><h2>一维双积分器线性 MPC</h2></div>
-        <span className="tiny-tag">QP · OSQP · 滚动时域</span>
+        <span className="tiny-tag">QP · OSQP · 滑块联动重算</span>
       </div>
       <p className="panel-intro">控制输入为加速度，状态为位置和速度。调整初始状态、目标、预测步长、Q/R 权重和约束；先求解完整控制序列，再逐次执行首个控制量并重新求解，直接观察滚动优化。</p>
 
       <div className="lab-panel mpc-controls">
         <div className="lab-controls">
-          <div className="lab-section-label">INITIAL STATE & REFERENCE</div>
+          <div className="lab-section-label">INITIAL STATE & REFERENCE · 自动重算</div>
           <RangeControl id="mpc-initial-position" label="初始位置 p₀" value={config.initialPosition} min={-5} max={5} step={0.1} format={(value) => `${value.toFixed(1)} m`} onChange={(value) => updateConfig("initialPosition", value)} />
           <RangeControl id="mpc-initial-velocity" label="初始速度 v₀" value={config.initialVelocity} min={-3} max={3} step={0.1} format={(value) => `${value.toFixed(1)} m/s`} onChange={(value) => updateConfig("initialVelocity", value)} />
           <RangeControl id="mpc-target" label="目标位置 r" value={config.targetPosition} min={-5} max={10} step={0.1} format={(value) => `${value.toFixed(1)} m`} onChange={(value) => updateConfig("targetPosition", value)} />
@@ -183,7 +244,7 @@ export function MpcWorkbench() {
             <button className="primary-button" onClick={startSimulation} disabled={busy}><Play size={15} />{busy ? "求解中…" : "开始 / 重新求解"}</button>
             <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />重置</button>
           </div>
-          <p className="small-hint">本实验是理想一维软件仿真，不包含传感器延迟、执行器动态或模型失配；求解失败时不会应用控制量。</p>
+          <p className="small-hint">拖动参数后约 0.42 s 自动重新求解，预测状态、控制序列和约束诊断同步刷新。执行首个控制量仍需显式点击；参数变化会从新的初始状态重新开始。理想一维软件仿真不包含传感器延迟、执行器动态或模型失配。</p>
         </div>
 
         <div className="result-panel">

@@ -45,3 +45,14 @@
 - Prefer interactive plots, editable parameters, formula/variable links, guided derivations, searchable registries, comparisons, and exportable results over static screenshots or fixed example tables.
 - Major lessons should include the problem, motivation, equation, symbol/unit/frame definitions, step-by-step derivation, numeric example, visual explanation, interactive experiment, engineering interpretation, and conclusion.
 - When a control changes a parameter, synchronize all dependent formula values, numerical outputs, plots, and explanations; do not leave controls disconnected from what they claim to teach.
+
+
+## Live-linked visualization contract
+
+- Every simulation workbench follows the same visual hierarchy: parameter controls on the left, the live model/plot and derived metrics on the right; stack the two regions on narrow screens.
+- A slider must update every dependent value, formula, plot, and explanation during the same interaction. A control is not complete if it only changes its displayed number.
+- Use client-side deterministic calculations for lightweight mathematical experiments. Use a short debounce for responsive backend-backed previews such as the linear MPC QP.
+- Expensive nonlinear optimization and multi-step SIL remain explicit actions. While parameters are being dragged, show a clearly labelled live geometric/analytical preview; never imply that a solver has run or that a preview is an authorized control output.
+- Distinguish instantaneous/steady-state previews from integrated trajectories. Label assumptions such as omitted motor lag, omitted noise, or simplified dynamics beside the visualization.
+- Prefer a meaningful 2D/3D plot, vector diagram, constraint boundary, or time-response curve over decorative illustrations. Every axis, unit, coordinate frame, and gradient/vector meaning must be visible.
+- Provide direct reset and extrema/landmark navigation where it helps learners inspect the parameter space.

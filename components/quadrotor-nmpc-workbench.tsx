@@ -977,6 +977,44 @@ export function QuadrotorNMPCWorkbench() {
     },
   ] : [];
   const flightEstimate = flightIdResult?.estimated_parameters;
+  const targetDistance = Math.hypot(
+    config.targetNorth - currentState.position[0],
+    config.targetEast - currentState.position[1],
+    config.targetDown - currentState.position[2],
+  );
+  const targetPreviewData: Data[] = [
+    {
+      type: "scatter3d",
+      mode: "lines",
+      name: "目标误差向量",
+      x: [currentState.position[0], config.targetNorth],
+      y: [currentState.position[1], config.targetEast],
+      z: [currentState.position[2], config.targetDown],
+      line: { color: "#e9b96e", width: 5, dash: "dash" },
+    },
+    {
+      type: "scatter3d",
+      mode: "text+markers",
+      name: "当前状态",
+      x: [currentState.position[0]],
+      y: [currentState.position[1]],
+      z: [currentState.position[2]],
+      text: ["当前状态"],
+      textposition: "top center",
+      marker: { color: "#7db5ed", size: 6 },
+    },
+    {
+      type: "scatter3d",
+      mode: "text+markers",
+      name: "局部目标",
+      x: [config.targetNorth],
+      y: [config.targetEast],
+      z: [config.targetDown],
+      text: ["目标点"],
+      textposition: "top center",
+      marker: { color: "#6ed6c5", size: 7, symbol: "diamond" },
+    },
+  ];
 
   return (
     <section className="panel quadrotor-nmpc-workbench" id="quadrotor-nmpc-workbench">
@@ -995,9 +1033,9 @@ export function QuadrotorNMPCWorkbench() {
         <div className="lab-controls">
           <div className="lab-section-label">REFERENCE / LOCAL TARGET (NED)</div>
           <div className="quad-nmpc-target-grid">
-            <NumberControl id="nmpc-target-n" label="目标北向 N (m)" value={config.targetNorth} min={-20} max={20} step={0.1} onChange={(value) => updateConfig("targetNorth", value)} />
-            <NumberControl id="nmpc-target-e" label="目标东向 E (m)" value={config.targetEast} min={-20} max={20} step={0.1} onChange={(value) => updateConfig("targetEast", value)} />
-            <NumberControl id="nmpc-target-d" label="目标地向 D (m)" value={config.targetDown} min={-20} max={20} step={0.1} onChange={(value) => updateConfig("targetDown", value)} />
+            <RangeControl id="nmpc-target-n" label="目标北向 N" value={config.targetNorth} min={-20} max={20} step={0.1} format={(value) => value.toFixed(1) + " m"} onChange={(value) => updateConfig("targetNorth", value)} />
+            <RangeControl id="nmpc-target-e" label="目标东向 E" value={config.targetEast} min={-20} max={20} step={0.1} format={(value) => value.toFixed(1) + " m"} onChange={(value) => updateConfig("targetEast", value)} />
+            <RangeControl id="nmpc-target-d" label="目标地向 D" value={config.targetDown} min={-20} max={20} step={0.1} format={(value) => value.toFixed(1) + " m"} onChange={(value) => updateConfig("targetDown", value)} />
           </div>
 
           <div className="lab-section-label quad-divider">PREDICTION / COMPUTE BUDGET</div>
@@ -1326,6 +1364,21 @@ export function QuadrotorNMPCWorkbench() {
 
         <div className="result-panel quad-nmpc-result">
           <div className="result-title">非线性优化诊断</div>
+          <section className="quad-nmpc-live-target">
+            <div className="chart-card-heading"><strong>目标位置与当前状态 · 实时几何预览</strong><span>拖动目标坐标即时更新</span></div>
+            <Plot
+              data={targetPreviewData}
+              layout={{ ...chartLayout, height: 235, margin: { l: 0, r: 0, t: 6, b: 0 } }}
+              config={{ displayModeBar: false, displaylogo: false, responsive: true }}
+              useResizeHandler
+              style={{ width: "100%" }}
+            />
+            <div className="quad-nmpc-live-summary">
+              <span>当前目标距离 <strong>{targetDistance.toFixed(3)} m</strong></span>
+              <span>预测时域 <strong>{config.horizon} × {config.sampleTime.toFixed(3)} = {(config.horizon * config.sampleTime).toFixed(3)} s</strong></span>
+            </div>
+            <p className="small-hint">该图只显示当前状态与局部目标的几何关系，不代表 SQP 已找到可行轨迹。非线性优化和闭环 SIL 仍需显式运行，以便检查求解时间、动力学残差与控制授权。</p>
+          </section>
           {error ? <div className="error-message">{error}</div> : result ? (
             <>
               <div className="quad-nmpc-status"><span className={result.feasible ? "state-current" : "state-muted"}>{result.status}</span><span>{result.iterations} 次迭代</span><span>{result.solver_time_ms.toFixed(1)} ms</span></div>

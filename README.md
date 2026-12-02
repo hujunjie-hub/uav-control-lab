@@ -144,3 +144,13 @@ Supabase 项目尚未创建。数据库 schema、认证策略和 RLS 将在确�
 - 关键直接依赖采用精确版本，升级后必须生成并提交锁文件，执行前端构建与后端测试。
 
 - NMPC 算法教学基准：静态冷/热启动与逐采样周期闭环 SIL 对比，观察 P95/P99 求解时间、模拟采样截止错过率和动力学残差；不作为目标硬件实时性验收
+
+
+## Live-linked visual experiments
+
+- **Constrained optimization:** 3D objective surface, feasible ellipse, candidate point, objective/constraint gradients, projected Lagrange multiplier, gradient-alignment residual, and live minimum/maximum navigation.
+- **System response:** first- and second-order step responses; gain, input, time constant, damping ratio, and natural frequency update the curve and response metrics immediately.
+- **Discretization:** the linear second-order ZOH matrices are computed from the exact closed-form matrix exponential; RK4 and ZOH trajectories/error update on every slider change.
+- **System identification:** excitation/noise controls drive a deterministic browser-side least-squares preview and live signal/residual plots; the propulsion-identification bench also previews motor RPM, thrust, and yaw-torque signals as its noise/plant sliders move. Formal OLS/IV estimation and independent validation remain explicit FastAPI actions.
+- **MPC / NMPC / SIL:** linear MPC debounces a fresh QP solve after parameter changes. Quadrotor dynamics, NMPC, and closed-loop SIL expose live force/torque or target-geometry previews; expensive RK4/SQP/SIL runs remain explicit and clearly distinguished from previews.
+- All major workbenches share the same split-panel and range-slider visual language. See [INTERACTIVE_SIMULATION_DESIGN.md](docs/INTERACTIVE_SIMULATION_DESIGN.md).
