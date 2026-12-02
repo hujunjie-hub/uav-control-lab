@@ -14,6 +14,7 @@ export type ModelVersion = {
   createdAt: string;
   source: string;
   dataSource: string;
+  estimator: string;
   validationStatus: string;
   operatingConditions: Record<string, string | number | null>;
   parameters: Record<string, number>;
@@ -115,6 +116,7 @@ function readLegacyArxModels(): ModelVersion[] {
         createdAt: legacy.createdAt || new Date(0).toISOString(),
         source: "系统辨识实验",
         dataSource: legacy.dataKind || "unknown",
+        estimator: "least-squares",
         validationStatus: legacy.validationStatus || "待独立验证",
         operatingConditions: {
           excitation: config.excitation || "unknown",
@@ -157,6 +159,7 @@ function readLegacyPropulsionModel(): ModelVersion[] {
       createdAt: legacy.createdAt || new Date(0).toISOString(),
       source: legacy.source || "推进系统辨识",
       dataSource: legacy.dataSource || "unknown",
+      estimator: legacy.estimator || "unknown",
       validationStatus: legacy.validationStatus || "待独立验证",
       operatingConditions: legacy.operatingConditions || {},
       parameters,
@@ -185,7 +188,10 @@ export function readModelVersions(): ModelVersion[] {
       && model.id.length > 0
       && !deleted.has(model.id)
       && (model.kind === "arx-identification" || model.kind === "quadrotor-propulsion" || model.kind === "quadrotor-physics")
-    ) byId.set(model.id, model);
+    ) byId.set(model.id, {
+      ...model,
+      estimator: typeof model.estimator === "string" ? model.estimator : "unknown",
+    });
   }
   const models = [...byId.values()].sort((first, second) =>
     Date.parse(second.createdAt) - Date.parse(first.createdAt),
