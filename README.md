@@ -21,6 +21,8 @@
 
 - Next.js 16 App Router + TypeScript 工作台界面
 - 分阶段学习路线、系统辨识、离散化、MPC、公式索引、模型库、实验与复习记录页面
+- 可交互的系统辨识、ZOH/RK4 对比与 OSQP 线性 MPC 实验室
+- 本地实验历史、模型版本登记、参数比较与数据导出
 - KaTeX 数学公式渲染
 - Plotly 响应曲线演示
 - FastAPI 数值计算后端
