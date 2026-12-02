@@ -10,16 +10,17 @@
 - Do not silently downgrade these versions; version changes must update README and lockfiles together.
 
 - Keep the learning UI and numerical backend separated.
+- Product scope: build a coherent UAV-control knowledge and interactive-learning platform. Teaching clarity, mathematical explanation, connected concepts, and high-quality experiments take priority over hardware deployment.
 - Do not invent flight-test results. Label demo/synthetic data clearly.
 - Every equation added to the learning content must define all symbols, units, frames, and continuous/discrete domains.
 - Use standard stacked fractions and readable matrix layouts in KaTeX.
 - For each major topic include: problem, motivation, equation, step-by-step derivation, numeric example, engineering mapping, and conclusion.
 - Preserve raw experiment data. Derived/preprocessed datasets get new IDs.
 - Every model version must record operating condition, sample time, data provenance, estimator, and validation metrics.
-- For MPC, record solver status, feasibility, runtime, constraint activity, and fallback behavior. Benchmark alternative solvers on the same model, discretization, objective, constraints, sample time, and horizon; report distributions and feasibility, not a single best runtime.
-- Quadrotor NMPC must use the same documented NED/FRD 17-state model as the simulator, include motor lag in the prediction, validate RK4 multiple-shooting residuals and state/input constraints, and never claim hard real-time or flight readiness for the SLSQP SIL baseline. Enforce a best-effort iteration-boundary deadline; on timeout/infeasibility return no motor command, set `control_authorized=false`, and explicitly delegate to an already validated flight-controller failsafe.
-- Closed-loop SIL must re-solve from measured (possibly noisy) state every sample, apply only an explicitly authorized first input to the perturbed plant, and stop without applying a command on timeout/infeasibility.
-- Distinguish Host, SIL, HIL, and real-flight evidence.
+- For MPC, record solver status, feasibility, runtime, constraint activity, and why a simulated step is accepted or stopped. Benchmark alternative solvers on the same model, discretization, objective, constraints, sample time, and horizon; report distributions and feasibility, not a single best runtime. Solver timing is for algorithm comparison, not target-hardware acceptance.
+- Quadrotor NMPC must use the same documented NED/FRD 17-state model as the simulator, include motor lag in the prediction, and validate RK4 multiple-shooting residuals and state/input constraints. Never claim hard real-time, hardware readiness, or flight readiness. Enforce a best-effort iteration-boundary deadline; on timeout/infeasibility return no motor command and stop the current simulation step.
+- Closed-loop SIL must re-solve from measured (possibly noisy) state every sample, apply only an explicitly authorized first input to the simulated plant, and stop without applying a command on timeout/infeasibility.
+- Clearly label synthetic data, imported measured datasets, numerical solver output, and software simulation. Hardware deployment, firmware/RTOS integration, HIL, and real-flight validation are out of scope.
 - Add tests for numerical algorithms and edge cases before marking them complete.
 - Never expose secrets or service-role keys in client code or source control.
 
@@ -35,6 +36,8 @@
 - Every experiment must expose assumptions, units, sample time, data provenance, reproducibility settings, solver status, and failure behavior where applicable.
 - Provide loading, empty, validation, and error states for every asynchronous workflow.
 - Keep controls keyboard-accessible, labelled, responsive, and usable on narrow screens.
-- Clearly distinguish synthetic/demo data, browser-local data, cloud-persisted data, SIL/HIL evidence, and real-flight evidence.
+- Clearly distinguish synthetic/demo data, imported measured datasets, browser-local data, cloud-persisted data, and software-simulation results.
 - Never imply browser-local data is backed up or synchronized to the cloud.
-- Prefer interactive plots, editable parameters, searchable registries, comparisons, and exportable results over static screenshots or fixed example tables.
+- Prefer interactive plots, editable parameters, formula/variable links, guided derivations, searchable registries, comparisons, and exportable results over static screenshots or fixed example tables.
+- Major lessons should include the problem, motivation, equation, symbol/unit/frame definitions, step-by-step derivation, numeric example, visual explanation, interactive experiment, engineering interpretation, and conclusion.
+- When a control changes a parameter, synchronize all dependent formula values, numerical outputs, plots, and explanations; do not leave controls disconnected from what they claim to teach.
