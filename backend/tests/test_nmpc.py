@@ -1,11 +1,12 @@
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.routers import nmpc as nmpc_router
-from app.schemas import QuadrotorNMPCRequest
+from app.schemas import QuadrotorNMPCRequest, QuadrotorSILRolloutResponse
 
 from app.main import app
 
@@ -258,6 +259,12 @@ def test_quadrotor_sil_rollout_re_solves_with_disturbance_and_plant_mismatch():
     assert all("objective" in sample for sample in body["trace"])
     assert np.all(np.isfinite(body["final_position_ned_m"]))
     assert np.all(np.isfinite(body["final_position_error_ned_m"]))
+    assert body["warm_start_cycles"] >= 1
+    assert body["position_prediction_rmse_m"] is not None
+    assert body["velocity_prediction_rmse_m_s"] is not None
+    assert all(sample["predicted_position_ned_m"] is not None for sample in body["trace"])
+    assert all(sample["position_prediction_error_ned_m"] is not None for sample in body["trace"])
+    assert body["mean_solver_iterations"] > 0
 
 
 
@@ -283,3 +290,105 @@ def test_quadrotor_sil_rollout_aborts_without_applying_command_on_solver_rejecti
     assert body["trace"][0]["control_authorized"] is False
     assert body["trace"][0]["first_motor_commands"] is None
     assert body["final_position_ned_m"] == [0.0, 0.0, 0.0]
+
+
+def test_quadrotor_sil_rollout_can_force_cold_start_and_records_one_step_prediction_error(monkeypatch):
+    observed_warm_starts = []
+
+    def fake_solver(request):
+        observed_warm_starts.append(request.warm_start_motor_commands)
+        predicted_position = np.asarray(request.initial_position_ned_m, dtype=float) + [0.01, 0.0, 0.0]
+        predicted_velocity = np.asarray(request.initial_velocity_ned_m_s, dtype=float)
+        return SimpleNamespace(
+            control_authorized=True,
+            first_motor_commands=[0.731] * 4,
+            control_sequence=[[0.731] * 4 for _ in range(request.horizon)],
+            predicted_positions_ned_m=[predicted_position.tolist()] * request.horizon,
+            predicted_velocities_ned_m_s=[predicted_velocity.tolist()] * request.horizon,
+            status="optimal",
+            solver_time_ms=2.0,
+            iterations=4,
+            warm_start_used=request.warm_start_motor_commands is not None,
+            objective=1.0,
+            dynamics_max_residual=1e-8,
+            decision_bound_max_violation=0.0,
+            active_constraints=[],
+        )
+
+    monkeypatch.setattr(nmpc_router, "solve_quadrotor_nmpc", fake_solver)
+    payload = {
+        "controller": default_nmpc_payload(),
+        "steps": 3,
+        "use_warm_start": False,
+        "plant_mass_scale": 1.0,
+        "plant_inertia_scale": 1.0,
+        "plant_thrust_coefficient_scale": 1.0,
+        "plant_motor_time_constant_scale": 1.0,
+        "plant_linear_drag_scale": 1.0,
+        "sensor_noise_position_std_m": 0.0,
+        "sensor_noise_velocity_std_m_s": 0.0,
+        "sensor_noise_attitude_std_deg": 0.0,
+        "sensor_noise_body_rate_std_rad_s": 0.0,
+        "sensor_noise_motor_speed_std_rad_s": 0.0,
+        "random_seed": 19,
+    }
+
+    response = client.post("/api/v1/nmpc/quadrotor-sil-rollout", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "completed"
+    assert observed_warm_starts == [None, None, None]
+    assert body["warm_start_cycles"] == 0
+    assert all(not sample["warm_start_used"] for sample in body["trace"])
+    assert all(sample["iterations"] == 4 for sample in body["trace"])
+    for sample in body["trace"]:
+        expected = np.asarray(sample["actual_position_ned_m"]) - np.asarray(sample["predicted_position_ned_m"])
+        assert sample["position_prediction_error_ned_m"] == pytest.approx(expected.tolist())
+    assert body["position_prediction_rmse_m"] is not None
+
+
+def test_quadrotor_sil_benchmark_runs_paired_cold_and_warm_modes_with_same_seed(monkeypatch):
+    requests = []
+
+    def fake_rollout(request):
+        requests.append(request)
+        return QuadrotorSILRolloutResponse(
+            status="completed",
+            steps_requested=2,
+            steps_completed=2,
+            solver_failures=0,
+            total_solver_time_ms=20.0 if not request.use_warm_start else 12.0,
+            final_position_ned_m=[0.1, 0.0, 0.0],
+            final_velocity_ned_m_s=[0.0, 0.0, 0.0],
+            final_position_error_ned_m=[0.4, 0.0, 0.0],
+            mean_solver_time_ms=10.0 if not request.use_warm_start else 6.0,
+            mean_solver_iterations=8.0 if not request.use_warm_start else 5.0,
+            warm_start_cycles=0 if not request.use_warm_start else 1,
+            position_prediction_rmse_m=0.02 if not request.use_warm_start else 0.025,
+            position_prediction_max_error_m=0.03 if not request.use_warm_start else 0.04,
+            velocity_prediction_rmse_m_s=0.01,
+            trace=[],
+            message="paired test",
+        )
+
+    monkeypatch.setattr(nmpc_router, "run_quadrotor_sil_rollout", fake_rollout)
+    payload = {
+        "controller": default_nmpc_payload(),
+        "steps": 2,
+        "random_seed": 23,
+        "disturbance_force_ned_n": [0.1, -0.05, 0.0],
+    }
+
+    response = client.post("/api/v1/nmpc/quadrotor-sil-benchmark", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [request.use_warm_start for request in requests] == [False, True]
+    assert all(request.random_seed == 23 for request in requests)
+    assert all(request.controller.warm_start_motor_commands is None for request in requests)
+    assert requests[0].disturbance_force_ned_n == requests[1].disturbance_force_ned_n
+    assert body["summary"]["solver_time_reduction_percent"] == pytest.approx(40.0)
+    assert body["summary"]["iteration_reduction_percent"] == pytest.approx(37.5)
+    assert body["summary"]["cold_position_prediction_rmse_m"] == pytest.approx(0.02)
+    assert body["summary"]["warm_position_prediction_rmse_m"] == pytest.approx(0.025)

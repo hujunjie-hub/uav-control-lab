@@ -63,18 +63,22 @@ def run_case(
     max_iterations: int,
     steps: int,
     random_seed: int,
+    use_warm_start: bool = True,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    mode = "warm_start" if use_warm_start else "cold_start"
     controller = QuadrotorNMPCRequest(
         horizon=horizon,
         sample_time_s=sample_time_s,
         time_limit_s=time_limit_s,
         max_iterations=max_iterations,
         target_position_ned_m=[target_distance_m, 0.0, 0.0],
+        warm_start_motor_commands=None,
     )
     request = QuadrotorSILRolloutRequest(
         controller=controller,
         steps=steps,
         random_seed=random_seed,
+        use_warm_start=use_warm_start,
     )
 
     started = time.perf_counter()
@@ -86,6 +90,7 @@ def run_case(
             missed = sample.solver_time_ms > sample_time_s * 1000.0
             cycle_records.append({
                 "horizon": horizon,
+                "mode": mode,
                 "target_distance_m": target_distance_m,
                 "sample_time_s": sample_time_s,
                 "control_period_ms": sample_time_s * 1000.0,
@@ -95,6 +100,8 @@ def run_case(
                 "time_s": sample.time_s,
                 "solver_status": sample.solver_status,
                 "solver_time_ms": sample.solver_time_ms,
+                "iterations": getattr(sample, "iterations", 0),
+                "warm_start_used": getattr(sample, "warm_start_used", False),
                 "deadline_missed": missed,
                 "control_authorized": sample.control_authorized,
                 "authorized_after_deadline": bool(sample.control_authorized and missed),
@@ -102,10 +109,15 @@ def run_case(
                 "decision_bound_max_violation": sample.decision_bound_max_violation,
                 "actual_position_ned_m": sample.actual_position_ned_m,
                 "measured_position_ned_m": sample.measured_position_ned_m,
+                "predicted_position_ned_m": getattr(sample, "predicted_position_ned_m", None),
+                "position_prediction_error_ned_m": getattr(sample, "position_prediction_error_ned_m", None),
+                "predicted_velocity_ned_m_s": getattr(sample, "predicted_velocity_ned_m_s", None),
+                "velocity_prediction_error_ned_m_s": getattr(sample, "velocity_prediction_error_ned_m_s", None),
                 "first_motor_commands": sample.first_motor_commands,
             })
         run_record = {
             "horizon": horizon,
+            "mode": mode,
             "target_distance_m": target_distance_m,
             "sample_time_s": sample_time_s,
             "time_budget_s": time_limit_s,
@@ -116,6 +128,11 @@ def run_case(
             "solver_failures": response.solver_failures,
             "total_solver_time_ms": response.total_solver_time_ms,
             "rollout_wall_time_ms": wall_time_ms,
+            "mean_solver_time_ms": getattr(response, "mean_solver_time_ms", None),
+            "mean_solver_iterations": getattr(response, "mean_solver_iterations", None),
+            "warm_start_cycles": getattr(response, "warm_start_cycles", 0),
+            "position_prediction_rmse_m": getattr(response, "position_prediction_rmse_m", None),
+            "position_prediction_max_error_m": getattr(response, "position_prediction_max_error_m", None),
             "final_position_error_ned_m": response.final_position_error_ned_m,
             "message": response.message,
         }
@@ -124,6 +141,7 @@ def run_case(
         wall_time_ms = (time.perf_counter() - started) * 1000.0
         run_record = {
             "horizon": horizon,
+            "mode": mode,
             "target_distance_m": target_distance_m,
             "sample_time_s": sample_time_s,
             "time_budget_s": time_limit_s,
@@ -134,11 +152,17 @@ def run_case(
             "solver_failures": 1,
             "total_solver_time_ms": wall_time_ms,
             "rollout_wall_time_ms": wall_time_ms,
+            "mean_solver_time_ms": None,
+            "mean_solver_iterations": None,
+            "warm_start_cycles": 0,
+            "position_prediction_rmse_m": None,
+            "position_prediction_max_error_m": None,
             "final_position_error_ned_m": None,
             "message": str(error),
         }
         return run_record, [{
             "horizon": horizon,
+            "mode": mode,
             "target_distance_m": target_distance_m,
             "sample_time_s": sample_time_s,
             "control_period_ms": sample_time_s * 1000.0,
@@ -148,6 +172,8 @@ def run_case(
             "time_s": 0.0,
             "solver_status": "request_or_rollout_error",
             "solver_time_ms": wall_time_ms,
+            "iterations": 0,
+            "warm_start_used": False,
             "deadline_missed": wall_time_ms > sample_time_s * 1000.0,
             "control_authorized": False,
             "authorized_after_deadline": False,
@@ -155,6 +181,10 @@ def run_case(
             "decision_bound_max_violation": None,
             "actual_position_ned_m": None,
             "measured_position_ned_m": None,
+            "predicted_position_ned_m": None,
+            "position_prediction_error_ned_m": None,
+            "predicted_velocity_ned_m_s": None,
+            "velocity_prediction_error_ned_m_s": None,
             "first_motor_commands": None,
         }]
 
@@ -168,6 +198,16 @@ def summarize_cycles(records: list[dict[str, Any]]) -> dict[str, Any]:
         for record in authorized
         if record["dynamics_max_residual"] is not None
     ]
+    iterations = [int(record.get("iterations", 0)) for record in authorized]
+    prediction_errors = [
+        np.asarray(record["position_prediction_error_ned_m"], dtype=float)
+        for record in authorized
+        if record.get("position_prediction_error_ned_m") is not None
+    ]
+    prediction_error_norms = (
+        np.linalg.norm(np.asarray(prediction_errors), axis=1)
+        if prediction_errors else np.asarray([])
+    )
     return {
         "cycles_attempted": len(records),
         "authorized_cycles": len(authorized),
@@ -181,6 +221,16 @@ def summarize_cycles(records: list[dict[str, Any]]) -> dict[str, Any]:
         "p95_solver_time_ms": float(np.percentile(times, 95)) if times else None,
         "p99_solver_time_ms": float(np.percentile(times, 99)) if times else None,
         "max_solver_time_ms": max(times) if times else None,
+        "mean_iterations": statistics.mean(iterations) if iterations else None,
+        "warm_start_cycles": sum(bool(record.get("warm_start_used", False)) for record in records),
+        "position_prediction_rmse_m": (
+            float(np.sqrt(np.mean(prediction_error_norms ** 2)))
+            if prediction_error_norms.size else None
+        ),
+        "position_prediction_max_error_m": (
+            float(np.max(prediction_error_norms))
+            if prediction_error_norms.size else None
+        ),
         "max_authorized_dynamics_residual": max(residuals) if residuals else None,
     }
 
@@ -228,37 +278,51 @@ def main() -> None:
     summaries: list[dict[str, Any]] = []
 
     for horizon in args.horizons:
-        horizon_cycles = []
         for repeat in range(args.repeats):
-            run_record, records = run_case(
-                horizon=horizon,
-                target_distance_m=args.target_distance,
-                sample_time_s=args.sample_time,
-                time_limit_s=effective_limit,
-                max_iterations=args.max_iterations,
-                steps=args.steps,
-                random_seed=args.seed + repeat,
-            )
-            run_record["repeat"] = repeat + 1
-            run_records.append(run_record)
-            cycle_records.extend(records)
-            horizon_cycles.extend(records)
-        horizon_runs = [record for record in run_records if record["horizon"] == horizon]
-        rollout_times = [float(record["rollout_wall_time_ms"]) for record in horizon_runs]
-        summaries.append({
-            "horizon": horizon,
-            "target_distance_m": args.target_distance,
-            **summarize_cycles(horizon_cycles),
-            "completed_rollouts": sum(record["status"] == "completed" for record in horizon_runs),
-            "aborted_rollouts": sum(record["status"] != "completed" for record in horizon_runs),
-            "solver_failures": sum(int(record["solver_failures"]) for record in horizon_runs),
-            "median_rollout_wall_time_ms": (
-                statistics.median(rollout_times) if rollout_times else None
-            ),
-            "p95_rollout_wall_time_ms": (
-                float(np.percentile(rollout_times, 95)) if rollout_times else None
-            ),
-        })
+            # Alternate execution order to reduce systematic cache/order bias.
+            modes = [("cold_start", False), ("warm_start", True)]
+            if repeat % 2:
+                modes.reverse()
+            for mode, use_warm_start in modes:
+                run_record, records = run_case(
+                    horizon=horizon,
+                    target_distance_m=args.target_distance,
+                    sample_time_s=args.sample_time,
+                    time_limit_s=effective_limit,
+                    max_iterations=args.max_iterations,
+                    steps=args.steps,
+                    random_seed=args.seed + repeat,
+                    use_warm_start=use_warm_start,
+                )
+                run_record["repeat"] = repeat + 1
+                run_records.append(run_record)
+                cycle_records.extend(records)
+
+        for mode in ("cold_start", "warm_start"):
+            mode_cycles = [
+                record for record in cycle_records
+                if record["horizon"] == horizon and record["mode"] == mode
+            ]
+            mode_runs = [
+                record for record in run_records
+                if record["horizon"] == horizon and record["mode"] == mode
+            ]
+            rollout_times = [float(record["rollout_wall_time_ms"]) for record in mode_runs]
+            summaries.append({
+                "horizon": horizon,
+                "mode": mode,
+                "target_distance_m": args.target_distance,
+                **summarize_cycles(mode_cycles),
+                "completed_rollouts": sum(record["status"] == "completed" for record in mode_runs),
+                "aborted_rollouts": sum(record["status"] != "completed" for record in mode_runs),
+                "solver_failures": sum(int(record["solver_failures"]) for record in mode_runs),
+                "median_rollout_wall_time_ms": (
+                    statistics.median(rollout_times) if rollout_times else None
+                ),
+                "p95_rollout_wall_time_ms": (
+                    float(np.percentile(rollout_times, 95)) if rollout_times else None
+                ),
+            })
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -266,7 +330,7 @@ def main() -> None:
     csv_path = args.output_dir / f"nmpc-closed-loop-{stamp}.csv"
     report = {
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
-        "benchmark": "closed-loop NMPC / perturbed six-degree-of-freedom SIL",
+        "benchmark": "paired cold-start vs warm-start closed-loop NMPC / perturbed six-degree-of-freedom SIL",
         "environment": collect_environment(),
         "configuration": {
             "repeats": args.repeats,
@@ -278,6 +342,8 @@ def main() -> None:
             "enforce_sample_deadline": args.enforce_sample_deadline,
             "max_iterations": args.max_iterations,
             "steps_per_rollout": args.steps,
+            "modes": ["cold_start", "warm_start"],
+            "paired_random_seed_per_repeat": True,
             "seed": args.seed,
         },
         "summary": summaries,

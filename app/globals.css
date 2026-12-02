@@ -558,3 +558,34 @@
   .nmpc-sqp-metrics,.nmpc-sqp-kkt-metrics{grid-template-columns:1fr 1fr}
   .nmpc-sqp-compare-row{grid-template-columns:1fr auto}
 }
+
+
+/* Closed-loop NMPC prediction and paired start-mode diagnostics */
+.quad-nmpc-sil-advanced{margin:10px 0;padding:10px 11px;border:1px solid #293d52;border-radius:7px;background:#101c2a}
+.quad-nmpc-sil-advanced summary{cursor:pointer;color:#b9c9d8;font-size:10px;font-weight:700;letter-spacing:.2px}
+.quad-nmpc-sil-advanced[open] summary{margin-bottom:12px;color:#8fd9cc}
+.quad-nmpc-sil-advanced .lab-field{margin-top:11px}
+.quad-nmpc-sil-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.quad-nmpc-sil-actions .quad-nmpc-sil-button{width:100%;justify-content:center;min-height:38px}
+.quad-nmpc-sil-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.quad-nmpc-sil-metrics>div{min-width:0;padding:10px;background:#0f1b29;border:1px solid #293c50;border-radius:6px}
+.quad-nmpc-sil-metrics span,.quad-nmpc-benchmark-card span{display:block;color:#8196aa;font-size:8px;line-height:1.5}
+.quad-nmpc-sil-metrics b{display:block;margin-top:5px;color:#d5e4ed;font:11px var(--mono);overflow-wrap:anywhere}
+.quad-nmpc-benchmark-result{margin-top:13px;padding:12px;border:1px solid #30465b;border-radius:7px;background:#101c2a}
+.quad-nmpc-benchmark-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+.quad-nmpc-benchmark-card{display:flex;flex-direction:column;gap:7px;min-width:0;padding:11px;background:#0c1724;border:1px solid #293d52;border-radius:6px}
+.quad-nmpc-benchmark-card strong{margin-bottom:2px;color:#d7e2eb;font-size:10px}
+.quad-nmpc-benchmark-card .eyebrow{color:#82cfc2;font:9px var(--mono);letter-spacing:1px}
+.quad-nmpc-benchmark-delta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.quad-nmpc-benchmark-delta>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;background:#142435;border:1px solid #30465b;border-radius:6px}
+.quad-nmpc-benchmark-delta span{color:#91a5b8;font-size:9px}
+.quad-nmpc-benchmark-delta b{color:#a8e1d7;font:12px var(--mono)}
+.quad-nmpc-sil-chart{margin-top:14px}
+@media(max-width:760px){
+  .quad-nmpc-sil-actions,.quad-nmpc-benchmark-grid{grid-template-columns:1fr}
+  .quad-nmpc-sil-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:460px){
+  .quad-nmpc-benchmark-delta{grid-template-columns:1fr}
+  .quad-nmpc-sil-metrics{grid-template-columns:1fr 1fr}
+}

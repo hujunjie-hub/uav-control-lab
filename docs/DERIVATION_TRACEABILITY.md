@@ -27,6 +27,17 @@ The platform remains a teaching and software-simulation environment. Hardware de
 | RK4 | Taylor matching → explicit stage structure → Butcher order conditions → solve b=[1,2,2,1]/6 → local/global error | Inspect k₁–k₄ predicted states and slopes; vary Tₛ and substeps; compare Euler/RK2/RK4 and observed convergence order | backend/app/routers/quadrotor.py; backend/app/routers/nmpc.py |
 | NMPC multiple shooting / SQP | Stack future states and controls → RK4 defect constraints → transition Jacobians → local QP → KKT active set → SQP step/line search → shifted warm start | Inspect decision-vector dimensions, node defects, block-sparse Jacobian, QP step/multipliers, and shifted controls; compare the teaching QP with the real SLSQP interface | backend/app/routers/nmpc.py; components/nmpc-sqp-workbench.tsx |
 
+## Closed-loop one-step prediction error
+
+At sample k, the optimizer receives the noisy measured state and predicts the first future node. The plant then receives the same first motor command but evolves with its separately configured parameters and disturbance:
+
+- Predicted position: the first state node returned by the nominal NMPC model.
+- Actual position: the perturbed plant state after applying the authorized first motor command.
+- Prediction error: actual position minus predicted position.
+- Position RMSE: sqrt(mean(||e_p||_2^2)) across completed authorized samples; maximum error is max(||e_p||_2).
+
+The prediction begins from the noisy measured state, while the plant integration begins from its true internal state. Therefore this closed-loop prediction error includes sensor-noise effects, model mismatch, external disturbance, and the optimizer's remaining dynamics-constraint residual. Set sensor-noise standard deviations to zero and verify a small dynamics residual to isolate the model/plant mismatch contribution. Do not confuse this one-step prediction error with position tracking error relative to the target.
+
 ## Equation trace contract
 
 A major equation should expose:

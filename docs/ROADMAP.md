@@ -57,6 +57,16 @@
 - Provide local replay, synchronized trajectory/position/control charts, and JSON/CSV export.
 - Remaining: connect the session registry to the general experiment registry and migrate persistence to Supabase after project provisioning.
 
+## Phase 3.6 — Paired closed-loop start modes and prediction-error diagnostics (implemented)
+
+- [x] Add an explicit `use_warm_start` switch to the SIL rollout so Cold Start can regenerate its heuristic initial guess on every sample.
+- [x] Record the first predicted position/velocity, actual post-actuation state, and their one-step error vectors at each authorized sample.
+- [x] Report vector-norm prediction RMSE/max error, mean solver time/iterations, and actual Warm Start cycle count.
+- [x] Add a paired benchmark endpoint that runs Cold Start and Warm Start sequentially with identical initial state, plant mismatch, disturbance, random seed, and sensor-noise stream.
+- [x] Add UI controls for plant mass/inertia/thrust/torque/motor/drag mismatch and sensor-noise standard deviations; visualize predicted-vs-actual trajectory, prediction errors, solver time, and start-mode comparison.
+- [x] Extend the repeatable closed-loop CLI benchmark to alternate Cold/Warm execution order and report separate per-mode summaries.
+
+**Interpretation:** one-step prediction error compares the controller-model prediction from the noisy measured state with the perturbed plant after applying the same first control. It therefore includes measurement-noise contribution as well as model mismatch and disturbance; set sensor-noise standard deviations to zero when isolating the latter. A single paired run is an educational comparison, not a statistically robust performance claim.
 ## Phase 4 — Models, experiments, and learning records
 - Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
 - Browser-local model version save, search, pairwise parameter comparison, and JSON export.

@@ -54,6 +54,12 @@ type SILRolloutResponse = {
   steps_completed: number;
   solver_failures: number;
   total_solver_time_ms: number;
+  mean_solver_time_ms: number;
+  mean_solver_iterations: number;
+  warm_start_cycles: number;
+  position_prediction_rmse_m: number | null;
+  position_prediction_max_error_m: number | null;
+  velocity_prediction_rmse_m_s: number | null;
   final_position_ned_m: number[];
   final_velocity_ned_m_s: number[];
   final_position_error_ned_m: number[];
@@ -66,12 +72,38 @@ type SILRolloutResponse = {
     actual_attitude_euler_deg: number[];
     actual_motor_speeds_rad_s: number[];
     first_motor_commands: number[] | null;
+    predicted_position_ned_m: number[] | null;
+    position_prediction_error_ned_m: number[] | null;
+    predicted_velocity_ned_m_s: number[] | null;
+    velocity_prediction_error_ned_m_s: number[] | null;
     solver_status: string;
     solver_time_ms: number;
+    iterations: number;
+    warm_start_used: boolean;
     dynamics_max_residual: number;
     control_authorized: boolean;
   }[];
   message: string;
+};
+
+type SILBenchmarkResponse = {
+  cold_start: SILRolloutResponse;
+  warm_start: SILRolloutResponse;
+  summary: {
+    cold_mean_solver_time_ms: number;
+    warm_mean_solver_time_ms: number;
+    cold_mean_solver_iterations: number;
+    warm_mean_solver_iterations: number;
+    solver_time_reduction_percent: number | null;
+    iteration_reduction_percent: number | null;
+    cold_position_prediction_rmse_m: number | null;
+    warm_position_prediction_rmse_m: number | null;
+    cold_final_position_error_norm_m: number;
+    warm_final_position_error_norm_m: number;
+    cold_steps_completed: number;
+    warm_steps_completed: number;
+    note: string;
+  };
 };
 
 type NMPCResponse = {
@@ -204,6 +236,14 @@ const chartLayout: Partial<Layout> = {
   },
 };
 
+const lineChartLayout: Partial<Layout> = {
+  ...chartLayout,
+  height: 230,
+  scene: undefined,
+  xaxis: { title: { text: "采样步" }, gridcolor: "#243247", color: "#9aabc0" },
+  yaxis: { title: { text: "误差 / 耗时" }, gridcolor: "#243247", color: "#9aabc0", rangemode: "tozero" },
+};
+
 export function QuadrotorNMPCWorkbench() {
   const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
   const [currentState, setCurrentState] = useState<CurrentState>(() => createInitialState(DEFAULT_CONFIG));
@@ -218,6 +258,21 @@ export function QuadrotorNMPCWorkbench() {
   const [silBusy, setSilBusy] = useState(false);
   const [silError, setSilError] = useState("");
   const [silResult, setSilResult] = useState<SILRolloutResponse | null>(null);
+  const [silBenchmarkBusy, setSilBenchmarkBusy] = useState(false);
+  const [silBenchmarkError, setSilBenchmarkError] = useState("");
+  const [silBenchmarkResult, setSilBenchmarkResult] = useState<SILBenchmarkResponse | null>(null);
+  const [plantMassScale, setPlantMassScale] = useState(1.02);
+  const [plantInertiaScale, setPlantInertiaScale] = useState(1.03);
+  const [plantThrustScale, setPlantThrustScale] = useState(0.98);
+  const [plantTorqueScale, setPlantTorqueScale] = useState(1.0);
+  const [plantMotorTimeScale, setPlantMotorTimeScale] = useState(1.1);
+  const [plantLinearDragScale, setPlantLinearDragScale] = useState(1.1);
+  const [plantAngularDampingScale, setPlantAngularDampingScale] = useState(1.0);
+  const [sensorPositionNoise, setSensorPositionNoise] = useState(0.001);
+  const [sensorVelocityNoise, setSensorVelocityNoise] = useState(0.005);
+  const [sensorAttitudeNoise, setSensorAttitudeNoise] = useState(0.05);
+  const [sensorBodyRateNoise, setSensorBodyRateNoise] = useState(0.002);
+  const [sensorMotorSpeedNoise, setSensorMotorSpeedNoise] = useState(0.5);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
@@ -227,6 +282,8 @@ export function QuadrotorNMPCWorkbench() {
     setNotice("");
     setSilError("");
     setSilResult(null);
+    setSilBenchmarkError("");
+    setSilBenchmarkResult(null);
   }
 
   function loadIdentifiedParameters() {
@@ -313,6 +370,31 @@ export function QuadrotorNMPCWorkbench() {
     };
   }
 
+  function buildSilRequest(useWarmStart: boolean, initialWarmStart: number[][] | null) {
+    return {
+      controller: {
+        ...buildControllerPayload(),
+        warm_start_motor_commands: initialWarmStart,
+      },
+      steps: silSteps,
+      use_warm_start: useWarmStart,
+      disturbance_force_ned_n: [silDisturbance, 0, 0],
+      plant_mass_scale: plantMassScale,
+      plant_inertia_scale: plantInertiaScale,
+      plant_thrust_coefficient_scale: plantThrustScale,
+      plant_torque_coefficient_scale: plantTorqueScale,
+      plant_motor_time_constant_scale: plantMotorTimeScale,
+      plant_linear_drag_scale: plantLinearDragScale,
+      plant_angular_damping_scale: plantAngularDampingScale,
+      sensor_noise_position_std_m: sensorPositionNoise,
+      sensor_noise_velocity_std_m_s: sensorVelocityNoise,
+      sensor_noise_attitude_std_deg: sensorAttitudeNoise,
+      sensor_noise_body_rate_std_rad_s: sensorBodyRateNoise,
+      sensor_noise_motor_speed_std_rad_s: sensorMotorSpeedNoise,
+      random_seed: 42,
+    };
+  }
+
   async function solve() {
     setBusy(true);
     setError("");
@@ -341,29 +423,14 @@ export function QuadrotorNMPCWorkbench() {
     setSilBusy(true);
     setSilError("");
     setSilResult(null);
+    setSilBenchmarkResult(null);
+    setSilBenchmarkError("");
     try {
       const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
       const response = await fetch(base + "/nmpc/quadrotor-sil-rollout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          controller: buildControllerPayload(),
-          steps: silSteps,
-          disturbance_force_ned_n: [silDisturbance, 0, 0],
-          plant_mass_scale: 1.02,
-          plant_inertia_scale: 1.03,
-          plant_thrust_coefficient_scale: 0.98,
-          plant_torque_coefficient_scale: 1.0,
-          plant_motor_time_constant_scale: 1.1,
-          plant_linear_drag_scale: 1.1,
-          plant_angular_damping_scale: 1.0,
-          sensor_noise_position_std_m: 0.001,
-          sensor_noise_velocity_std_m_s: 0.005,
-          sensor_noise_attitude_std_deg: 0.05,
-          sensor_noise_body_rate_std_rad_s: 0.002,
-          sensor_noise_motor_speed_std_rad_s: 0.5,
-          random_seed: 42,
-        }),
+        body: JSON.stringify(buildSilRequest(true, warmStart)),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
@@ -374,6 +441,31 @@ export function QuadrotorNMPCWorkbench() {
       setSilError(cause instanceof Error ? cause.message : "闭环 SIL 仿真失败");
     } finally {
       setSilBusy(false);
+    }
+  }
+
+  async function runClosedLoopBenchmark() {
+    setSilBenchmarkBusy(true);
+    setSilBenchmarkError("");
+    setSilBenchmarkResult(null);
+    setSilResult(null);
+    setSilError("");
+    try {
+      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+      const response = await fetch(base + "/nmpc/quadrotor-sil-benchmark", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildSilRequest(true, null)),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof body?.detail === "string" ? body.detail : "SIL benchmark API 返回 " + response.status);
+      }
+      setSilBenchmarkResult(body as SILBenchmarkResponse);
+    } catch (cause) {
+      setSilBenchmarkError(cause instanceof Error ? cause.message : "冷启动 / Warm Start 对比失败");
+    } finally {
+      setSilBenchmarkBusy(false);
     }
   }
 
@@ -411,8 +503,23 @@ export function QuadrotorNMPCWorkbench() {
     setNotice("");
     setSilError("");
     setSilResult(null);
+    setSilBenchmarkBusy(false);
+    setSilBenchmarkError("");
+    setSilBenchmarkResult(null);
     setSilSteps(3);
     setSilDisturbance(0.05);
+    setPlantMassScale(1.02);
+    setPlantInertiaScale(1.03);
+    setPlantThrustScale(0.98);
+    setPlantTorqueScale(1.0);
+    setPlantMotorTimeScale(1.1);
+    setPlantLinearDragScale(1.1);
+    setPlantAngularDampingScale(1.0);
+    setSensorPositionNoise(0.001);
+    setSensorVelocityNoise(0.005);
+    setSensorAttitudeNoise(0.05);
+    setSensorBodyRateNoise(0.002);
+    setSensorMotorSpeedNoise(0.5);
     setEnforceSampleDeadline(false);
   }
 
@@ -451,11 +558,111 @@ export function QuadrotorNMPCWorkbench() {
     {
       type: "scatter3d",
       mode: "lines+markers",
-      name: "实际 SIL 轨迹",
+      name: "实际被控对象轨迹",
       x: silResult.trace.map((sample) => sample.actual_position_ned_m[0]),
       y: silResult.trace.map((sample) => sample.actual_position_ned_m[1]),
       z: silResult.trace.map((sample) => sample.actual_position_ned_m[2]),
       line: { width: 4 },
+      marker: { size: 3 },
+    },
+    {
+      type: "scatter3d",
+      mode: "lines+markers",
+      name: "控制模型一步预测",
+      x: silResult.trace.filter((sample) => sample.predicted_position_ned_m).map((sample) => sample.predicted_position_ned_m![0]),
+      y: silResult.trace.filter((sample) => sample.predicted_position_ned_m).map((sample) => sample.predicted_position_ned_m![1]),
+      z: silResult.trace.filter((sample) => sample.predicted_position_ned_m).map((sample) => sample.predicted_position_ned_m![2]),
+      line: { width: 3, dash: "dash" },
+      marker: { size: 3 },
+    },
+    {
+      type: "scatter3d",
+      mode: "markers",
+      name: "目标位置",
+      x: [config.targetNorth],
+      y: [config.targetEast],
+      z: [config.targetDown],
+      marker: { size: 6, symbol: "diamond" },
+    },
+  ] : [];
+
+  const silPositionPredictionErrorData: Data[] = silResult ? [{
+    type: "scatter",
+    mode: "lines+markers",
+    name: "位置一步预测误差",
+    x: silResult.trace.map((sample) => sample.step),
+    y: silResult.trace.map((sample) => sample.position_prediction_error_ned_m
+      ? Math.hypot(...sample.position_prediction_error_ned_m)
+      : null),
+  }] : [];
+
+  const silVelocityPredictionErrorData: Data[] = silResult ? [{
+    type: "scatter",
+    mode: "lines+markers",
+    name: "速度一步预测误差",
+    x: silResult.trace.map((sample) => sample.step),
+    y: silResult.trace.map((sample) => sample.velocity_prediction_error_ned_m_s
+      ? Math.hypot(...sample.velocity_prediction_error_ned_m_s)
+      : null),
+  }] : [];
+
+  const benchmarkSolverTimeData: Data[] = silBenchmarkResult ? [
+    {
+      type: "scatter",
+      mode: "lines+markers",
+      name: "Cold Start",
+      x: silBenchmarkResult.cold_start.trace.map((sample) => sample.step),
+      y: silBenchmarkResult.cold_start.trace.map((sample) => sample.solver_time_ms),
+    },
+    {
+      type: "scatter",
+      mode: "lines+markers",
+      name: "Warm Start",
+      x: silBenchmarkResult.warm_start.trace.map((sample) => sample.step),
+      y: silBenchmarkResult.warm_start.trace.map((sample) => sample.solver_time_ms),
+    },
+  ] : [];
+
+  const benchmarkPredictionErrorData: Data[] = silBenchmarkResult ? [
+    {
+      type: "scatter",
+      mode: "lines+markers",
+      name: "Cold Start",
+      x: silBenchmarkResult.cold_start.trace.map((sample) => sample.step),
+      y: silBenchmarkResult.cold_start.trace.map((sample) => sample.position_prediction_error_ned_m
+        ? Math.hypot(...sample.position_prediction_error_ned_m)
+        : null),
+    },
+    {
+      type: "scatter",
+      mode: "lines+markers",
+      name: "Warm Start",
+      x: silBenchmarkResult.warm_start.trace.map((sample) => sample.step),
+      y: silBenchmarkResult.warm_start.trace.map((sample) => sample.position_prediction_error_ned_m
+        ? Math.hypot(...sample.position_prediction_error_ned_m)
+        : null),
+    },
+  ] : [];
+
+  const benchmarkTrajectoryData: Data[] = silBenchmarkResult ? [
+    {
+      type: "scatter3d",
+      mode: "lines+markers",
+      name: "Cold Start 实际轨迹",
+      x: silBenchmarkResult.cold_start.trace.map((sample) => sample.actual_position_ned_m[0]),
+      y: silBenchmarkResult.cold_start.trace.map((sample) => sample.actual_position_ned_m[1]),
+      z: silBenchmarkResult.cold_start.trace.map((sample) => sample.actual_position_ned_m[2]),
+      line: { width: 3 },
+      marker: { size: 3 },
+    },
+    {
+      type: "scatter3d",
+      mode: "lines+markers",
+      name: "Warm Start 实际轨迹",
+      x: silBenchmarkResult.warm_start.trace.map((sample) => sample.actual_position_ned_m[0]),
+      y: silBenchmarkResult.warm_start.trace.map((sample) => sample.actual_position_ned_m[1]),
+      z: silBenchmarkResult.warm_start.trace.map((sample) => sample.actual_position_ned_m[2]),
+      line: { width: 3, dash: "dash" },
       marker: { size: 3 },
     },
     {
@@ -477,7 +684,7 @@ export function QuadrotorNMPCWorkbench() {
       </div>
       <p className="panel-intro">直接使用六自由度物理模型作为非线性预测约束。每个预测节点包含位置、速度、四元数、机体系角速度和四电机转速；优化变量同时包含预测状态与电机指令。求解后可在 SIL 预测模型中推进一步，再用新状态和移位控制序列重新求解。</p>
       <div className="quad-nmpc-import-row">
-        <button className="ghost-button" onClick={loadIdentifiedParameters} disabled={busy || silBusy}><Download size={13} />载入推进系统辨识参数</button>
+        <button className="ghost-button" onClick={loadIdentifiedParameters} disabled={busy || silBusy || silBenchmarkBusy}><Download size={13} />载入推进系统辨识参数</button>
         <span>{warmStart ? "Warm Start 已就绪" : "首次求解使用悬停电机指令作为初值"}</span>
       </div>
       {notice && <p className="small-hint quad-nmpc-notice">{notice}</p>}
@@ -503,6 +710,8 @@ export function QuadrotorNMPCWorkbench() {
                 setEnforceSampleDeadline(event.target.checked);
                 setResult(null);
                 setSilResult(null);
+                setSilBenchmarkResult(null);
+                setSilBenchmarkError("");
                 setError("");
                 setSilError("");
               }}
@@ -534,8 +743,8 @@ export function QuadrotorNMPCWorkbench() {
           </details>
 
           <div className="button-row">
-            <button className="primary-button" onClick={solve} disabled={busy || silBusy}><Play size={15} />{busy ? "SQP 求解中…" : "求解非线性 MPC"}</button>
-            <button className="ghost-button" onClick={reset} disabled={busy || silBusy}><RotateCcw size={14} />重置实验</button>
+            <button className="primary-button" onClick={solve} disabled={busy || silBusy || silBenchmarkBusy}><Play size={15} />{busy ? "SQP 求解中…" : "求解非线性 MPC"}</button>
+            <button className="ghost-button" onClick={reset} disabled={busy || silBusy || silBenchmarkBusy}><RotateCcw size={14} />重置实验</button>
           </div>
           <p className="small-hint">控制输入是四个电机的归一化目标转速，不是 PWM。当前求解器为 SciPy SLSQP（SQP）+ RK4 多重打靶；初始控制序列由目标方向生成启发式差动，再由 SQP 优化。时间预算通过 SQP 迭代边界回调实施软截止；无法中断正在执行的单次迭代，因此不是硬实时保证。预算超限或约束不可行时，不返回可执行首控制量。</p>
           <div className="quad-nmpc-sil-panel">
@@ -544,15 +753,76 @@ export function QuadrotorNMPCWorkbench() {
               <NumberControl id="nmpc-sil-steps" label="闭环采样步数" value={silSteps} min={1} max={10} step={1} onChange={setSilSteps} />
               <NumberControl id="nmpc-sil-disturbance" label="北向外部扰动力 (N)" value={silDisturbance} min={-2} max={2} step={0.05} onChange={setSilDisturbance} />
             </div>
-            <button className="ghost-button quad-nmpc-sil-button" onClick={runClosedLoopSIL} disabled={busy || silBusy}>
-              <Activity size={13} />{silBusy ? "闭环滚动仿真中…" : "运行闭环 SIL（含参数偏差与传感器噪声）"}
-            </button>
-            <p className="small-hint">每个采样点用带噪声的状态反馈重新求解。被控对象相对控制模型设置质量 +2%、惯量 +3%、推力系数 −2%、电机时间常数 +10%、线性阻尼 +10%，并施加北向外力。失败步不施加未经授权的控制量。</p>
+            <details className="quad-nmpc-advanced quad-nmpc-sil-advanced">
+              <summary>被控对象参数偏差与传感器噪声</summary>
+              <RangeControl id="nmpc-sil-mass-scale" label="质量倍率" value={plantMassScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantMassScale} />
+              <RangeControl id="nmpc-sil-inertia-scale" label="惯量倍率" value={plantInertiaScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantInertiaScale} />
+              <RangeControl id="nmpc-sil-thrust-scale" label="推力系数倍率" value={plantThrustScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantThrustScale} />
+              <RangeControl id="nmpc-sil-torque-scale" label="反扭矩系数倍率" value={plantTorqueScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantTorqueScale} />
+              <RangeControl id="nmpc-sil-motor-scale" label="电机时间常数倍率" value={plantMotorTimeScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantMotorTimeScale} />
+              <RangeControl id="nmpc-sil-drag-scale" label="线性阻尼倍率" value={plantLinearDragScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantLinearDragScale} />
+              <RangeControl id="nmpc-sil-angular-damping-scale" label="角阻尼倍率" value={plantAngularDampingScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantAngularDampingScale} />
+              <div className="lab-section-label quad-divider">SENSOR NOISE · 1σ</div>
+              <RangeControl id="nmpc-sil-position-noise" label="位置噪声标准差" value={sensorPositionNoise} min={0} max={0.02} step={0.0005} format={(value) => value.toFixed(4) + " m"} onChange={setSensorPositionNoise} />
+              <RangeControl id="nmpc-sil-velocity-noise" label="速度噪声标准差" value={sensorVelocityNoise} min={0} max={0.1} step={0.0025} format={(value) => value.toFixed(4) + " m/s"} onChange={setSensorVelocityNoise} />
+              <RangeControl id="nmpc-sil-attitude-noise" label="姿态噪声标准差" value={sensorAttitudeNoise} min={0} max={0.5} step={0.01} format={(value) => value.toFixed(3) + "°"} onChange={setSensorAttitudeNoise} />
+              <RangeControl id="nmpc-sil-rate-noise" label="角速度噪声标准差" value={sensorBodyRateNoise} min={0} max={0.02} step={0.0005} format={(value) => value.toFixed(4) + " rad/s"} onChange={setSensorBodyRateNoise} />
+              <RangeControl id="nmpc-sil-motor-noise" label="电机转速噪声标准差" value={sensorMotorSpeedNoise} min={0} max={5} step={0.1} format={(value) => value.toFixed(2) + " rad/s"} onChange={setSensorMotorSpeedNoise} />
+            </details>
+            <div className="quad-nmpc-sil-actions">
+              <button className="ghost-button quad-nmpc-sil-button" onClick={runClosedLoopSIL} disabled={busy || silBusy || silBenchmarkBusy}>
+                <Activity size={13} />{silBusy ? "闭环滚动仿真中…" : "运行单次闭环 SIL"}
+              </button>
+              <button className="primary-button quad-nmpc-sil-button" onClick={runClosedLoopBenchmark} disabled={busy || silBusy || silBenchmarkBusy}>
+                <Activity size={13} />{silBenchmarkBusy ? "配对对比计算中…" : "对比 Cold Start / Warm Start"}
+              </button>
+            </div>
+            <p className="small-hint">每次采样都重新求解，并将首个控制量作用于参数不同的六自由度被控对象。配对对比使用相同初始状态、随机种子、扰动和噪声流；Cold Start 每步重新生成初值，Warm Start 从第二步开始移位上一轮控制序列。</p>
             {silError && <div className="error-message">{silError}</div>}
+            {silBenchmarkError && <div className="error-message">{silBenchmarkError}</div>}
+            {silBenchmarkResult && (
+              <div className="quad-nmpc-benchmark-result">
+                <div className="result-title">配对闭环对比 · 同一随机种子</div>
+                <div className="quad-nmpc-benchmark-grid">
+                  <div className="quad-nmpc-benchmark-card">
+                    <div className="eyebrow">COLD START</div>
+                    <strong>每个采样点重新生成初值</strong>
+                    <span>完成步数：{silBenchmarkResult.cold_start.steps_completed}/{silBenchmarkResult.cold_start.steps_requested}</span>
+                    <span>平均求解时间：{silBenchmarkResult.summary.cold_mean_solver_time_ms.toFixed(2)} ms</span>
+                    <span>平均 SQP 迭代：{silBenchmarkResult.summary.cold_mean_solver_iterations.toFixed(1)}</span>
+                    <span>位置预测 RMSE：{silBenchmarkResult.summary.cold_position_prediction_rmse_m?.toFixed(4) ?? "—"} m</span>
+                    <span>最终位置误差：{silBenchmarkResult.summary.cold_final_position_error_norm_m.toFixed(4)} m</span>
+                  </div>
+                  <div className="quad-nmpc-benchmark-card">
+                    <div className="eyebrow">WARM START</div>
+                    <strong>移位上一轮控制序列</strong>
+                    <span>完成步数：{silBenchmarkResult.warm_start.steps_completed}/{silBenchmarkResult.warm_start.steps_requested}</span>
+                    <span>平均求解时间：{silBenchmarkResult.summary.warm_mean_solver_time_ms.toFixed(2)} ms</span>
+                    <span>平均 SQP 迭代：{silBenchmarkResult.summary.warm_mean_solver_iterations.toFixed(1)}</span>
+                    <span>Warm Start 周期：{silBenchmarkResult.warm_start.warm_start_cycles}</span>
+                    <span>位置预测 RMSE：{silBenchmarkResult.summary.warm_position_prediction_rmse_m?.toFixed(4) ?? "—"} m</span>
+                    <span>最终位置误差：{silBenchmarkResult.summary.warm_final_position_error_norm_m.toFixed(4)} m</span>
+                  </div>
+                </div>
+                <div className="quad-nmpc-benchmark-delta">
+                  <div><span>求解时间下降率</span><b>{silBenchmarkResult.summary.solver_time_reduction_percent === null ? "—" : silBenchmarkResult.summary.solver_time_reduction_percent.toFixed(1) + "%"}</b></div>
+                  <div><span>迭代次数下降率</span><b>{silBenchmarkResult.summary.iteration_reduction_percent === null ? "—" : silBenchmarkResult.summary.iteration_reduction_percent.toFixed(1) + "%"}</b></div>
+                </div>
+                <p className="small-hint">{silBenchmarkResult.summary.note}</p>
+              </div>
+            )}
             {silResult && (
               <div className="quad-nmpc-sil-result">
                 <div className="quad-nmpc-status"><span className={silResult.status === "completed" ? "state-current" : "state-muted"}>{silResult.status}</span><span>{silResult.steps_completed}/{silResult.steps_requested} 步</span><span>{silResult.total_solver_time_ms.toFixed(1)} ms 求解总耗时</span></div>
                 <div className="small-hint">最终位置误差 N / E / D：{silResult.final_position_error_ned_m.map((value) => value.toFixed(4)).join(" / ")} m</div>
+                <div className="quad-nmpc-sil-metrics">
+                  <div><span>平均求解时间</span><b>{silResult.mean_solver_time_ms.toFixed(2)} ms</b></div>
+                  <div><span>平均 SQP 迭代</span><b>{silResult.mean_solver_iterations.toFixed(1)}</b></div>
+                  <div><span>Warm Start 周期</span><b>{silResult.warm_start_cycles}/{silResult.steps_completed}</b></div>
+                  <div><span>位置一步预测 RMSE</span><b>{silResult.position_prediction_rmse_m?.toFixed(4) ?? "—"} m</b></div>
+                  <div><span>位置最大预测偏差</span><b>{silResult.position_prediction_max_error_m?.toFixed(4) ?? "—"} m</b></div>
+                  <div><span>速度一步预测 RMSE</span><b>{silResult.velocity_prediction_rmse_m_s?.toFixed(4) ?? "—"} m/s</b></div>
+                </div>
                 <div className="small-hint">求解失败次数：{silResult.solver_failures}</div>
                 <p className="small-hint">{silResult.message}</p>
               </div>
@@ -586,7 +856,7 @@ export function QuadrotorNMPCWorkbench() {
               <div className="small-hint">Warm Start：{result.warm_start_used ? "已使用上一轮移位控制序列" : "未使用，采用悬停初值"}</div>
               <div className="small-hint">活跃约束：{result.active_constraints.length ? result.active_constraints.join(" · ") : "无"}</div>
               <p className="small-hint">{result.message}</p>
-              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.feasible || busy || silBusy}><StepForward size={14} />在 SIL 预测模型中推进首个采样周期</button>
+              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.feasible || busy || silBusy || silBenchmarkBusy}><StepForward size={14} />在 SIL 预测模型中推进首个采样周期</button>
             </>
           ) : (
             <div className="empty-result"><div className="empty-glyph">NMPC</div><p>设置目标位置、预测步长和约束后运行 SQP。</p><span>优化状态、首个电机指令、预测轨迹和约束活动将在这里显示。</span></div>
@@ -617,10 +887,40 @@ export function QuadrotorNMPCWorkbench() {
         </>
       )}
       {silResult && (
-        <section className="chart-card quad-nmpc-sil-chart">
-          <div className="chart-card-heading"><strong>闭环 SIL 实际轨迹</strong><span>参数偏差 · 外部扰动 · 测量噪声</span></div>
-          <Plot data={silTrajectoryData} layout={chartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
-        </section>
+        <>
+          <section className="chart-card quad-nmpc-sil-chart">
+            <div className="chart-card-heading"><strong>实际轨迹与控制模型一步预测</strong><span>预测与被控对象逐采样对齐 · NED</span></div>
+            <Plot data={silTrajectoryData} layout={chartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+          </section>
+          <div className="quad-nmpc-chart-grid">
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>位置一步预测误差</strong><span>‖x_actual − x_predicted‖₂ · m</span></div>
+              <Plot data={silPositionPredictionErrorData} layout={lineChartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>速度一步预测误差</strong><span>‖v_actual − v_predicted‖₂ · m/s</span></div>
+              <Plot data={silVelocityPredictionErrorData} layout={lineChartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+          </div>
+        </>
+      )}
+      {silBenchmarkResult && (
+        <>
+          <section className="chart-card quad-nmpc-sil-chart">
+            <div className="chart-card-heading"><strong>Cold Start / Warm Start 实际轨迹</strong><span>同一初始状态与噪声序列</span></div>
+            <Plot data={benchmarkTrajectoryData} layout={chartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+          </section>
+          <div className="quad-nmpc-chart-grid">
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>逐周期求解时间</strong><span>ms / sample</span></div>
+              <Plot data={benchmarkSolverTimeData} layout={lineChartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>逐周期位置预测误差</strong><span>m · Euclidean norm</span></div>
+              <Plot data={benchmarkPredictionErrorData} layout={lineChartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+          </div>
+        </>
       )}
 
       <div className="quad-nmpc-current-state">

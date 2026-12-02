@@ -402,6 +402,7 @@ class QuadrotorNMPCResponse(BaseModel):
 class QuadrotorSILRolloutRequest(BaseModel):
     controller: QuadrotorNMPCRequest
     steps: int = Field(default=5, ge=1, le=10)
+    use_warm_start: bool = True
     disturbance_force_ned_n: list[float] = Field(
         default_factory=lambda: [0.0, 0.0, 0.0],
         min_length=3,
@@ -440,8 +441,14 @@ class QuadrotorSILSample(BaseModel):
     actual_body_rates_rad_s: list[float]
     actual_motor_speeds_rad_s: list[float]
     first_motor_commands: list[float] | None
+    predicted_position_ned_m: list[float] | None
+    position_prediction_error_ned_m: list[float] | None
+    predicted_velocity_ned_m_s: list[float] | None
+    velocity_prediction_error_ned_m_s: list[float] | None
     solver_status: str
     solver_time_ms: float
+    iterations: int
+    warm_start_used: bool
     objective: float | None
     dynamics_max_residual: float
     decision_bound_max_violation: float
@@ -458,8 +465,36 @@ class QuadrotorSILRolloutResponse(BaseModel):
     final_position_ned_m: list[float]
     final_velocity_ned_m_s: list[float]
     final_position_error_ned_m: list[float]
+    mean_solver_time_ms: float
+    mean_solver_iterations: float
+    warm_start_cycles: int
+    position_prediction_rmse_m: float | None
+    position_prediction_max_error_m: float | None
+    velocity_prediction_rmse_m_s: float | None
     trace: list[QuadrotorSILSample]
     message: str
+
+
+class QuadrotorSILBenchmarkSummary(BaseModel):
+    cold_mean_solver_time_ms: float
+    warm_mean_solver_time_ms: float
+    cold_mean_solver_iterations: float
+    warm_mean_solver_iterations: float
+    solver_time_reduction_percent: float | None
+    iteration_reduction_percent: float | None
+    cold_position_prediction_rmse_m: float | None
+    warm_position_prediction_rmse_m: float | None
+    cold_final_position_error_norm_m: float
+    warm_final_position_error_norm_m: float
+    cold_steps_completed: int
+    warm_steps_completed: int
+    note: str
+
+
+class QuadrotorSILBenchmarkResponse(BaseModel):
+    cold_start: QuadrotorSILRolloutResponse
+    warm_start: QuadrotorSILRolloutResponse
+    summary: QuadrotorSILBenchmarkSummary
 
 
 class QuadrotorMotorReferenceParameters(BaseModel):

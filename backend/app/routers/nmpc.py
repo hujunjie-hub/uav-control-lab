@@ -14,6 +14,7 @@ from app.routers.quadrotor import (
 from app.schemas import (
     QuadrotorNMPCRequest,
     QuadrotorNMPCResponse,
+    QuadrotorSILBenchmarkResponse,
     QuadrotorSILRolloutRequest,
     QuadrotorSILRolloutResponse,
     QuadrotorSILSample,
@@ -498,6 +499,67 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
     )
 
 
+
+
+@router.post(
+    "/quadrotor-sil-benchmark",
+    response_model=QuadrotorSILBenchmarkResponse,
+)
+def benchmark_quadrotor_sil_start_modes(
+    request: QuadrotorSILRolloutRequest,
+) -> QuadrotorSILBenchmarkResponse:
+    """Compare cold and receding-horizon warm starts on paired deterministic SIL scenarios."""
+    common_controller = request.controller.model_copy(update={
+        "warm_start_motor_commands": None,
+    })
+    cold_request = request.model_copy(update={
+        "controller": common_controller,
+        "use_warm_start": False,
+    })
+    warm_request = request.model_copy(update={
+        "controller": common_controller,
+        "use_warm_start": True,
+    })
+
+    # Sequential execution avoids measuring two simultaneous solves under CPU contention.
+    # Identical seeds and plant parameters provide the same initial state and sensor-noise stream.
+    cold = run_quadrotor_sil_rollout(cold_request)
+    warm = run_quadrotor_sil_rollout(warm_request)
+
+    def reduction_percent(cold_value: float, warm_value: float) -> float | None:
+        if cold_value <= 0.0:
+            return None
+        return (cold_value - warm_value) / cold_value * 100.0
+
+    return QuadrotorSILBenchmarkResponse(
+        cold_start=cold,
+        warm_start=warm,
+        summary={
+            "cold_mean_solver_time_ms": cold.mean_solver_time_ms,
+            "warm_mean_solver_time_ms": warm.mean_solver_time_ms,
+            "cold_mean_solver_iterations": cold.mean_solver_iterations,
+            "warm_mean_solver_iterations": warm.mean_solver_iterations,
+            "solver_time_reduction_percent": reduction_percent(
+                cold.mean_solver_time_ms,
+                warm.mean_solver_time_ms,
+            ),
+            "iteration_reduction_percent": reduction_percent(
+                cold.mean_solver_iterations,
+                warm.mean_solver_iterations,
+            ),
+            "cold_position_prediction_rmse_m": cold.position_prediction_rmse_m,
+            "warm_position_prediction_rmse_m": warm.position_prediction_rmse_m,
+            "cold_final_position_error_norm_m": float(np.linalg.norm(cold.final_position_error_ned_m)),
+            "warm_final_position_error_norm_m": float(np.linalg.norm(warm.final_position_error_ned_m)),
+            "cold_steps_completed": cold.steps_completed,
+            "warm_steps_completed": warm.steps_completed,
+            "note": (
+                "冷启动每个采样点都重新生成启发式控制初值；Warm Start 从第二个采样点开始移位上一轮控制序列。"
+                "两组使用相同初始状态、参数偏差、扰动、随机种子和测量噪声流；这是一次配对教学实验，"
+                "单次耗时受运行环境影响，性能结论应结合重复基准。"
+            ),
+        },
+    )
 @router.post(
     "/quadrotor-sil-rollout",
     response_model=QuadrotorSILRolloutResponse,
@@ -548,7 +610,7 @@ def run_quadrotor_sil_rollout(
     })
 
     rng = np.random.default_rng(request.random_seed)
-    warm_start = controller.warm_start_motor_commands
+    warm_start = controller.warm_start_motor_commands if request.use_warm_start else None
     trace: list[QuadrotorSILSample] = []
     steps_completed = 0
     solver_failures = 0
@@ -615,8 +677,14 @@ def run_quadrotor_sil_rollout(
                 actual_body_rates_rad_s=plant_state[10:13].tolist(),
                 actual_motor_speeds_rad_s=plant_state[13:17].tolist(),
                 first_motor_commands=None,
+                predicted_position_ned_m=None,
+                position_prediction_error_ned_m=None,
+                predicted_velocity_ned_m_s=None,
+                velocity_prediction_error_ned_m_s=None,
                 solver_status=f"request_rejected_{error.status_code}",
                 solver_time_ms=elapsed_ms,
+                iterations=0,
+                warm_start_used=warm_start is not None,
                 objective=None,
                 dynamics_max_residual=0.0,
                 decision_bound_max_violation=0.0,
@@ -638,8 +706,14 @@ def run_quadrotor_sil_rollout(
                 actual_body_rates_rad_s=plant_state[10:13].tolist(),
                 actual_motor_speeds_rad_s=plant_state[13:17].tolist(),
                 first_motor_commands=None,
+                predicted_position_ned_m=None,
+                position_prediction_error_ned_m=None,
+                predicted_velocity_ned_m_s=None,
+                velocity_prediction_error_ned_m_s=None,
                 solver_status=result.status,
                 solver_time_ms=result.solver_time_ms,
+                iterations=result.iterations,
+                warm_start_used=result.warm_start_used,
                 objective=result.objective,
                 dynamics_max_residual=result.dynamics_max_residual,
                 decision_bound_max_violation=result.decision_bound_max_violation,
@@ -648,12 +722,16 @@ def run_quadrotor_sil_rollout(
             ))
             break
 
+        predicted_position = np.asarray(result.predicted_positions_ned_m[0], dtype=float)
+        predicted_velocity = np.asarray(result.predicted_velocities_ned_m_s[0], dtype=float)
         plant_state = _rk4_step(
             plant_state,
             np.asarray(result.first_motor_commands, dtype=float),
             plant_physics,
             sample_time,
         )
+        position_prediction_error = plant_state[0:3] - predicted_position
+        velocity_prediction_error = plant_state[3:6] - predicted_velocity
         steps_completed += 1
         trace.append(QuadrotorSILSample(
             step=steps_completed,
@@ -665,8 +743,14 @@ def run_quadrotor_sil_rollout(
             actual_body_rates_rad_s=plant_state[10:13].tolist(),
             actual_motor_speeds_rad_s=plant_state[13:17].tolist(),
             first_motor_commands=result.first_motor_commands,
+            predicted_position_ned_m=predicted_position.tolist(),
+            position_prediction_error_ned_m=position_prediction_error.tolist(),
+            predicted_velocity_ned_m_s=predicted_velocity.tolist(),
+            velocity_prediction_error_ned_m_s=velocity_prediction_error.tolist(),
             solver_status=result.status,
             solver_time_ms=result.solver_time_ms,
+            iterations=result.iterations,
+            warm_start_used=result.warm_start_used,
             objective=result.objective,
             dynamics_max_residual=result.dynamics_max_residual,
             decision_bound_max_violation=result.decision_bound_max_violation,
@@ -674,11 +758,28 @@ def run_quadrotor_sil_rollout(
             control_authorized=True,
         ))
 
-        if result.control_sequence:
+        if request.use_warm_start and result.control_sequence:
             warm_start = _shift_warm_start_sequence(result.control_sequence)
+        elif not request.use_warm_start:
+            warm_start = None
 
     final_error = plant_state[0:3] - target_position
     completed = steps_completed == request.steps
+    position_errors = np.asarray([
+        sample.position_prediction_error_ned_m
+        for sample in trace
+        if sample.position_prediction_error_ned_m is not None
+    ], dtype=float)
+    velocity_errors = np.asarray([
+        sample.velocity_prediction_error_ned_m_s
+        for sample in trace
+        if sample.velocity_prediction_error_ned_m_s is not None
+    ], dtype=float)
+    solver_times = [sample.solver_time_ms for sample in trace]
+    solver_iterations = [sample.iterations for sample in trace]
+    position_error_norms = (
+        np.linalg.norm(position_errors, axis=1) if position_errors.size else np.asarray([])
+    )
     return QuadrotorSILRolloutResponse(
         status="completed" if completed else "aborted_solver",
         steps_requested=request.steps,
@@ -688,6 +789,18 @@ def run_quadrotor_sil_rollout(
         final_position_ned_m=plant_state[0:3].tolist(),
         final_velocity_ned_m_s=plant_state[3:6].tolist(),
         final_position_error_ned_m=final_error.tolist(),
+        mean_solver_time_ms=float(np.mean(solver_times)) if solver_times else 0.0,
+        mean_solver_iterations=float(np.mean(solver_iterations)) if solver_iterations else 0.0,
+        warm_start_cycles=sum(sample.warm_start_used for sample in trace),
+        position_prediction_rmse_m=(
+            float(np.sqrt(np.mean(np.sum(position_errors ** 2, axis=1)))) if position_errors.size else None
+        ),
+        position_prediction_max_error_m=(
+            float(np.max(position_error_norms)) if position_error_norms.size else None
+        ),
+        velocity_prediction_rmse_m_s=(
+            float(np.sqrt(np.mean(np.sum(velocity_errors ** 2, axis=1)))) if velocity_errors.size else None
+        ),
         trace=trace,
         message=(
             "闭环 SIL 滚动仿真完成：每个采样点使用带噪声的测量状态重新求解，"
