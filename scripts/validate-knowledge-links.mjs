@@ -100,8 +100,8 @@ const learningPages = [
 const boundStageIds = [];
 for (const path of learningPages) {
   const source = read(path);
-  const contexts = [...source.matchAll(/<LearningContext\\s+stageIds=\\{\\[([^\\]]+)\\]\\}\\s*\\/>/g)];
-  const checkpoints = [...source.matchAll(/<KnowledgeCheckpoints\\s+stageIds=\\{\\[([^\\]]+)\\]\\}\\s*\\/>/g)];
+  const contexts = [...source.matchAll(/<LearningContext\s+stageIds=\{\[([^\]]+)\]\}\s*\/>/g)];
+  const checkpoints = [...source.matchAll(/<KnowledgeCheckpoints\s+stageIds=\{\[([^\]]+)\]\}\s*\/>/g)];
   if (contexts.length !== 1) errors.push(`${path}: expected exactly one curriculum-bound LearningContext.`);
   if (checkpoints.length !== 1) errors.push(`${path}: expected exactly one stage-bound KnowledgeCheckpoints component.`);
   for (const context of contexts) {
