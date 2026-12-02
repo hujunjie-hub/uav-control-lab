@@ -65,6 +65,9 @@ export function MpcWorkbench() {
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
+    setSimulation(null);
+    setResult(null);
+    setError("");
   }
 
   async function solveAt(position: number, velocity: number) {
