@@ -472,7 +472,7 @@ export function QuadrotorMotorIdentificationLab() {
     setResult(null);
     setValidationError("");
     try {
-      const generated = dataset ?? generateDataset();
+      const generated = dataset ?? generateSyntheticDataset(config);
       const source = dataset ? dataSource : "synthetic";
       const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
       const response = await fetch(base + "/identification/quadrotor-motors", {
