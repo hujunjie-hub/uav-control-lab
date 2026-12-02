@@ -42,6 +42,32 @@ python scripts/benchmark_nmpc_slsqp.py \
 
 启用后，实际求解软截止时间取 `min(--time-limit, --sample-time)`。NMPC 请求允许设置低至 1 ms 的软截止时间。报告会额外统计控制周期超时率、P95 端到端耗时，以及“求解结果被标记可用但端到端耗时已超过控制周期”的次数。不开启该模式时，仍会记录实际是否超过控制周期，便于识别离线可行但无法按时交付的解。
 
+## 闭环 SIL 周期测试
+
+单次静态问题重复求解不能代表真正的滚动优化。新增闭环脚本会调用六自由度 SIL：每个采样周期重新测量状态、重新求解 NMPC、只执行授权的首个控制量，并将下一周期状态反馈给求解器。
+
+```bash
+python scripts/benchmark_nmpc_closed_loop.py \
+  --repeats 5 \
+  --horizons 4,8,12 \
+  --sample-time 0.01 \
+  --time-limit 1.0 \
+  --steps 5
+```
+
+严格控制周期截止模式：
+
+```bash
+python scripts/benchmark_nmpc_closed_loop.py \
+  --repeats 10 \
+  --horizons 4,8 \
+  --sample-time 0.01 \
+  --time-limit 1.0 \
+  --enforce-sample-deadline
+```
+
+脚本分别输出每次 rollout 和每个闭环采样点的 JSON/CSV 记录，包括实际状态、测量状态、电机指令、求解时间、控制授权、截止时间是否错过、动力学残差，以及 CPU/操作系统/Python/NumPy/SciPy 环境信息。SIL 在第一次未授权求解时按安全约定停止该次 rollout；重复多次以积累统计样本。
+
 ## 测试维度
 
 - 预测时域 N：4、8、12、15。
@@ -59,7 +85,9 @@ python scripts/benchmark_nmpc_slsqp.py \
 - 任何超时、不可行或异常都保留为失败样本，不从统计中静默删除。
 - P95、控制周期超时率与可行率比单次最快时间更重要。若 `authorized_after_deadline_runs` 非零，说明求解器返回可行结果时已错过控制周期，不能将该结果用于该周期的执行器更新。
 - SLSQP 只能在迭代边界检查软截止时间，无法中断正在执行的迭代；该模式不是硬实时保证。必须在目标机、目标 Python/NumPy/SciPy 版本上重复测试。
-- 该脚本只建立 SLSQP 基线，不会声称它已优于 CasADi/IPOPT 或 acados。
+- benchmark_nmpc_slsqp.py 用同一初始问题比较冷启动与静态初值复用；benchmark_nmpc_closed_loop.py 才测量真正逐周期反馈的滚动求解。
+- 闭环脚本保存目标硬件环境信息，必须在实际部署 CPU 上运行；GitHub runner 的结果不能替代目标飞控计算机的基线。
+- 这些脚本只建立 SLSQP 基线，不会声称它已优于 CasADi/IPOPT 或 acados。
 
 ## 下一步比较规则
 
