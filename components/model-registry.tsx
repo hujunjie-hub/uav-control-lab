@@ -43,6 +43,7 @@ const METRIC_LABELS: Record<string, string> = {
   thrustR2: "推力 R²",
   yawTorqueRmse: "偏航力矩 RMSE",
   yawTorqueR2: "偏航力矩 R²",
+  validationSampleCount: "验证样本",
 };
 
 function formatValue(value: number) {
@@ -54,9 +55,11 @@ function formatValue(value: number) {
 function summarizeConditions(model: ModelVersion) {
   const conditions = model.operatingConditions;
   const parts: string[] = [];
+  if (typeof conditions.coordinateFrame === "string") parts.push(conditions.coordinateFrame);
   if (typeof conditions.excitation === "string") parts.push(conditions.excitation.toUpperCase());
   if (typeof conditions.samples === "number") parts.push(conditions.samples + " 点");
   if (typeof conditions.sampleTime === "number") parts.push("Ts " + conditions.sampleTime + " s");
+  if (typeof conditions.horizon === "number") parts.push("N " + conditions.horizon);
   if (typeof conditions.maxMotorSpeed === "number") parts.push("最大转速 " + conditions.maxMotorSpeed + " rad/s");
   if (typeof conditions.seed === "number") parts.push("Seed " + conditions.seed);
   return parts.length > 0 ? parts.join(" · ") : "未记录工况";
@@ -111,6 +114,7 @@ export function ModelRegistry() {
         model.source,
         model.dataSource,
         model.validationStatus,
+        model.estimator,
         ...Object.keys(model.parameters),
         ...Object.values(model.parameters).map(String),
         ...Object.values(model.metrics).map(String),
@@ -184,7 +188,10 @@ export function ModelRegistry() {
                   <td><span className="mono-cell">{model.id}</span><small className="registry-id">{model.title} · {new Date(model.createdAt).toLocaleString()}</small>{model.parentModelIds && model.parentModelIds.length > 0 && <small className="registry-id">父版本：{model.parentModelIds.join(", ")}</small>}</td>
                   <td><span className="tiny-tag">{KIND_LABELS[model.kind]}</span><small className="registry-id">{model.source} · {model.dataSource}</small><small className="registry-id">估计器：{model.estimator}</small><small className="registry-id">来源 {model.sourceRunId}</small></td>
                   <td><small>{summarizeConditions(model)}</small></td>
-                  <td><div className="model-value-list">{Object.entries(model.parameters).map(([key, value]) => <span key={key}><b>{PARAMETER_LABELS[key] || key}</b> {formatValue(value)}</span>)}</div></td>
+                  <td><div className="model-value-list">{Object.entries(model.parameters).map(([key, value]) => {
+                    const standardDeviation = model.parameterStd?.[key];
+                    return <span key={key}><b>{PARAMETER_LABELS[key] || key}</b> {formatValue(value)}{standardDeviation === undefined ? "" : " ± " + formatValue(standardDeviation)}</span>;
+                  })}</div></td>
                   <td><div className="model-value-list">{Object.entries(model.metrics).length > 0 ? Object.entries(model.metrics).map(([key, value]) => <span key={key}><b>{METRIC_LABELS[key] || key}</b> {formatValue(value)}</span>) : <span>未记录</span>}</div></td>
                   <td><span className="tiny-tag">{model.validationStatus}</span></td>
                   <td><div className="model-row-actions">
