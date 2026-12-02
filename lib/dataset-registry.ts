@@ -198,12 +198,10 @@ export function findDatasetVersion(id: string): DatasetVersion | undefined {
 
 export async function saveDatasetVersion(input: CreateDatasetVersionInput): Promise<DatasetVersion> {
   validateDatasetInput(input);
-  const canonicalData = JSON.stringify({
-    sampleTime: input.sampleTime,
-    timeStartS: input.timeStartS,
-    maxMotorSpeedRadS: input.maxMotorSpeedRadS,
-    data: input.data,
-  });
+  // Hash the measured arrays only: changing a filename, timestamp origin,
+  // sample-time label, or Ωmax metadata must not turn reused measurements into
+  // an apparently independent holdout dataset.
+  const canonicalData = JSON.stringify(input.data);
   const contentHash = await sha256(canonicalData);
   const sourceChecksum = input.rawCsvText !== undefined ? await sha256(input.rawCsvText) : undefined;
   const matchingVersions = readDatasetVersions().filter((version) => version.contentHash === contentHash);
