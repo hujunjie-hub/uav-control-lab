@@ -225,3 +225,41 @@
 .quad-id-upload-button{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .quad-id-file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .quad-id-import-row span{font-size:8px;color:#8ea4b8}
+
+/* Six-degree-of-freedom nonlinear MPC workbench */
+.quadrotor-nmpc-workbench{margin-top:16px}
+.quad-nmpc-import-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 14px;padding:10px;background:#0f1b29;border:1px solid #34475c;border-radius:6px}
+.quad-nmpc-import-row .ghost-button{font-size:8px;padding:8px 10px}
+.quad-nmpc-import-row span{font-size:8px;color:#8ea4b8}
+.quad-nmpc-notice{color:#9bd5c8}
+.quad-nmpc-controls{grid-template-columns:1.05fr .95fr;align-items:start}
+.quad-nmpc-controls .lab-controls,.quad-nmpc-controls .result-panel{min-width:0}
+.quad-nmpc-target-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.quad-nmpc-target-grid .lab-field{min-width:0}
+.quad-nmpc-advanced{margin-top:13px;padding-top:12px;border-top:1px solid #2a3d51}
+.quad-nmpc-advanced summary{font-size:9px;color:#9eb2c4;cursor:pointer;margin-bottom:12px}
+.quad-nmpc-advanced[open] summary{margin-bottom:16px}
+.quad-nmpc-status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;color:#8297aa;font:9px var(--mono)}
+.quad-nmpc-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quad-nmpc-metrics>div{background:#0f1b29;border:1px solid #293c50;border-radius:6px;padding:10px;min-width:0}
+.quad-nmpc-metrics span{display:block;font-size:8px;color:#8095a9;margin-bottom:6px}
+.quad-nmpc-metrics b{font:10px var(--mono);color:#d2e0e8;overflow-wrap:anywhere}
+.quad-nmpc-motors{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.quad-nmpc-motors>div{display:flex;justify-content:space-between;gap:8px;background:#0f1b29;border:1px solid #293c50;border-radius:6px;padding:9px}
+.quad-nmpc-motors span{font-size:8px;color:#8ea3b6}
+.quad-nmpc-motors b{font:10px var(--mono);color:#9be0d3}
+.quad-nmpc-step-button{width:100%;justify-content:center;margin-top:12px;font-size:9px}
+.quad-nmpc-chart-heading{margin-top:18px}
+.quad-nmpc-chart-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;margin-top:12px}
+.quad-nmpc-command-bars{display:flex;flex-direction:column;gap:16px;padding:22px 12px}
+.quad-nmpc-command-bars>div{display:grid;grid-template-columns:70px 1fr 44px;align-items:center;gap:9px}
+.quad-nmpc-command-bars span{font-size:8px;color:#8ea3b6}
+.quad-nmpc-command-bars>div>div{height:8px;border-radius:10px;background:#26374a;overflow:hidden}
+.quad-nmpc-command-bars i{display:block;height:100%;border-radius:10px;background:#6ed6c5}
+.quad-nmpc-command-bars b{font:9px var(--mono);color:#d2e0e8;text-align:right}
+.quad-nmpc-current-state{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.quad-nmpc-current-state>div{background:#0f1b29;border:1px solid #293c50;border-radius:6px;padding:10px;min-width:0}
+.quad-nmpc-current-state span{display:block;font-size:8px;color:#7f94a9;margin-bottom:7px}
+.quad-nmpc-current-state b{display:block;font:9px/1.6 var(--mono);color:#d2e0e8;overflow-wrap:anywhere}
+@media(max-width:1050px){.quad-nmpc-controls{grid-template-columns:1fr}.quad-nmpc-chart-grid{grid-template-columns:1fr}.quad-nmpc-current-state{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.quad-nmpc-target-grid,.quad-nmpc-metrics,.quad-nmpc-motors,.quad-nmpc-current-state{grid-template-columns:1fr}.quad-nmpc-command-bars>div{grid-template-columns:62px 1fr 42px}}
