@@ -188,6 +188,7 @@ def identify_quadrotor_motor_parameters(
             motor_time_constant_s=time_constant_std,
         ),
         motor_speed_rmse_rad_s=float(np.sqrt(np.mean(speed_residuals**2))),
+        motor_speed_r2=speed_r2,
         thrust_rmse_n=thrust_fit["rmse"],
         thrust_r2=thrust_fit["r2"],
         yaw_torque_rmse_nm=yaw_fit["rmse"],
