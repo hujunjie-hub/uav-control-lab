@@ -36,7 +36,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - Attitude: body-to-NED unit quaternion internally; ZYX Euler angles are display outputs only.
 - Motor order: front-right, rear-right, rear-left, front-left; commands are normalized target rotor-speed ratios, not PWM.
 - Model scope: rigid body, quadratic thrust/drag, first-order motor speed, linear translational drag, and angular damping. Rotor gyroscopic effects, ground effect, blade flapping, collision, and propeller aerodynamic coupling are not modeled.
-- This simulation is a learning/SIL foundation and is not validated for real flight.
+- The simulator supports a timed motor-command step and a constant external force in NED; it is a learning/SIL foundation and is not validated for real flight.
 
 ## Planned data entities
 
