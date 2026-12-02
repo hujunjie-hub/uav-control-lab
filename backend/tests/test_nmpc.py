@@ -137,3 +137,36 @@ def test_quadrotor_nmpc_deadline_never_authorizes_an_unverified_command(monkeypa
     assert body["control_sequence"] == []
     assert body["solver_deadline_reached"] is True
     assert "invoke_existing_flight_controller_failsafe" in body["fallback_action"]
+
+
+
+def test_quadrotor_sil_rollout_re_solves_with_disturbance_and_plant_mismatch():
+    payload = {
+        "controller": default_nmpc_payload(),
+        "steps": 3,
+        "disturbance_force_ned_n": [0.05, 0.0, 0.0],
+        "plant_mass_scale": 1.02,
+        "plant_inertia_scale": 1.03,
+        "plant_thrust_coefficient_scale": 0.98,
+        "plant_motor_time_constant_scale": 1.1,
+        "sensor_noise_position_std_m": 0.001,
+        "sensor_noise_velocity_std_m_s": 0.005,
+        "sensor_noise_attitude_std_deg": 0.05,
+        "sensor_noise_body_rate_std_rad_s": 0.002,
+        "sensor_noise_motor_speed_std_rad_s": 0.5,
+        "random_seed": 7,
+    }
+
+    response = client.post("/api/v1/nmpc/quadrotor-sil-rollout", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "completed"
+    assert body["steps_requested"] == 3
+    assert body["steps_completed"] == 3
+    assert body["solver_failures"] == 0
+    assert len(body["trace"]) == 3
+    assert all(sample["control_authorized"] for sample in body["trace"])
+    assert all(len(sample["first_motor_commands"]) == 4 for sample in body["trace"])
+    assert np.all(np.isfinite(body["final_position_ned_m"]))
+    assert np.all(np.isfinite(body["final_position_error_ned_m"]))
