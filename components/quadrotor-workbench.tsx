@@ -175,7 +175,13 @@ export function QuadrotorWorkbench() {
   const hoverCommand = Math.min(1, Math.max(0, requiredHoverCommand));
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
-    setConfig((previous) => ({ ...previous, [key]: value }));
+    setConfig((previous) => {
+      const next = { ...previous, [key]: value };
+      if (key === "duration" && next.commandChangeTime > Number(value)) {
+        next.commandChangeTime = Number(value);
+      }
+      return next;
+    });
     setResult(null);
     setError("");
     setSaveNotice("");
