@@ -9,6 +9,13 @@ from app.schemas import (
     ParameterStd,
     QuadrotorMotorIdentificationRequest,
     QuadrotorMotorIdentificationResponse,
+    QuadrotorMotorReferenceParameters,
+    QuadrotorMotorValidationRequest,
+    QuadrotorMotorValidationResponse,
+    QuadrotorMotorValidationMetrics,
+    QuadrotorMotorMetricSummary,
+    QuadrotorMotorParameterDrift,
+    QuadrotorMotorValidationDatasetResult,
     QuadrotorMotorParameterStd,
 )
 
@@ -486,5 +493,144 @@ def identify_quadrotor_motor_parameters(
             "OLS 将实测 RPM 作为回归量；IV 使用外部电机指令生成的转速轨迹作为工具变量，"
             "降低 RPM 测量噪声造成的误差变量偏差。IV 的有效性依赖激励指令外生、时间同步和一阶电机模型假设。"
             "标准差为局部近似，未包含工具变量生成误差、传感器标定误差和模型结构误差的全部不确定度。"
+        ),
+    )
+
+
+def _validation_metric_summary(actual: np.ndarray, predicted: np.ndarray) -> QuadrotorMotorMetricSummary:
+    observed = np.asarray(actual, dtype=float).reshape(-1)
+    estimate = np.asarray(predicted, dtype=float).reshape(-1)
+    residual = observed - estimate
+    total = float(np.sum((observed - np.mean(observed)) ** 2))
+    r2 = float(1.0 - np.sum(residual**2) / total) if total > 1e-15 else 0.0
+    return QuadrotorMotorMetricSummary(
+        rmse=float(np.sqrt(np.mean(residual**2))),
+        mae=float(np.mean(np.abs(residual))),
+        mean_error=float(np.mean(residual)),
+        r2=r2,
+        samples=int(observed.size),
+    )
+
+
+@router.post(
+    "/quadrotor-motors/validate",
+    response_model=QuadrotorMotorValidationResponse,
+)
+def validate_quadrotor_motor_model(
+    request: QuadrotorMotorValidationRequest,
+) -> QuadrotorMotorValidationResponse:
+    """Evaluate a frozen calibration model on separate runs and quantify condition drift."""
+    reference = request.reference_parameters
+    results: list[QuadrotorMotorValidationDatasetResult] = []
+
+    for dataset in request.datasets:
+        data = dataset.data
+        commands = np.asarray(data.motor_commands, dtype=float)
+        speeds = np.asarray(data.motor_speeds_rad_s, dtype=float)
+        squared_speeds = np.square(speeds)
+        target_speeds = commands * data.max_motor_speed_rad_s
+
+        # One-step-ahead motor prediction starts from the measured state at each interval.
+        alpha = math.exp(-data.sample_time_s / reference.motor_time_constant_s)
+        predicted_speeds = (
+            alpha * speeds[:-1] + (1.0 - alpha) * target_speeds
+        )
+        predicted_thrust = (
+            reference.thrust_coefficient_n_per_rad_s2
+            * np.sum(squared_speeds, axis=1)
+            + reference.thrust_sensor_bias_n
+        )
+        predicted_yaw_torque = (
+            -reference.torque_coefficient_nm_per_rad_s2
+            * (squared_speeds @ ROTOR_SPIN_SIGNS)
+            + reference.yaw_torque_sensor_bias_nm
+        )
+        metrics = QuadrotorMotorValidationMetrics(
+            motor_speed=_validation_metric_summary(speeds[1:], predicted_speeds),
+            thrust=_validation_metric_summary(
+                np.asarray(data.total_thrust_n, dtype=float),
+                predicted_thrust,
+            ),
+            yaw_torque=_validation_metric_summary(
+                np.asarray(data.yaw_torque_nm, dtype=float),
+                predicted_yaw_torque,
+            ),
+        )
+
+        estimated_parameters = None
+        drift = None
+        estimation_error = None
+        warnings: list[str] = []
+        try:
+            estimate = identify_quadrotor_motor_parameters(data)
+            estimated_parameters = QuadrotorMotorParameterEstimate(
+                thrust_coefficient_n_per_rad_s2=estimate.thrust_coefficient_n_per_rad_s2,
+                torque_coefficient_nm_per_rad_s2=estimate.torque_coefficient_nm_per_rad_s2,
+                motor_time_constant_s=estimate.motor_time_constant_s,
+            )
+            drift = QuadrotorMotorParameterDrift(
+                thrust_coefficient_percent=100.0 * (
+                    estimated_parameters.thrust_coefficient_n_per_rad_s2
+                    / reference.thrust_coefficient_n_per_rad_s2 - 1.0
+                ),
+                torque_coefficient_percent=100.0 * (
+                    estimated_parameters.torque_coefficient_nm_per_rad_s2
+                    / reference.torque_coefficient_nm_per_rad_s2 - 1.0
+                ),
+                motor_time_constant_percent=100.0 * (
+                    estimated_parameters.motor_time_constant_s
+                    / reference.motor_time_constant_s - 1.0
+                ),
+            )
+            if data.estimator == "iv" and not estimate.iv_reliable:
+                warnings.append(
+                    "该工况 IV 工具变量未通过强度/物理一致性检查；参数漂移结果不可用于模型更新。"
+                )
+        except HTTPException as error:
+            estimation_error = str(error.detail)
+            warnings.append(
+                "固定参考模型的预测误差仍已计算，但该工况无法可靠重新辨识参数。"
+            )
+
+        if drift is None:
+            assessment = "parameter_estimate_unavailable"
+        else:
+            maximum_drift = max(
+                abs(drift.thrust_coefficient_percent),
+                abs(drift.torque_coefficient_percent),
+                abs(drift.motor_time_constant_percent),
+            )
+            assessment = (
+                "parameter_drift_exceeds_limit"
+                if maximum_drift > request.max_parameter_drift_percent
+                else "parameter_drift_within_limit"
+            )
+            if assessment == "parameter_drift_exceeds_limit":
+                warnings.append(
+                    f"至少一个推进参数相对参考模型漂移超过 "
+                    f"{request.max_parameter_drift_percent:.1f}%；请检查电压、温度、载荷、桨叶和传感器标定。"
+                )
+
+        results.append(QuadrotorMotorValidationDatasetResult(
+            run_id=dataset.run_id,
+            condition=dataset.condition,
+            estimator=data.estimator,
+            assessment=assessment,
+            reference_prediction_metrics=metrics,
+            estimated_parameters=estimated_parameters,
+            parameter_drift_percent=drift,
+            warnings=warnings,
+            estimation_error=estimation_error,
+        ))
+
+    return QuadrotorMotorValidationResponse(
+        status="evaluated",
+        reference_run_id=request.reference_run_id,
+        max_parameter_drift_percent=request.max_parameter_drift_percent,
+        results=results,
+        message=(
+            "已使用独立 run_id 数据评估冻结参考参数，并在每个工况单独重新辨识以估计参数漂移。"
+            "参考模型预测指标不参与参数拟合；漂移阈值仅用于筛查，不构成飞行适航或模型有效性证明。"
+            "电机速度采用测量当前状态的一步预测，推力/扭矩预测使用该验证批次的实测 RPM。"
         ),
     )
