@@ -273,12 +273,16 @@ export function ClosedLoopWorkbench() {
   function updatePhysics<K extends keyof ClosedLoopPhysicsModel>(key: K, value: ClosedLoopPhysicsModel[K]) {
     setPhysics((previous) => ({ ...previous, [key]: value }));
     setSamples([]);
+    setSelectedSampleIndex(0);
+    setLatestSolver(null);
     setLastSession(null);
   }
 
   function updateConfiguration<K extends keyof ClosedLoopConfiguration>(key: K, value: ClosedLoopConfiguration[K]) {
     setConfiguration((previous) => ({ ...previous, [key]: value }));
     setSamples([]);
+    setSelectedSampleIndex(0);
+    setLatestSolver(null);
     setLastSession(null);
   }
 
@@ -354,7 +358,7 @@ export function ClosedLoopWorkbench() {
       id,
       kind: "quadrotor-physics",
       title: "四旋翼六自由度物理模型",
-      sourceRunId: lastSession?.id ?? activeModel.sourceRunId ?? activeModel.id,
+      sourceRunId: activeModel.sourceRunId ?? (activeModel.id === EMPTY_MODEL.id ? lastSession?.id ?? activeModel.id : activeModel.id),
       parentModelIds: activeModel.id === EMPTY_MODEL.id ? [] : [activeModel.id],
       createdAt: new Date().toISOString(),
       source: "闭环实验工作台",
