@@ -7,7 +7,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 ## Runtime boundaries
 
 - **Next.js / TypeScript**: learning UI, equation rendering, experiment forms, plots, and record navigation.
-- **FastAPI / Python**: numerical algorithms, identification, discretization, optimization, and simulation.
+- **FastAPI / Python**: numerical algorithms, identification, discretization, constrained QP optimization, and simulation.
 - **PostgreSQL (planned)**: durable learning progress, questions, experiment metadata, model versions, and tuning runs.
 - **GitHub**: source of truth for code, documentation, tests, and version history.
 
@@ -26,6 +26,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `GET /api/v1/health`
 - `POST /api/v1/identification/least-squares`
 - `POST /api/v1/discretization/zoh`
+- `POST /api/v1/mpc/linear-double-integrator` — condensed constrained QP solved by OSQP
 
 ## Planned data entities
 
