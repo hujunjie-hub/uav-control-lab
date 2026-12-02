@@ -45,6 +45,7 @@ type IdentificationResult = {
     motor_time_constant_s: number;
   };
   motor_speed_rmse_rad_s: number;
+  motor_speed_r2: number;
   thrust_rmse_n: number;
   thrust_r2: number;
   yaw_torque_rmse_nm: number;
@@ -446,7 +447,7 @@ export function QuadrotorMotorIdentificationLab() {
           </div>
           <div className="lab-field">
             <div className="control-row"><label htmlFor="quad-id-dt">采样周期 Ts</label><strong>{config.sampleTime.toFixed(4)} s</strong></div>
-            <input id="quad-id-dt" className="field-number" type="number" min={0.0001} max={0.1} step="any" value={config.sampleTime} onChange={(event) => updateConfig("sampleTime", Math.min(0.1, Math.max(0.0001, Number(event.target.value) || 0.0001)))} />
+            <input id="quad-id-dt" className="field-number" type="number" min={0.00001} max={0.1} step="any" value={config.sampleTime} onChange={(event) => updateConfig("sampleTime", Math.min(0.1, Math.max(0.00001, Number(event.target.value) || 0.00001)))} />
           </div>
           <RangeControl id="quad-id-process-noise" label="过程噪声标准差" value={config.processNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% Ωmax"} onChange={(value) => updateConfig("processNoiseRatio", value)} />
           <RangeControl id="quad-id-measurement-noise" label="测量噪声标准差" value={config.measurementNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% 满量程"} onChange={(value) => updateConfig("measurementNoiseRatio", value)} />
@@ -481,12 +482,15 @@ export function QuadrotorMotorIdentificationLab() {
                 <div><span>估计 τm</span><b>{result.motor_time_constant_s.toFixed(5)} s</b><small>{dataSource === "synthetic" ? "真值 " + config.motorTimeConstant.toFixed(3) + " s" : "CSV 实测 · 真值未知"}</small><small>近似 ±1.96σ {(1.96 * result.parameter_std.motor_time_constant_s).toFixed(5)} s</small></div>
               </div>
               <div className="quad-id-metrics">
-                <div><span>电机响应 RMSE</span><b>{result.motor_speed_rmse_rad_s.toFixed(3)} rad/s</b></div>
+                <div><span>电机响应 RMSE / R²</span><b>{result.motor_speed_rmse_rad_s.toFixed(3)} rad/s / {result.motor_speed_r2.toFixed(4)}</b></div>
                 <div><span>推力 RMSE / R²</span><b>{result.thrust_rmse_n.toFixed(4)} N / {result.thrust_r2.toFixed(4)}</b></div>
                 <div><span>偏航扭矩 RMSE / R²</span><b>{result.yaw_torque_rmse_nm.toExponential(2)} / {result.yaw_torque_r2.toFixed(4)}</b></div>
                 <div><span>电机衰减因子 α</span><b>{result.motor_decay_factor.toFixed(6)}</b></div>
                 <div><span>推力回归条件数</span><b>{result.thrust_condition_number.toFixed(2)}</b></div>
                 <div><span>偏航回归条件数</span><b>{result.yaw_torque_condition_number.toFixed(2)}</b></div>
+                <div><span>电机瞬态激励 RMS</span><b>{result.motor_excitation_rms_rad_s.toFixed(2)} rad/s</b></div>
+                <div><span>推力台零偏 bT</span><b>{result.thrust_sensor_bias_n.toFixed(4)} N</b></div>
+                <div><span>偏航扭矩台零偏 bτ</span><b>{result.yaw_torque_sensor_bias_nm.toExponential(3)} N·m</b></div>
               </div>
               <div className="result-actions quad-id-actions">
                 <span className="tiny-tag">{dataSource === "synthetic" ? "合成台架数据 · 非实机认证" : "CSV 台架数据 · 待独立验证"}</span>
