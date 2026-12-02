@@ -57,3 +57,14 @@
 .discretization-chart-grid .chart-card:last-child{grid-column:1/-1}
 @media(max-width:900px){.discretization-chart-grid{grid-template-columns:1fr}.discretization-chart-grid .chart-card:last-child{grid-column:auto}}
 @media(max-width:560px){.matrix-pair{grid-template-columns:1fr}}
+
+/* Interactive linear MPC workbench */
+.mpc-workbench{margin-top:18px}
+.mpc-controls{margin-top:15px}
+.mpc-control-divider{margin-top:15px;padding-top:13px;border-top:1px solid #2a3d51}
+.mpc-state-grid{margin-bottom:12px}
+.mpc-solver-status{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0;color:#8197ab;font:9px var(--mono)}
+.execute-control{margin-top:15px}
+.mpc-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.mpc-chart-grid .chart-card:last-child{grid-column:1/-1}
+@media(max-width:900px){.mpc-chart-grid{grid-template-columns:1fr}.mpc-chart-grid .chart-card:last-child{grid-column:auto}}
