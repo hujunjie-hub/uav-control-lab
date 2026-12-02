@@ -18,10 +18,10 @@ const variables = [
   { id: "gravity", symbol: "g^n", name: "NED 重力向量", meaning: "NED 的 D 轴向下为正，因此重力向量为 [0, 0, g]ᵀ。", units: "m/s²", domain: "世界坐标系 NED" },
   { id: "force", symbol: "F", name: "力与合力", meaning: "包括机体推力、重力、外部扰动力和阻力；向量相加前必须统一到同一坐标系。", units: "N", domain: "力学模型" },
   { id: "thrust", symbol: "T", name: "总旋翼推力", meaning: "四个旋翼推力的合力大小；FRD 机体系中推力沿负 z 轴。", units: "N", domain: "连续物理模型" },
-  { id: "linear-drag", symbol: "c_v", name: "线性平动阻尼系数", meaning: "简化阻力模型 F_drag = −c_v v；把速度映射为与运动方向相反的阻力。", units: "N·s/m", domain: "连续物理模型" }
+  { id: "linear-drag", symbol: "c_v", name: "线性平动阻尼系数", meaning: "简化阻力模型 F_drag = −c_v v；把速度映射为与运动方向相反的阻力。", units: "N·s/m", domain: "连续物理模型" },
   { id: "omega", symbol: "ω = [p,q,r]ᵀ", name: "机体系角速度", meaning: "绕 FRD 机体 x、y、z 轴的角速度分量。", units: "rad/s", domain: "连续物理模型" },
   { id: "torque", symbol: "τ", name: "机体系力矩", meaning: "绕 FRD 机体轴的合力矩；决定角动量变化率。", units: "N·m", domain: "连续物理模型" },
-  { id: "angular-damping", symbol: "c_ω", name: "线性角阻尼系数", meaning: "简化角阻尼力矩 τ_d = −c_ω ω；与角速度方向相反。", units: "N·m·s/rad", domain: "连续物理模型" }
+  { id: "angular-damping", symbol: "c_ω", name: "线性角阻尼系数", meaning: "简化角阻尼力矩 τ_d = −c_ω ω；与角速度方向相反。", units: "N·m·s/rad", domain: "连续物理模型" },
   { id: "phi", symbol: "Φ", name: "回归矩阵", meaning: "把每个采样时刻的已知回归量按行堆叠形成的矩阵；列数等于待估参数个数。", units: "由回归量决定", domain: "系统辨识" },
   { id: "theta", symbol: "θ", name: "待估参数向量", meaning: "模型中需要由数据估计的未知参数，例如 ARX 模型的 a、b、c。", units: "依参数定义", domain: "系统辨识" },
   { id: "epsilon", symbol: "ε", name: "回归残差", meaning: "观测目标与模型拟合值之差；残差结构用于检查模型和噪声假设。", units: "与输出量一致", domain: "统计验证" },
