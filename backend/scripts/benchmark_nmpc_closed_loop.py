@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import platform
 import statistics
 import sys
@@ -46,7 +47,7 @@ def collect_environment() -> dict[str, Any]:
         "platform": platform.platform(),
         "machine": platform.machine(),
         "processor": platform.processor() or "unreported",
-        "cpu_count": __import__("os").cpu_count(),
+        "cpu_count": os.cpu_count(),
         "python_version": platform.python_version(),
         "numpy_version": np.__version__,
         "scipy_version": scipy.__version__,
@@ -214,8 +215,8 @@ def main() -> None:
         parser.error("--steps must be between 1 and 10")
     if not 0.0 < args.target_distance <= 5.0:
         parser.error("--target-distance must be in (0, 5] metres")
-    if not 1 <= args.seed <= 999999:
-        parser.error("--seed must be between 1 and 999999")
+    if not 1 <= args.seed <= 999999 or args.seed + args.repeats - 1 > 999999:
+        parser.error("--seed plus repeat count must remain between 1 and 999999")
 
     effective_limit = effective_time_limit(
         args.time_limit,
@@ -242,19 +243,20 @@ def main() -> None:
             run_records.append(run_record)
             cycle_records.extend(records)
             horizon_cycles.extend(records)
+        horizon_runs = [record for record in run_records if record["horizon"] == horizon]
+        rollout_times = [float(record["rollout_wall_time_ms"]) for record in horizon_runs]
         summaries.append({
             "horizon": horizon,
             "target_distance_m": args.target_distance,
             **summarize_cycles(horizon_cycles),
-            "completed_rollouts": sum(
-                record["status"] == "completed"
-                for record in run_records
-                if record["horizon"] == horizon
+            "completed_rollouts": sum(record["status"] == "completed" for record in horizon_runs),
+            "aborted_rollouts": sum(record["status"] != "completed" for record in horizon_runs),
+            "solver_failures": sum(int(record["solver_failures"]) for record in horizon_runs),
+            "median_rollout_wall_time_ms": (
+                statistics.median(rollout_times) if rollout_times else None
             ),
-            "aborted_rollouts": sum(
-                record["status"] != "completed"
-                for record in run_records
-                if record["horizon"] == horizon
+            "p95_rollout_wall_time_ms": (
+                float(np.percentile(rollout_times, 95)) if rollout_times else None
             ),
         })
 
