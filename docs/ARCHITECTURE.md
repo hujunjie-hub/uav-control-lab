@@ -70,3 +70,11 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `review_tasks`
 
 Database provisioning and authentication are intentionally deferred until the project owner confirms the target Supabase project and access model.
+
+## Unified closed-loop SIL session
+
+- The /workspace route is the orchestration surface for propulsion identification → nominal model configuration → NMPC solve → first-input execution → six-degree-of-freedom plant integration → state feedback → next NMPC solve.
+- The controller uses the nominal parameter set. The SIL plant uses a separately derived parameter set with configurable mass, thrust-coefficient, and motor-time-constant mismatch plus an external NED force.
+- QuadrotorSimulationRequest.initial_motor_speed_rad_s allows a one-sample RK4 simulation to continue from the previous plant motor state instead of resetting all motors to hover speed.
+- Each local session records its model source/version, controller and plant parameters, experiment configuration, per-cycle state, motor commands, solver status/time, dynamics residual, active constraints, and final tracking error.
+- The controller and plant share the same current RK4 dynamics implementation. Parameter mismatch is useful for controller robustness experiments but does not constitute independent model validation.
