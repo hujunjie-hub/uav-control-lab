@@ -251,7 +251,6 @@ export function IdentificationLab() {
           conditionNumber: current.result.condition_number,
         },
       };
-      window.localStorage.setItem(MODEL_STORAGE_KEY, JSON.stringify([model, ...models].slice(0, 50)));
       saveModelVersion({
         schemaVersion: 1,
         id: model.id,
@@ -276,6 +275,13 @@ export function IdentificationLab() {
         parameterStd: model.parameterStd,
         metrics: model.metrics,
       });
+      try {
+        window.localStorage.setItem(MODEL_STORAGE_KEY, JSON.stringify([model, ...models].slice(0, 50)));
+      } catch {
+        setSavedModelRunIds((previous) => [...previous, current.id]);
+        setModelNotice("模型版本已保存到统一模型库，但旧版兼容记录写入失败。");
+        return;
+      }
       setSavedModelRunIds((previous) => [...previous, current.id]);
       setModelNotice("已保存为本地模型版本；该合成数据模型仍需独立验证。");
     } catch {
