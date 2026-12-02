@@ -151,7 +151,7 @@ export function readWorkflowSnapshot(): WorkflowSnapshot {
 
   return {
     sessions,
-    activeSession: sessions.find((session) => session.id === activeSessionId) ?? null,
+    activeSession: sessions.find((session) => session.id === activeSessionId && session.status === "active") ?? null,
     activeSessionId,
     activity: Array.isArray(activity) ? activity : [],
     propulsionModels,
