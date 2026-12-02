@@ -221,7 +221,14 @@ export function readModelVersions(): ModelVersion[] {
 
 export function saveModelVersion(model: ModelVersion): ModelVersion[] {
   if (!model.id.trim()) throw new Error("模型版本必须具有唯一编号。");
-  if (Object.values(model.parameters).some((value) => !Number.isFinite(value))) {
+  if (!model.sourceRunId.trim() || !model.source.trim() || !model.dataSource.trim() || !model.estimator.trim()) {
+    throw new Error("模型版本必须记录来源实验、数据来源和估计器。");
+  }
+  const sampleTime = model.operatingConditions.sampleTime;
+  if (typeof sampleTime !== "number" || !Number.isFinite(sampleTime) || sampleTime <= 0) {
+    throw new Error("模型版本必须记录有效采样周期。");
+  }
+  if (Object.keys(model.parameters).length === 0 || Object.values(model.parameters).some((value) => !Number.isFinite(value))) {
     throw new Error("模型参数必须全部为有限数值。");
   }
   const document = readDocument();
