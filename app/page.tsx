@@ -8,7 +8,7 @@ const stages = [
   { n: "01", title: "物理建模与状态空间", detail: "刚体动力学、坐标系、状态变量、输入变量", state: "进行中" },
   { n: "02", title: "连续系统离散化", detail: "ZOH、矩阵指数、RK4 与采样周期", state: "待深入" },
   { n: "03", title: "带噪声系统辨识", detail: "激励设计、最小二乘、残差与模型验证", state: "待开始" },
-  { n: "04", title: "MPC 数学与工程实现", detail: "KKT、QP、约束、滚动优化与 NMPC", state: "待开始", width: "0%" },
+  { n: "04", title: "MPC 数学与工程实现", detail: "KKT、QP、约束、滚动优化与 NMPC", state: "待开始" },
 ];
 const modules = [
   { title: "系统辨识实验室", desc: "设计激励、注入噪声、估计模型参数并分析残差。", href: "/identification", icon: Activity, tag: "数据驱动建模" },
