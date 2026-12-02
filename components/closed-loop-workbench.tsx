@@ -592,6 +592,7 @@ export function ClosedLoopWorkbench() {
 
   function loadSession(session: ClosedLoopSession) {
     setLastSession(session);
+    setLatestSolver(null);
     setPhysics({ ...session.controllerModel });
     setConfiguration({ ...session.configuration });
     setActiveModel({ ...session.modelVersion });
@@ -752,9 +753,9 @@ export function ClosedLoopWorkbench() {
                 <div><span>动力学约束残差</span><b>{latestSolver.dynamics_max_residual.toExponential(2)}</b></div>
               </div>
               <div className="quad-nmpc-motors">
-                {(latestSolver.first_motor_commands || [0, 0, 0, 0]).map((command, index) => (
+                {latestSolver.first_motor_commands ? latestSolver.first_motor_commands.map((command, index) => (
                   <div key={index}><span>M{index + 1} 电机指令</span><b>{command.toFixed(4)}</b></div>
-                ))}
+                )) : <p className="small-hint">求解器未提供可执行控制量，本周期已停止执行。</p>}
               </div>
               <p className="small-hint">活跃约束：{latestSolver.active_constraints.length ? latestSolver.active_constraints.join("、") : "当前无活跃约束"}</p>
             </>
