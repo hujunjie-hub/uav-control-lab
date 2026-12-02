@@ -30,6 +30,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `POST /api/v1/mpc/linear-double-integrator` — condensed constrained QP solved by OSQP
 - `POST /api/v1/quadrotor/simulate` — six-degree-of-freedom rigid-body dynamics, X-layout motor allocation, first-order motor lag, quaternion attitude integration, and RK4
 - `POST /api/v1/identification/quadrotor-motors` — estimate propeller thrust coefficient `kf`, reaction-torque coefficient `km`, and motor time constant `τm` from synchronized four-motor commands, measured RPM, thrust-stand and torque-stand data
+- `POST /api/v1/nmpc/quadrotor-position` — 17-state nonlinear position NMPC using RK4 multiple shooting, four normalized motor commands, velocity/tilt/body-rate constraints, SLSQP/SQP, and shifted warm starts
 
 ## Quadrotor propulsion identification
 
@@ -39,6 +40,14 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - Synthetic process/measurement noise is for algorithm verification only. The workbench can also import synchronized, uniformly sampled CSV bench records using its documented column contract. Real use requires calibrated RPM, thrust and torque sensors; ordinary least squares does not remove errors-in-variables bias from noisy RPM.
 - CSV column names, units, sample timing, rotor signs, and collection requirements are specified in [QUADROTOR_BENCH_CSV.md](QUADROTOR_BENCH_CSV.md).
 - Identified parameters are stored in browser-local storage and must be explicitly loaded into the physics simulator. CSV-derived parameters remain marked as requiring independent validation; synthetic truth must never be presented as a real-flight estimate.
+
+## Quadrotor NMPC
+
+- State: NED position/velocity, scalar-first body-to-NED quaternion, FRD body rates, and four motor angular speeds (17 states).
+- Input: four normalized target rotor-speed commands; actuator lag and motor thrust/reaction torque are inside the RK4 prediction model.
+- Transcription: multiple shooting; all predicted state nodes and motor inputs are decision variables, with RK4 dynamics equality constraints between nodes.
+- Solver: SciPy SLSQP (SQP) baseline. The API checks dynamics residuals, velocity norm, tilt, body-rate and motor bounds; it returns a first input only for a feasible result and reports time-budget overruns.
+- Warm start accepts a shifted motor-command sequence. The browser SIL workbench advances only the predicted state; this is not real vehicle feedback or a hard-real-time guarantee.
 
 ## Quadrotor physics conventions
 
