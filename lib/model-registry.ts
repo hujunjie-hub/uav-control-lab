@@ -178,7 +178,7 @@ export function readModelVersions(): ModelVersion[] {
   const document = readDocument();
   const deleted = new Set(document.deletedIds);
   const byId = new Map<string, ModelVersion>();
-  for (const model of [...document.models, ...readLegacyArxModels(), ...readLegacyPropulsionModel()]) {
+  for (const model of [...readLegacyArxModels(), ...readLegacyPropulsionModel(), ...document.models]) {
     if (
       model
       && typeof model.id === "string"
