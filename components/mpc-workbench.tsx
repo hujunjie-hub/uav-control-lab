@@ -183,7 +183,7 @@ export function MpcWorkbench() {
             <button className="primary-button" onClick={startSimulation} disabled={busy}><Play size={15} />{busy ? "求解中…" : "开始 / 重新求解"}</button>
             <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />重置</button>
           </div>
-          <p className="small-hint">本实验是理想一维仿真，不包含传感器延迟、执行器动态或真实飞行安全机制。求解失败时不会提供可执行控制量。</p>
+          <p className="small-hint">本实验是理想一维软件仿真，不包含传感器延迟、执行器动态或模型失配；求解失败时不会应用控制量。</p>
         </div>
 
         <div className="result-panel">
