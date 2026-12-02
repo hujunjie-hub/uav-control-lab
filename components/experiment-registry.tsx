@@ -15,7 +15,9 @@ type RunRecord = {
     seed: number;
     sampleTime: number;
   };
-  result: { a: number; b: number; c: number; rmse: number; r2: number };
+  input: number[];
+  output: number[];
+  result: { a: number; b: number; c: number; rmse: number; r2: number; predicted: number[]; residual: number[] };
 };
 
 const STORAGE_KEY = "uav-control-lab:identification-runs:v1";
