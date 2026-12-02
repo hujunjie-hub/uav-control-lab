@@ -42,6 +42,7 @@
 - Model registry with operating conditions, sample time, provenance, estimator, and validation metrics.
 - Searchable experiment records, comparison, CSV/JSON export, and linked knowledge cards.
 - Editable knowledge notebook with status, personal derivation notes, search, and browser-local persistence.
+- Interactive learning roadmap with per-topic completion and phase progress.
 
 ## Phase 5 — Engineering integration
 - FMS reference trajectory vs MPC local reference.
