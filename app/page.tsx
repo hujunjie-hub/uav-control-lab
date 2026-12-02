@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, ArrowUpRight, Atom, BookOpenCheck, BrainCircuit, ChartNoAxesCombined, CircleDot, Clock3, FlaskConical, Layers3, MoveRight, ShieldCheck, Waypoints } from "lucide-react";
+import { Activity, ArrowUpRight, Atom, BookOpenCheck, BrainCircuit, ChartNoAxesCombined, CircleDot, Clock3, FlaskConical, Layers3, MoveRight, RadioTower, ShieldCheck, Waypoints } from "lucide-react";
 import { MetricCard } from "@/components/metric-card";
 import { PageHeading } from "@/components/page-heading";
 import { ResponseChart } from "@/components/response-chart";
@@ -11,6 +11,7 @@ const stages = [
   { n: "04", title: "MPC 数学与工程实现", detail: "KKT、QP、约束、滚动优化与 NMPC", state: "待开始" },
 ];
 const modules = [
+  { title: "闭环工程实验工作台", desc: "把推进辨识、六自由度仿真和四旋翼 NMPC 串成可追溯实验。", href: "/workbench", icon: RadioTower, tag: "统一实验会话" },
   { title: "系统辨识实验室", desc: "设计激励、注入噪声、估计模型参数并分析残差。", href: "/identification", icon: Activity, tag: "数据驱动建模" },
   { title: "离散化实验室", desc: "对比 ZOH 与 RK4，观察采样周期对模型的影响。", href: "/discretization", icon: Atom, tag: "连续到离散" },
   { title: "MPC 数学中心", desc: "从约束优化推导 KKT、QP，再落到滚动时域控制。", href: "/mpc", icon: BrainCircuit, tag: "预测控制" },
