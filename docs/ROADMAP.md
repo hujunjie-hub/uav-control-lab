@@ -59,7 +59,7 @@
 - Preserve active model identity and lineage in each SIL session snapshot.
 - Add sample-by-sample timeline selection, synchronized state/solver diagnostics, and selected-point markers on the trajectory and response plots.
 - Compare two SIL sessions on actual elapsed-time axes, overlay position, sensor measurement error, motor-command, solver-latency, dynamics-residual and decision-bound-violation traces, and report terminal error, P95 latency and solver failures (implemented baseline).
-- Remaining: connect the session registry to the general experiment registry and migrate model/session persistence to Supabase after project provisioning.
+- Remaining: migrate model/session persistence to Supabase after project provisioning and access-policy review.
 
 ## Phase 4 — Models, experiments, and learning records
 - Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
