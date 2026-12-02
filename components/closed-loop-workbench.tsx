@@ -610,7 +610,7 @@ export function ClosedLoopWorkbench() {
     },
     {
       type: "scatter3d",
-      mode: "markers+text",
+      mode: "text+markers",
       name: "当前被控对象",
       x: [currentState.position[0]],
       y: [currentState.position[1]],
@@ -621,7 +621,7 @@ export function ClosedLoopWorkbench() {
     },
     {
       type: "scatter3d",
-      mode: "markers+text",
+      mode: "text+markers",
       name: "参考目标",
       x: [configuration.targetNorth],
       y: [configuration.targetEast],

@@ -994,7 +994,7 @@ export function QuadrotorNMPCWorkbench() {
     },
     {
       type: "scatter3d",
-      mode: "markers+text",
+      mode: "text+markers",
       name: "当前状态",
       x: [currentState.position[0]],
       y: [currentState.position[1]],
@@ -1005,7 +1005,7 @@ export function QuadrotorNMPCWorkbench() {
     },
     {
       type: "scatter3d",
-      mode: "markers+text",
+      mode: "text+markers",
       name: "局部目标",
       x: [config.targetNorth],
       y: [config.targetEast],

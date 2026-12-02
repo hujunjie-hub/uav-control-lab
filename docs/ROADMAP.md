@@ -215,6 +215,15 @@
 - [ ] Link the general experiment registry to derivation-specific run configurations and replay.
 - [ ] Add automated front-end interaction tests for the six derivation workbenches.
 
+## Phase 6.1 — Time-synchronized six-degree-of-freedom playback (implemented)
+
+- [x] Add a draggable sample-time timeline after a six-DOF simulation run.
+- [x] Drive one shared selected sample from the slider and expose position, velocity, attitude, body rates, motor speeds, and total thrust at that exact timestamp.
+- [x] Synchronize the selected timestamp across the 3D trajectory marker and attitude, motor-speed, and thrust plots.
+- [x] Keep the playback cursor separate from model parameters: scrubbing never reruns or mutates the physical simulation.
+
+**Scope:** this increment covers the standalone six-DOF physical-model workbench. The same interaction pattern still needs to be propagated to closed-loop SIL, identification, and discretization/MPC teaching views where a shared time cursor materially helps compare signals.
+
 ## Phase 6 — Advanced integrated simulation and teaching scenarios
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.
 - Save, reload, compare, and export reproducible simulation runs locally (CSV and full JSON).

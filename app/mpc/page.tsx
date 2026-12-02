@@ -42,7 +42,7 @@ export default function MpcPage() {
 
       <LagrangeGeometryWorkbench />
 
-            <section className="panel" id="linear-mpc">
+      <section className="panel" id="linear-mpc">
         <div className="panel-heading">
           <div><div className="eyebrow">07 / LINEAR MODEL PREDICTIVE CONTROL</div><h2>二、线性 MPC：把单步模型展开成未来 N 步</h2></div>
           <BrainCircuit size={19} />

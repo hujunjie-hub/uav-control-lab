@@ -96,7 +96,7 @@ export function DynamicResponseWorkbench() {
         x: [peakTime],
         y: [peak],
         type: "scatter",
-        mode: "markers+text",
+        mode: "text+markers",
         name: "峰值",
         text: ["峰值"],
         textposition: "top center",

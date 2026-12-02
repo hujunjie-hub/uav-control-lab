@@ -112,7 +112,7 @@ export function LagrangeGeometryWorkbench() {
       const scale = 0.34 / norm;
       return {
         type: "scatter3d",
-        mode: "lines+markers+text",
+        mode: "text+lines+markers",
         name: label,
         x: [candidate.x, candidate.x + gradient[0] * scale],
         y: [candidate.y, candidate.y + gradient[1] * scale],
@@ -151,7 +151,7 @@ export function LagrangeGeometryWorkbench() {
       },
       {
         type: "scatter3d",
-        mode: "markers+text",
+        mode: "text+markers",
         name: "当前候选点",
         x: [candidate.x],
         y: [candidate.y],
