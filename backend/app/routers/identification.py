@@ -528,7 +528,7 @@ def validate_quadrotor_motor_model(
         commands = np.asarray(data.motor_commands, dtype=float)
         speeds = np.asarray(data.motor_speeds_rad_s, dtype=float)
         squared_speeds = np.square(speeds)
-        target_speeds = commands * data.max_motor_speed_rad_s
+        target_speeds = commands * reference.max_motor_speed_rad_s
 
         # One-step-ahead motor prediction starts from the measured state at each interval.
         alpha = math.exp(-data.sample_time_s / reference.motor_time_constant_s)
@@ -569,6 +569,9 @@ def validate_quadrotor_motor_model(
                 motor_time_constant_s=estimate.motor_time_constant_s,
             )
             drift = QuadrotorMotorParameterDrift(
+                max_motor_speed_percent=100.0 * (
+                    data.max_motor_speed_rad_s / reference.max_motor_speed_rad_s - 1.0
+                ),
                 thrust_coefficient_percent=100.0 * (
                     estimated_parameters.thrust_coefficient_n_per_rad_s2
                     / reference.thrust_coefficient_n_per_rad_s2 - 1.0
@@ -596,6 +599,7 @@ def validate_quadrotor_motor_model(
             assessment = "parameter_estimate_unavailable"
         else:
             maximum_drift = max(
+                abs(drift.max_motor_speed_percent),
                 abs(drift.thrust_coefficient_percent),
                 abs(drift.torque_coefficient_percent),
                 abs(drift.motor_time_constant_percent),

@@ -819,7 +819,8 @@ export function QuadrotorMotorIdentificationLab() {
                   {item.assessment === "parameter_drift_exceeds_limit" ? "检测到参数漂移" : item.assessment === "parameter_estimate_unavailable" ? "参数重估不可用" : "参数漂移在筛查阈值内"}
                 </span>
               </div>
-              <div className="small-hint">参考校准批次：{batch.reference_run_id}</div>
+              <div className="small-hint">参考校准批次：{batch.reference_run_id} · 漂移筛查阈值：{batch.max_parameter_drift_percent.toFixed(1)}%</div>
+              <div className="small-hint">电池 {item.condition.battery_voltage_v ?? "—"} V · 电机温度 {item.condition.motor_temperature_c ?? "—"} °C · 载荷 {item.condition.payload_mass_kg ?? "—"} kg · 桨叶 {item.condition.propeller_id ?? "未记录"} · {item.estimator.toUpperCase()}</div>
               <div className="quad-id-validation-metrics">
                 <div><span>电机转速 RMSE</span><b>{item.reference_prediction_metrics.motor_speed.rmse.toFixed(3)} rad/s</b></div>
                 <div><span>推力 RMSE</span><b>{item.reference_prediction_metrics.thrust.rmse.toFixed(4)} N</b></div>

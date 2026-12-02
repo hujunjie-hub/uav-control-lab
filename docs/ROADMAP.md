@@ -41,7 +41,7 @@
 - Closed-loop SIL rollout: re-solve at each sample from noisy state measurements; apply the first authorized input to a plant with mass/inertia/propulsion/drag mismatch and external NED disturbance; abort without applying an unauthorized input.
 - Prediction horizon vs control horizon, first-input execution, receding-horizon comparison, and disturbed/noisy closed-loop SIL validation.
 - Constraint activity, infeasibility explanation, iteration-boundary soft deadline, explicit `control_authorized` contract, and no-command handoff to the existing flight-controller failsafe on timeout/infeasibility.
-- Reproducible SLSQP baseline benchmark across prediction horizons, cold/warm initial guesses, feasibility rate, timeout rate, median/P95 solve time, and dynamics residuals; establish target-hardware baseline before comparing CasADi/IPOPT and acados.
+- Reproducible SLSQP baseline benchmark across prediction horizons, cold/warm initial guesses, feasibility rate, timeout rate, median/P95 solver and wall time, control-period deadline misses, and dynamics residuals; strict sample-period soft-deadline mode is available. Establish target-hardware baseline before comparing CasADi/IPOPT and acados.
 
 ## Phase 3.5 — Unified closed-loop SIL experiment workspace (implemented baseline)
 
@@ -62,9 +62,10 @@
 - Remaining: connect the session registry to the general experiment registry and migrate model/session persistence to Supabase after project provisioning.
 
 ## Phase 4 — Models, experiments, and learning records
-- Link every experiment to immutable raw datasets, preprocessing versions, and the exact model/controller version used.
-- Add model validation reports with operating-envelope coverage, residual analysis, uncertainty, and independent dataset evidence.
-- Migrate model/session persistence to Supabase only after project provisioning and access policy are confirmed.
+- Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
+- Browser-local model version save, search, pairwise parameter comparison, and JSON export.
+- Immutable raw datasets and versioned derived datasets.
+- Model registry with operating conditions, sample time, provenance, estimator, and validation metrics.
 - Searchable experiment records, comparison, CSV/JSON export, and linked knowledge cards.
 - Editable knowledge notebook with status, personal derivation notes, search, and browser-local persistence.
 - Interactive learning roadmap with per-topic completion and phase progress.
