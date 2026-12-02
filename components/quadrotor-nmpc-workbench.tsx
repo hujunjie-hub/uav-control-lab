@@ -952,6 +952,8 @@ export function QuadrotorNMPCWorkbench() {
       line: { dash: "dash" },
     },
   ] : [];
+  const flightEstimate = flightIdResult?.estimated_parameters;
+
   return (
     <section className="panel quadrotor-nmpc-workbench" id="quadrotor-nmpc-workbench">
       <div className="panel-heading">
@@ -1084,7 +1086,7 @@ export function QuadrotorNMPCWorkbench() {
                   <div><span>电机激励 RMS</span><b>{flightIdResult.diagnostics.motor_excitation_rms_rad_s.toFixed(2)} rad/s</b></div>
                   <div><span>最大倾角</span><b>{flightIdResult.diagnostics.maximum_tilt_deg.toFixed(2)}°</b></div>
                 </div>
-                {flightIdResult.estimated_parameters && (
+                {flightEstimate && (
                   <>
                     <div className="result-title">估计参数与仿真真值</div>
                     <div className="table-wrap">
@@ -1093,7 +1095,7 @@ export function QuadrotorNMPCWorkbench() {
                         <tbody>
                           <tr>
                             <td>质量 m (kg)</td>
-                            <td>{flightIdResult.estimated_parameters.mass_kg.toFixed(4)}</td>
+                            <td>{flightEstimate.mass_kg.toFixed(4)}</td>
                             <td>{flightIdResult.truth_parameters.mass_kg.toFixed(4)}</td>
                             <td>{((flightIdResult.estimated_parameters.mass_kg / flightIdResult.truth_parameters.mass_kg - 1) * 100).toFixed(2)}%</td>
                             <td>{flightIdResult.parameter_std?.mass_kg.toExponential(2) ?? "—"}</td>
@@ -1159,7 +1161,7 @@ export function QuadrotorNMPCWorkbench() {
                 <button
                   className="primary-button quad-nmpc-id-apply"
                   onClick={applyFlightDynamicsIdentification}
-                  disabled={!flightIdResult.safe_to_apply || !flightIdResult.estimated_parameters || busy || silBusy || silBenchmarkBusy || flightIdBusy}
+                  disabled={!flightIdResult.safe_to_apply || !flightEstimate || busy || silBusy || silBenchmarkBusy || flightIdBusy}
                 >
                   <Activity size={13} />应用辨识参数到 NMPC 控制模型
                 </button>
