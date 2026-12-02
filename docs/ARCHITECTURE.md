@@ -29,6 +29,14 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `POST /api/v1/discretization/zoh`
 - `POST /api/v1/mpc/linear-double-integrator` — condensed constrained QP solved by OSQP
 - `POST /api/v1/quadrotor/simulate` — six-degree-of-freedom rigid-body dynamics, X-layout motor allocation, first-order motor lag, quaternion attitude integration, and RK4
+- `POST /api/v1/identification/quadrotor-motors` — estimate propeller thrust coefficient `kf`, reaction-torque coefficient `km`, and motor time constant `τm` from synchronized four-motor commands, measured RPM, thrust-stand and torque-stand data
+
+## Quadrotor propulsion identification
+
+- Motor response uses the exact zero-order-held first-order model: `Ω[k+1] = α Ω[k] + (1-α) u[k] Ωmax`, `α = exp(-Ts/τm)`.
+- Thrust regression is `T = kf Σ Ωᵢ² + bT`; yaw reaction-torque regression follows the simulator rotor signs: `τz = -km Σ sᵢ Ωᵢ² + bτ`, `s=[+1,-1,+1,-1]`.
+- The API estimates sensor zero offsets as nuisance intercepts and returns fit residuals, R², normalized regressor condition numbers, and local least-squares standard-error approximations.
+- Synthetic process/measurement noise is for algorithm verification only. Real use requires calibrated, synchronized RPM, thrust and torque measurements; ordinary least squares does not remove errors-in-variables bias from noisy RPM.
 
 ## Quadrotor physics conventions
 
