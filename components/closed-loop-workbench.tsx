@@ -486,6 +486,7 @@ export function ClosedLoopWorkbench() {
         warmStart = shiftWarmStart(solution.control_sequence);
       }
 
+      if (stopRequested.current && !reachedTarget && finalStatus === "completed") finalStatus = "stopped";
       const finalPosition = [...state.position];
       const finalDistance = Math.hypot(
         target[0] - finalPosition[0],
@@ -683,6 +684,10 @@ export function ClosedLoopWorkbench() {
             <button className="ghost-button" onClick={stopRun} disabled={!busy}><Square size={13} />停止</button>
             <button className="ghost-button" onClick={resetExperiment} disabled={busy}><RotateCcw size={14} />重置参数</button>
           </div>
+          {lastSession && <div className="button-row closed-loop-actions">
+            <button className="ghost-button" onClick={() => exportSessionJson(lastSession)}><Download size={13} />导出最近实验 JSON</button>
+            <button className="ghost-button" onClick={() => exportSessionCsv(lastSession)}><Save size={13} />导出最近实验 CSV</button>
+          </div>}
           {busy && <div className="closed-loop-progress"><div><span>控制周期进度</span><strong>{progress} / {configuration.maxSteps}</strong></div><div className="progress-track"><span style={{ width: (progress / configuration.maxSteps * 100) + "%" }} /></div></div>}
           {error && <div className="error-message">{error}</div>}
           {notice && <p className="small-hint closed-loop-notice">{notice}</p>}
@@ -721,7 +726,7 @@ export function ClosedLoopWorkbench() {
 
       <div className="closed-loop-evidence-note">
         <strong>验证边界</strong>
-        <span>控制器每周期运行 NMPC；首个电机指令交给独立参数配置的六自由度 SIL 被控模型执行，再把执行后的状态反馈给下一周期。两侧共用当前 RK4 物理方程实现，但可设置质量、推力系数和电机滞后失配。该结果属于软件在环仿真，不是 HIL 或真实飞行证据。</span>
+        <span>控制器每周期运行 NMPC；首个电机指令交给独立参数配置的六自由度 SIL 被控模型执行，再把执行后的状态反馈给下一周期。外力只施加到被控模型，控制器不知道该扰动。两侧共用当前 RK4 物理方程实现，但可设置质量、推力系数和电机滞后失配。该结果属于软件在环仿真，不是 HIL 或真实飞行证据。</span>
       </div>
 
       <div className="closed-loop-chart-grid">
