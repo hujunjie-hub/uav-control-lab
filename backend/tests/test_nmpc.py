@@ -1,4 +1,5 @@
 import numpy as np
+from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from app.routers import nmpc as nmpc_router
@@ -110,7 +111,7 @@ def test_quadrotor_nmpc_tracks_a_small_north_position_reference():
 
 def test_quadrotor_nmpc_deadline_never_authorizes_an_unverified_command(monkeypatch):
     ticks = iter([100.0, 100.1, 100.2])
-    monkeypatch.setattr(nmpc_router.time, "perf_counter", lambda: next(ticks, 100.2))
+    monkeypatch.setattr(nmpc_router, "time", SimpleNamespace(perf_counter=lambda: next(ticks, 100.2)))
 
     def force_deadline(fun, initial, callback, **kwargs):
         callback(initial)
