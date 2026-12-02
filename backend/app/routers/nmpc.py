@@ -429,7 +429,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         status=status,
         feasible=feasible,
         control_authorized=feasible,
-        fallback_action="none" if feasible else "do_not_apply_nmpc; invoke_existing_flight_controller_failsafe",
+        fallback_action="none" if feasible else "stop_simulation_step; do_not_apply_invalid_control",
         solver_deadline_reached=deadline_reached,
         solver_message=str(getattr(solution, "message", "")),
         solver_name="SciPy SLSQP (SQP) / RK4 multiple shooting",
@@ -454,7 +454,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
             if status == "optimal"
             else "已找到满足约束的可行解，但尚未达到最优收敛标准。"
             if status == "feasible_suboptimal"
-            else "求解超过时间预算或未找到满足约束的可行解；control_authorized=false，不返回电机指令。调用方必须转交已有飞控 failsafe，不能将未验证的 NMPC 解用于执行器。"
+            else "求解超过时间预算或未找到满足约束的可行解；control_authorized=false，不返回电机指令，当前仿真步停止且不应用无效控制量。"
         ),
     )
 
