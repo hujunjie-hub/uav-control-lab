@@ -88,3 +88,12 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Session records preserve source model/version, exact controller and plant parameters, noise seed, constraints, weights, sample time, horizon, per-cycle actual/measured states, motor commands, solver diagnostics, and final tracking error.
 - Browser-local session history supports replay and CSV/JSON export. It is not cloud-synchronized.
 - SIL shares the current RK4 model implementation between controller and plant with parameter mismatch; it is not independent validation of the model structure or of physical flight performance.
+
+
+## Derivation and equation traceability
+
+- Major equations may carry structured trace metadata: prerequisites, variable-dictionary anchors, implementation source, and linked experiment.
+- The four priority derivations are Newton–Euler rigid-body dynamics, noisy least-squares identification, ZOH matrix exponential, and condensed MPC QP H/q construction.
+- Each derivation separates static mathematical reasoning from a client-side workbench. The workbench must recompute all displayed intermediate values from the current controls.
+- Synthetic data and local numeric examples must be labelled; a derivation workbench is not evidence of measured aircraft behaviour.
+- See [DERIVATION_TRACEABILITY.md](DERIVATION_TRACEABILITY.md) for the trace contract, shared conventions, coverage, and remaining audit work.

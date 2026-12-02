@@ -421,3 +421,64 @@
   .learning-context-heading{align-items:flex-start;flex-direction:column}
   .dashboard-learning-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Traceable equations and derivation-first workbenches */
+.equation-trace{display:grid;gap:7px;border-top:1px solid #26394c;margin-top:12px;padding-top:10px}
+.equation-trace-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:9px;align-items:start}
+.equation-trace-row>span{font:8px var(--mono);letter-spacing:.35px;color:#6fa99f;padding-top:2px}
+.equation-trace-row>div{display:flex;flex-wrap:wrap;gap:5px 12px;min-width:0}
+.equation-trace a{font-size:9px;line-height:1.5;color:#9bcfc5;text-decoration:none}
+.equation-trace a:hover{color:#d0fff4;text-decoration:underline}
+.derivation-lesson{scroll-margin-top:22px}
+.derivation-workbench{margin:16px 0 4px;border-color:#365064;background:#101d2a}
+.derivation-layout{display:grid;grid-template-columns:minmax(230px,.78fr) minmax(0,1.45fr);gap:14px;align-items:start}
+.derivation-controls{display:grid;gap:7px;min-width:0}
+.derivation-controls .lab-section-label{margin:4px 0 1px}
+.derivation-slider{padding:7px 9px;border:1px solid #263b50;border-radius:6px;background:#132235}
+.derivation-control-divider{border-top:1px solid #2a4054;padding-top:12px;margin-top:7px!important}
+.derivation-results{display:grid;gap:10px;min-width:0}
+.derivation-result-block{padding:12px;border:1px solid #2b4155;border-radius:7px;background:#142235}
+.derivation-result-block>p{font-size:9px;line-height:1.65;color:#8ea2b6;margin:7px 0}
+.derivation-step-heading{display:flex;align-items:center;gap:8px;margin:3px 0 7px}
+.derivation-step-heading>b{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;background:#203d49;color:#9fe0d3;font:9px var(--mono);flex:none}
+.derivation-step-heading>strong{font-size:10px;line-height:1.5;color:#c5d6df}
+.matrix-display{padding:10px 11px;border:1px solid #293f54;border-radius:6px;background:#0f1a27;min-width:0}
+.matrix-display>span{display:block;font:8px var(--mono);letter-spacing:.35px;color:#78b6aa;margin-bottom:8px}
+.matrix-grid{display:grid;gap:5px;overflow-x:auto}
+.matrix-grid b{display:grid;place-items:center;min-height:27px;padding:4px 5px;border:1px solid #293d50;border-radius:4px;background:#17283a;color:#d4e4ec;font:9px var(--mono);font-weight:500;white-space:nowrap}
+.derivation-metric{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:7px 0;border-bottom:1px solid #26394d}
+.derivation-metric:last-child{border-bottom:0}
+.derivation-metric span{font-size:9px;line-height:1.5;color:#8298ad}
+.derivation-metric strong{font:10px var(--mono);line-height:1.5;color:#c8e5de;text-align:right;overflow-wrap:anywhere}
+.derivation-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.derivation-metric-grid .derivation-metric{display:flex;flex-direction:column;gap:4px;padding:9px;border:1px solid #293f54;border-radius:6px;background:#142235}
+.derivation-metric-grid .derivation-metric strong{text-align:left}
+.derivation-equation-output{padding:10px 12px;border-left:2px solid #6ba99d;background:#142b32;color:#bde6dc;font:10px var(--mono);line-height:1.7;overflow-wrap:anywhere}
+.derivation-insight ul{margin:8px 0 0;padding-left:17px}
+.derivation-insight li{font-size:9px;line-height:1.7;color:#9aafc0;margin:4px 0}
+.derivation-chart{padding:10px;border:1px solid #293f54;border-radius:6px;background:#0f1a27;min-width:0}
+.derivation-chart svg{display:block;width:100%;height:auto}
+.derivation-chart-legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:7px}
+.derivation-chart-legend span{display:flex;align-items:center;gap:5px;font-size:8px;color:#8ea2b6}
+.derivation-chart-legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.legend-state{background:#7dc6b8}
+.legend-measure{background:#d7ae72}
+.chart-grid-line{stroke:#2b4054;stroke-width:1;stroke-dasharray:3 4;fill:none}
+.derivation-state-line{fill:none;stroke:#7dc6b8;stroke-width:2}
+.derivation-measure-point{fill:#d7ae72;opacity:.82}
+.derivation-truth-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #293d50}
+.derivation-truth-row span{font-size:8px;color:#8298ad;margin-right:auto}
+.derivation-truth-row b{font:9px var(--mono);color:#c6e2db}
+.derivation-table-wrap{margin-top:10px}
+.derivation-table-wrap table{min-width:540px}
+.zoh-layout{grid-template-columns:minmax(220px,.7fr) minmax(0,1.3fr)}
+@media(max-width:760px){
+  .derivation-layout,.zoh-layout{grid-template-columns:1fr}
+  .derivation-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .equation-trace-row{grid-template-columns:1fr;gap:3px}
+}
+@media(max-width:420px){
+  .derivation-metric-grid{grid-template-columns:1fr 1fr}
+  .derivation-truth-row{gap:7px}
+}

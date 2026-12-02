@@ -1,0 +1,55 @@
+# Derivation and equation traceability
+
+## Purpose
+
+This document defines how a learner moves from a displayed equation to its prerequisites, symbols, model implementation, and an experiment that exposes the equation's intermediate calculations.
+
+The platform remains a teaching and software-simulation environment. Hardware deployment, RTOS, HIL, and real-flight validation are excluded.
+
+## Shared conventions
+
+- World frame: NED (north, east, down); body frame: FRD (forward, right, down).
+- Attitude: scalar-first quaternion representing body-to-NED rotation.
+- Translational force balance is expressed in NED. Body thrust is along body negative z because FRD z is positive down.
+- Angular velocity and torque are expressed in FRD. The rigid-body equation is **I ω̇ + ω × (Iω) = τ**.
+- Continuous-time models use t; sampled quantities use k; the sample interval is Tₛ.
+- Process noise enters state evolution; measurement noise enters sensor observations.
+- For condensed MPC, the objective uses the explicit convention **J = ½ UᵀHU + qᵀU**. Under this convention, **H = B̄ᵀQ̄B̄ + R̄** and **q = B̄ᵀQ̄(Āx₀ − Xᵣ)**.
+
+## Priority derivations
+
+| Topic | Derivation chain | Interactive evidence | Implementation reference |
+|---|---|---|---|
+| Newton–Euler | NED force balance → body-to-world thrust rotation → acceleration; angular momentum → transport theorem → gyroscopic coupling → angular acceleration | Change mass, thrust, attitude, disturbance, inertia, body rates, and moments; inspect every intermediate vector | backend/app/routers/quadrotor.py |
+| Statistical identification | State/measurement noise → regression matrix → least-squares objective → normal equations → residual variance → covariance assumptions → errors-in-variables / IV | Change sample count, process noise, measurement noise, and seed; inspect data, ΦᵀΦ, ΦᵀY, estimates, residuals, and uncertainty | backend/app/routers/identification.py |
+| ZOH | LTI differential equation → variation-of-constants solution → input integral → variable substitution → augmented matrix exponential | Change sample time; inspect A_d, B_d, and the augmented exponential for a double integrator | backend/app/routers/discretization.py |
+| MPC H/q | Stacked prediction → quadratic tracking cost → substitution → quadratic expansion → QP coefficients → inequality conversion | Change sample time, initial state, reference, and Q/R; inspect Ā, B̄, H, and q | backend/app/routers/mpc.py |
+
+## Equation trace contract
+
+A major equation should expose:
+
+1. **Prerequisites** — links to the exact concept or earlier derivation that supplies the mathematics.
+2. **Variables** — links to the central dictionary entry, including units, coordinate frame, and continuous/discrete domain.
+3. **Model source** — the implementation that consumes or computes the quantity.
+4. **Experiment** — an interactive workbench where changing relevant parameters updates intermediate values and explanations.
+
+The MathBlock trace metadata renders these links. Dictionary row IDs use the variable-<id> convention.
+
+## Coverage status
+
+The first implementation covers the four highest-priority derivation chains and their key equations. It does not yet mean every formula in every chapter has been audited. Remaining work:
+
+- audit all major equations in foundations, dynamics, propulsion identification, RK4, MPC, NMPC, and closed-loop simulation;
+- reconcile repeated symbol definitions against backend request/response schemas;
+- add explicit variable/frame/unit definitions wherever a formula is currently only accompanied by prose;
+- add learner checkpoints for derivation transitions and common misconceptions;
+- add automated interaction tests for the new workbenches.
+
+## Numerical interpretation safeguards
+
+- The Newton–Euler workbench is a local numeric teaching calculation, not a substitute for the full 17-state simulator. It omits translational drag by holding the displayed velocity at zero and includes the simulator's simplified angular damping coefficient.
+- The ARX workbench uses synthetic, seeded data. Its covariance expression is shown with its classical assumptions; measured output in the regressor can violate exogeneity and introduce errors-in-variables bias.
+- The ZOH example is exact for the displayed LTI double integrator under a constant input during each sample interval. It is not a claim that all sampled physical systems are exact under arbitrary intra-sample input variation.
+- The QP workbench uses a two-step double-integrator example and an explicit ½ objective convention. It demonstrates coefficient construction, not a replacement for the backend OSQP solve.
+- All synthetic and numerical outputs remain teaching evidence; they are not measured aircraft data or hardware acceptance results.

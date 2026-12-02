@@ -44,7 +44,7 @@ export default function DynamicsPage() {
         </div>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="state-space-model">
         <div className="panel-heading"><div><div className="eyebrow">03 / STATE SPACE</div><h2>三、从输入输出关系转到状态空间</h2></div><Sigma size={19} /></div>
         <p className="panel-intro">状态空间把系统内部状态的演化和可测输出分开表达。A、B 描述状态如何变化；C、D 描述我们如何从状态和输入得到输出。</p>
         <MathBlock label="连续时间线性状态空间" formula={String.raw`\dot{\mathbf{x}}=A\mathbf{x}+B\mathbf{u},\qquad \mathbf{y}=C\mathbf{x}+D\mathbf{u}`} note="x：状态向量；u：输入向量；y：输出向量。A 为系统矩阵，B 为输入矩阵，C 为输出矩阵，D 为直接传递矩阵。每个矩阵元素的单位由对应状态、输入和输出的单位决定。" />

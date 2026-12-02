@@ -4,6 +4,7 @@ import { LearningContext } from "@/components/learning-context";
 import { MathBlock } from "@/components/math-block";
 import { MpcWorkbench } from "@/components/mpc-workbench";
 import { QuadrotorNMPCWorkbench } from "@/components/quadrotor-nmpc-workbench";
+import { QpDerivationLesson } from "@/components/derivation-lessons";
 
 const flow = ["状态估计 xₖ", "生成局部参考", "预测 N 步状态", "求解约束优化", "只执行首个 uₖ", "下一采样点重算"];
 
@@ -61,7 +62,8 @@ export default function MpcPage() {
         <div className="assumption-note"><strong>预测时域与控制时域</strong><span>预测时域 Np 决定向前预测多远；控制时域 Nc 决定优化多少步独立控制动作。通用 MPC 可以设置 Np ≠ Nc；当前一维工作台为了突出滚动优化原理，采用相同步数。</span></div>
       </section>
 
-      <MpcWorkbench />
+      <QpDerivationLesson />
+      <div id="linear-mpc-workbench"><MpcWorkbench /></div>
 
       <section className="panel" id="nonlinear-mpc">
         <div className="panel-heading">

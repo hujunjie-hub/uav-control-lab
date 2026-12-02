@@ -67,7 +67,7 @@ export default function FoundationsPage() {
         </div>
         <div className="assumption-note"><strong>必须区分</strong><span>状态是模型内部描述；输出是可观测量；输入是主动施加的量；扰动来自外界；参数决定模型特性。它们可能数值相同，但概念不能混用。</span></div>
         <h3 className="subsection-title">坐标系为什么必须先统一</h3>
-        <div className="two-col-grid">
+        <div className="two-col-grid" id="coordinate-frames">
           <div className="coordinate-card"><strong>NED 世界坐标系</strong><p>N：北向为正；E：东向为正；D：向下为正。位置、速度和外力可在世界系中表达。</p></div>
           <div className="coordinate-card"><strong>FRD 机体坐标系</strong><p>F：机头前方为正；R：机体右侧为正；D：机体下方为正。角速度、机体推力和机体系力矩在机体系中表达。</p></div>
         </div>

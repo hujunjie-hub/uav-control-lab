@@ -78,6 +78,25 @@
 - Audit every page for prerequisite gaps, duplicated or contradictory definitions, unexplained symbols, and concepts introduced before their foundations.
 - Improve chart readability, responsive layouts, interaction feedback, and experiment replay before expanding feature count.
 
+## Phase 5.1 — Derivation and traceability baseline (implemented)
+
+- [x] Add the Newton–Euler derivation from NED force balance through FRD angular momentum transport and Euler rigid-body coupling.
+- [x] Expose intermediate force rotation, gravity, disturbance, angular-momentum coupling, and angular acceleration in an editable workbench.
+- [x] Expand noisy ARX identification from the stochastic state/measurement model through the regression matrix, normal equations, residual variance, and covariance assumptions.
+- [x] Demonstrate why noisy measured regressors can violate OLS exogeneity; distinguish the role and assumptions of IV/2SLS.
+- [x] Derive ZOH state transition and input integral, including the augmented matrix exponential and a double-integrator closed-form example.
+- [x] Expand the condensed MPC objective into H and q under an explicit 1/2 quadratic convention; show state-constraint conversion.
+- [x] Add live two-step QP coefficient, ZOH matrix, and noisy-identification workbenches.
+- [x] Add formula trace links for core equations to prerequisites, variable anchors, implementation source, and related experiments.
+
+## Remaining Phase 5 audit
+
+- [ ] Continue chapter-by-chapter equation coverage beyond the four priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.
+- [ ] Compare repeated definitions across pages and backend schemas; keep one authoritative convention for units, frames, state order, and noise assumptions.
+- [ ] Add derivation checkpoints and misconception prompts at the points where learners commonly jump from one equation to the next.
+- [ ] Link the general experiment registry to derivation-specific run configurations and replay.
+- [ ] Add automated front-end interaction tests for the four derivation workbenches.
+
 ## Phase 6 — Advanced integrated simulation and teaching scenarios
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.
 - Save, reload, compare, and export reproducible simulation runs locally (CSV and full JSON).

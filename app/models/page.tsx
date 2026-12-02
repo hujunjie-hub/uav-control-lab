@@ -2,6 +2,7 @@ import { PageHeading } from "@/components/page-heading";
 import { LearningContext } from "@/components/learning-context";
 import { ModelRegistry } from "@/components/model-registry";
 import { QuadrotorWorkbench } from "@/components/quadrotor-workbench";
+import { NewtonEulerLesson } from "@/components/derivation-lessons";
 
 export default function ModelsPage() {
   return (
@@ -19,7 +20,8 @@ export default function ModelsPage() {
         nextHref="/dynamics"
       />
       <div className="info-strip"><span>模型库用于教学推导、数值实验和软件仿真。每个模型都应记录参数来源、适用工况与验证边界；拟合效果、模型结构正确性和仿真表现是不同层次的证据。</span></div>
-      <QuadrotorWorkbench />
+      <NewtonEulerLesson />
+      <div id="quadrotor-simulator"><QuadrotorWorkbench /></div>
       <ModelRegistry />
     </>
   );
