@@ -13,7 +13,7 @@
 - Learning roadmap, identification, discretization, MPC, formula index, model registry, and record pages.
 - KaTeX equation rendering, Plotly charts, FastAPI numerical API, and GitHub Actions validation.
 
-## Phase 1 — Interactive identification workbench (current)
+## Phase 1 — Interactive identification workbench (implemented)
 - Reproducible PRBS, step, and multisine excitation.
 - Separate process-noise and measurement-noise injection.
 - ARX(1,1) least-squares estimation with fitted output and residual sequences.
@@ -21,15 +21,17 @@
 - Linked input/output/prediction/residual charts, local run history, and CSV export.
 - Next increments: Chirp, spectral analysis, validation split, WLS/RLS, and state-space estimation.
 
-## Phase 2 — Interactive discretization laboratory
+## Phase 2 — Interactive discretization laboratory (implemented)
 - Editable continuous-time A/B matrices and sample time.
 - ZOH matrix-exponential results with live Ad/Bd display.
 - RK4 step-size control and numerical comparison against ZOH under matched input-hold assumptions.
 - Continuous reference response, discrete response, and discretization-error plots.
 
-## Phase 3 — Interactive MPC workbench
+## Phase 3 — Interactive MPC workbench (current)
 - Live state/reference/weight/constraint controls.
 - Condensed linear MPC QP with OSQP and visible solver diagnostics.
+- Double-integrator position/velocity prediction with acceleration and velocity hard constraints.
+- Execute-first-control interaction that advances one sample and resolves the remaining horizon.
 - Prediction horizon vs control horizon, first-input execution, and receding-horizon comparison.
 - Constraint activity, infeasibility explanation, bounded solve time, and safe fallback behavior.
 
