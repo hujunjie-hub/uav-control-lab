@@ -151,7 +151,7 @@ export function QuadrotorMotorIdentificationLab() {
 
     const alpha = Math.exp(-config.sampleTime / config.motorTimeConstant);
     const initialHoverSpeed = Math.sqrt(1.5 * 9.80665 / (4 * config.thrustCoefficient));
-    const trueSpeeds: number[][] = [[0, 1, 2, 3].map(() => Math.min(config.maxMotorSpeed * 0.95, initialHoverSpeed))][0];
+    const trueSpeeds: number[][] = [[0, 1, 2, 3].map(() => Math.min(config.maxMotorSpeed * 0.95, initialHoverSpeed))];
     const processStd = config.processNoiseRatio * config.maxMotorSpeed;
     const measurementStd = config.measurementNoiseRatio * config.maxMotorSpeed;
     for (let index = 0; index < config.samples; index += 1) {
