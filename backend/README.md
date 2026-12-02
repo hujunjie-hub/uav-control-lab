@@ -19,6 +19,8 @@ uvicorn app.main:app --reload --port 8000
 当前端点：
 
 - `GET /api/v1/health`
+- `POST /api/v1/identification/quadrotor-motors` — OLS / 2SLS 推进参数辨识
+- `POST /api/v1/identification/quadrotor-motors/validate` — 独立批次冻结模型预测验证与工况参数漂移分析
 - `POST /api/v1/identification/least-squares`
 - `POST /api/v1/discretization/zoh`
 - `POST /api/v1/quadrotor/simulate` — 六自由度 RK4 仿真；支持显式初始电机转速以连续推进单个采样周期
