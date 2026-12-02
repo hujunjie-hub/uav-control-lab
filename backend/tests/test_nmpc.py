@@ -392,3 +392,44 @@ def test_quadrotor_sil_benchmark_runs_paired_cold_and_warm_modes_with_same_seed(
     assert body["summary"]["iteration_reduction_percent"] == pytest.approx(37.5)
     assert body["summary"]["cold_position_prediction_rmse_m"] == pytest.approx(0.02)
     assert body["summary"]["warm_position_prediction_rmse_m"] == pytest.approx(0.025)
+
+
+def test_quadrotor_sil_benchmark_runs_real_paired_rollouts():
+    controller = default_nmpc_payload()
+    controller["horizon"] = 4
+    controller["max_iterations"] = 10
+    payload = {
+        "controller": controller,
+        "steps": 2,
+        "disturbance_force_ned_n": [0.0, 0.0, 0.0],
+        "plant_mass_scale": 1.0,
+        "plant_inertia_scale": 1.0,
+        "plant_thrust_coefficient_scale": 1.0,
+        "plant_torque_coefficient_scale": 1.0,
+        "plant_motor_time_constant_scale": 1.0,
+        "plant_linear_drag_scale": 1.0,
+        "plant_angular_damping_scale": 1.0,
+        "sensor_noise_position_std_m": 0.0,
+        "sensor_noise_velocity_std_m_s": 0.0,
+        "sensor_noise_attitude_std_deg": 0.0,
+        "sensor_noise_body_rate_std_rad_s": 0.0,
+        "sensor_noise_motor_speed_std_rad_s": 0.0,
+        "random_seed": 31,
+    }
+
+    response = client.post("/api/v1/nmpc/quadrotor-sil-benchmark", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["cold_start"]["status"] == "completed"
+    assert body["warm_start"]["status"] == "completed"
+    assert body["cold_start"]["warm_start_cycles"] == 0
+    assert body["warm_start"]["warm_start_cycles"] == 1
+    assert body["cold_start"]["steps_completed"] == 2
+    assert body["warm_start"]["steps_completed"] == 2
+    assert body["warm_start"]["trace"][0]["warm_start_used"] is False
+    assert body["warm_start"]["trace"][1]["warm_start_used"] is True
+    assert all(sample["position_prediction_error_ned_m"] is not None for sample in body["cold_start"]["trace"])
+    assert all(sample["position_prediction_error_ned_m"] is not None for sample in body["warm_start"]["trace"])
+    assert body["cold_start"]["position_prediction_max_error_m"] < 1e-2
+    assert body["warm_start"]["position_prediction_max_error_m"] < 1e-2
