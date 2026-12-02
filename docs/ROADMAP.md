@@ -1,34 +1,50 @@
 # Delivery Roadmap
 
-## Phase 0 — Project foundation (this starter)
+## Product interaction principles
+
+- Every engineering page is an executable workspace, not a static article.
+- Parameters, equations, numerical outputs, plots, and engineering explanations must stay linked.
+- Every experiment exposes its assumptions, input data, reproducibility seed, diagnostics, and failure state.
+- User data is never presented as cloud-saved until a real persistence service is connected; local browser history is labelled as local.
+- Keep the UI responsive, keyboard-accessible, and usable without hiding important engineering details behind decorative controls.
+
+## Phase 0 — Project foundation
 - Next.js App Router, TypeScript, shared workspace shell.
 - Learning roadmap, identification, discretization, MPC, formula index, model registry, and record pages.
-- KaTeX equation rendering and Plotly response chart.
-- FastAPI API skeleton with ARX(1,1) least-squares and exact ZOH endpoints.
-- Basic backend tests and architecture documentation.
+- KaTeX equation rendering, Plotly charts, FastAPI numerical API, and GitHub Actions validation.
 
-## Phase 1 — Mathematical learning content
-- Full derivations: physical model → state space → discretization → identification → KKT/QP → MPC/NMPC.
-- Consistent symbol dictionary with units, coordinate frames, and continuous/discrete domain.
-- Every concept follows: problem, motivation, equation, derivation, numeric example, engineering mapping, conclusion.
+## Phase 1 — Interactive identification workbench (current)
+- Reproducible PRBS, step, and multisine excitation.
+- Separate process-noise and measurement-noise injection.
+- ARX(1,1) least-squares estimation with fitted output and residual sequences.
+- Parameter uncertainty approximation, regressor condition number, and residual autocorrelation.
+- Linked input/output/prediction/residual charts, local run history, and CSV export.
+- Next increments: Chirp, spectral analysis, validation split, WLS/RLS, and state-space estimation.
 
-## Phase 2 — Identification workbench
-- PRBS, chirp, multisine and safe excitation profiles.
-- Measurement/process noise models and reproducible random seeds.
-- LS, weighted LS, RLS, ARX/state-space identification.
-- Residual whiteness, confidence, validation split, and model comparison.
+## Phase 2 — Interactive discretization laboratory
+- Editable continuous-time A/B matrices and sample time.
+- ZOH matrix-exponential results with live Ad/Bd display.
+- RK4 step-size control and numerical comparison against ZOH under matched input-hold assumptions.
+- Continuous reference response, discrete response, and discretization-error plots.
 
-## Phase 3 — Simulation and MPC
-- ZOH/RK4 comparison and discretization error.
-- Linear MPC QP using OSQP.
-- NMPC with CasADi, RK4 multiple-shooting transcription, warm start.
-- Infeasibility diagnosis, soft constraints, solver time budget, and safe fallback.
+## Phase 3 — Interactive MPC workbench
+- Live state/reference/weight/constraint controls.
+- Condensed linear MPC QP with OSQP and visible solver diagnostics.
+- Prediction horizon vs control horizon, first-input execution, and receding-horizon comparison.
+- Constraint activity, infeasibility explanation, bounded solve time, and safe fallback behavior.
 
-## Phase 4 — Engineering integration
+## Phase 4 — Models, experiments, and learning records
+- Browser-local experiment history first; migrate to Supabase only after project provisioning.
+- Immutable raw datasets and versioned derived datasets.
+- Model registry with operating conditions, sample time, provenance, estimator, and validation metrics.
+- Searchable experiment records, comparison, CSV/JSON export, and linked knowledge cards.
+
+## Phase 5 — Engineering integration
 - FMS reference trajectory vs MPC local reference.
 - Prediction horizon, sample rate, control rate, sensor delay, and compute budget.
 - Host → SIL → target RTOS → hardware-in-the-loop → controlled flight validation.
 - Model drift by load, voltage, temperature, and operating envelope.
 
 ## Acceptance principle
-A module is complete only when its theory, implementation, numerical test, failure behavior, and engineering limitations are documented and verified.
+
+A module is complete only when the user can change its meaningful inputs, observe the numerical and visual consequences, reproduce the run, inspect diagnostics, and understand its engineering limitations. Numerical algorithms require automated tests before they are marked complete.
