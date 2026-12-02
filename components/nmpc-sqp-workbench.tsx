@@ -239,6 +239,69 @@ function fmt(value: number, digits = 4) {
   return Number.isFinite(value) ? value.toFixed(digits) : "—";
 }
 
+type SqpHistorySample = { iteration: number; merit: number; defect: number };
+
+function SqpConvergenceChart({ history }: { history: SqpHistorySample[] }) {
+  const pathFor = (field: "merit" | "defect") => {
+    const values = history.map((item) => item[field]);
+    const maxValue = Math.max(1e-8, ...values);
+    const minValue = Math.min(0, ...values);
+    const span = Math.max(1e-8, maxValue - minValue);
+    return values.map((value, index) => {
+      const x = 28 + (history.length <= 1 ? 0 : index / (history.length - 1) * 500);
+      const y = 94 - ((value - minValue) / span) * 72;
+      return (index === 0 ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2);
+    }).join(" ");
+  };
+  return (
+    <section className="sqp-convergence-panel">
+      <div className="workbench-section-heading">
+        <div><div className="eyebrow">ITERATION TRACE</div><h3>SQP 迭代收敛过程</h3></div>
+        <span className="tiny-tag">{history.length - 1} / 8 updates</span>
+      </div>
+      <div className="sqp-convergence-grid">
+        <div>
+          <div className="chart-card-heading"><strong>Merit 函数</strong><span>越低越好</span></div>
+          <svg viewBox="0 0 560 120" role="img" aria-label="SQP merit 函数随迭代次数变化">
+            {[22, 58, 94].map((y) => <line key={y} x1="28" y1={y} x2="528" y2={y} className="chart-grid-line" />)}
+            <path d={pathFor("merit")} className="sqp-merit-line" />
+            {history.map((item, index) => {
+              const values = history.map((entry) => entry.merit);
+              const maxValue = Math.max(1e-8, ...values);
+              const minValue = Math.min(0, ...values);
+              const span = Math.max(1e-8, maxValue - minValue);
+              const x = 28 + (history.length <= 1 ? 0 : index / (history.length - 1) * 500);
+              const y = 94 - ((item.merit - minValue) / span) * 72;
+              return <circle key={item.iteration} cx={x} cy={y} r="3.5" className="sqp-merit-point" />;
+            })}
+            <text x="28" y="113" className="rk4-chart-label">0</text>
+            <text x="528" y="113" textAnchor="end" className="rk4-chart-label">{history.length - 1}</text>
+          </svg>
+        </div>
+        <div>
+          <div className="chart-card-heading"><strong>最大动力学缺陷 ‖g‖∞</strong><span>越低越好</span></div>
+          <svg viewBox="0 0 560 120" role="img" aria-label="SQP 最大动力学缺陷随迭代次数变化">
+            {[22, 58, 94].map((y) => <line key={y} x1="28" y1={y} x2="528" y2={y} className="chart-grid-line" />)}
+            <path d={pathFor("defect")} className="sqp-defect-line" />
+            {history.map((item, index) => {
+              const values = history.map((entry) => entry.defect);
+              const maxValue = Math.max(1e-8, ...values);
+              const minValue = Math.min(0, ...values);
+              const span = Math.max(1e-8, maxValue - minValue);
+              const x = 28 + (history.length <= 1 ? 0 : index / (history.length - 1) * 500);
+              const y = 94 - ((item.defect - minValue) / span) * 72;
+              return <circle key={item.iteration} cx={x} cy={y} r="3.5" className="sqp-defect-point" />;
+            })}
+            <text x="28" y="113" className="rk4-chart-label">0</text>
+            <text x="528" y="113" textAnchor="end" className="rk4-chart-label">{history.length - 1}</text>
+          </svg>
+        </div>
+      </div>
+      <p className="small-hint">参数滑块改变时，迭代轨迹重置到新的初始猜测；每点击一次“下一次 SQP 迭代”，追加一组实际教学算法计算出的 merit 与动力学残差。它不是用动画伪造的收敛曲线。</p>
+    </section>
+  );
+}
+
 const activeConstraintNames = [
   "x₁ 上界",
   "x₁ 下界",
@@ -283,6 +346,10 @@ export function NmpcSqpWorkbench() {
   const [config, setConfig] = useState<Config>(INITIAL_CONFIG);
   const [decision, setDecision] = useState<number[]>(() => initialDecision(INITIAL_CONFIG));
   const [iteration, setIteration] = useState(0);
+  const [history, setHistory] = useState<SqpHistorySample[]>(() => {
+    const initial = initialDecision(INITIAL_CONFIG);
+    return [{ iteration: 0, merit: merit(initial, INITIAL_CONFIG), defect: Math.max(...residuals(initial, INITIAL_CONFIG).map(Math.abs)) }];
+  });
   const analysis = useMemo(() => analyseIteration(decision, config), [decision, config]);
   const variables = ["x₁", "x₂", "u₀", "u₁"];
   const warmStart = [0.58, 0.61, 0.64, 0.67, 0.70];
@@ -290,20 +357,31 @@ export function NmpcSqpWorkbench() {
 
   function updateConfig(patch: Partial<Config>) {
     const next = { ...config, ...patch };
+    const initial = initialDecision(next);
     setConfig(next);
-    setDecision(initialDecision(next));
+    setDecision(initial);
     setIteration(0);
+    setHistory([{ iteration: 0, merit: merit(initial, next), defect: Math.max(...residuals(initial, next).map(Math.abs)) }]);
   }
 
   function reset() {
-    setDecision(initialDecision(config));
+    const initial = initialDecision(config);
+    setDecision(initial);
     setIteration(0);
+    setHistory([{ iteration: 0, merit: merit(initial, config), defect: Math.max(...residuals(initial, config).map(Math.abs)) }]);
   }
 
   function applyIteration() {
     if (!analysis.qp || analysis.lineSearchStep === 0 || iteration >= 8) return;
-    setDecision(analysis.nextDecision);
+    const next = analysis.nextDecision;
+    const nextHistory = {
+      iteration: iteration + 1,
+      merit: merit(next, config),
+      defect: Math.max(...residuals(next, config).map(Math.abs)),
+    };
+    setDecision(next);
     setIteration((value) => value + 1);
+    setHistory((previous) => [...previous, nextHistory]);
   }
 
   return (
@@ -373,6 +451,8 @@ export function NmpcSqpWorkbench() {
                 : "无"}；等式乘子 λ = [{analysis.qp.equalityMultipliers.map((value) => fmt(value, 4)).join(", ")}]；活动不等式乘子 μ = [{analysis.qp.inequalityMultipliers.map((value) => fmt(value, 4)).join(", ")}]。</p>}
         </div>
       </div>
+
+      <SqpConvergenceChart history={history} />
 
       <div className="two-col-grid nmpc-sqp-detail-grid">
         <div className="result-panel">

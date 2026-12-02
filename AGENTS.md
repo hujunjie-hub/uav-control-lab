@@ -45,3 +45,24 @@
 - Prefer interactive plots, editable parameters, formula/variable links, guided derivations, searchable registries, comparisons, and exportable results over static screenshots or fixed example tables.
 - Major lessons should include the problem, motivation, equation, symbol/unit/frame definitions, step-by-step derivation, numeric example, visual explanation, interactive experiment, engineering interpretation, and conclusion.
 - When a control changes a parameter, synchronize all dependent formula values, numerical outputs, plots, and explanations; do not leave controls disconnected from what they claim to teach.
+
+
+## Live-linked visualization contract
+
+- Every simulation workbench follows the same visual hierarchy: parameter controls on the left, the live model/plot and derived metrics on the right; stack the two regions on narrow screens.
+- A slider must update every dependent value, formula, plot, and explanation during the same interaction. A control is not complete if it only changes its displayed number.
+- Use client-side deterministic calculations for lightweight mathematical experiments. Use a short debounce for responsive backend-backed previews such as the linear MPC QP.
+- Expensive nonlinear optimization and multi-step SIL remain explicit actions. While parameters are being dragged, show a clearly labelled live geometric/analytical preview; never imply that a solver has run or that a preview is an authorized control output.
+- Distinguish instantaneous/steady-state previews from integrated trajectories. Label assumptions such as omitted motor lag, omitted noise, or simplified dynamics beside the visualization.
+- Prefer a meaningful 2D/3D plot, vector diagram, constraint boundary, or time-response curve over decorative illustrations. Every axis, unit, coordinate frame, and gradient/vector meaning must be visible.
+- Provide direct reset and extrema/landmark navigation where it helps learners inspect the parameter space.
+
+
+## Range-control and causal-visualization rules
+
+- Continuous physical parameters, reference coordinates, noise levels, constraints, sampling intervals and optimizer tuning values should use range sliders with the current numeric value and unit visible beside the track.
+- Use logarithmic slider mapping for positive weights or coefficients that span several orders of magnitude; keep identifiers, seeds, names and imported-file metadata as direct inputs.
+- Every slider must drive the dependent formula, intermediate values, plot/vector diagram and engineering interpretation from the same state. Updating only the displayed number is not an acceptable implementation.
+- Where quantities have different physical units (for example position and velocity error), show separate curves and metrics rather than combining them into a dimensionally ambiguous norm.
+- A live analytic preview must identify its assumptions and must not be labelled as an integrated trajectory, solver result or authorized control. Expensive SQP, identification API and SIL runs remain explicit actions.
+- Numerical workbenches should provide meaningful geometry: NED/FRD vector diagrams, residual traces, continuous-versus-sampled trajectories, QP contours, RK4 phase-plane stages or solver convergence traces as appropriate.

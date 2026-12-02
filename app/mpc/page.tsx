@@ -9,6 +9,7 @@ import { MpcWorkbench } from "@/components/mpc-workbench";
 import { QuadrotorNMPCWorkbench } from "@/components/quadrotor-nmpc-workbench";
 import { NmpcSqpDerivationLesson, QpDerivationLesson } from "@/components/derivation-lessons";
 import { NmpcSqpWorkbench } from "@/components/nmpc-sqp-workbench";
+import { LagrangeGeometryWorkbench } from "@/components/lagrange-geometry-workbench";
 
 const flow = ["状态估计 xₖ", "生成局部参考", "预测 N 步状态", "求解约束优化", "只执行首个 uₖ", "下一采样点重算"];
 
@@ -38,6 +39,8 @@ export default function MpcPage() {
         <MathBlock label="QP（二次规划）标准形式" formula={String.raw`\begin{aligned}\min_{\mathbf{z}}\quad&\frac{1}{2}\mathbf{z}^{T}H\mathbf{z}+\mathbf{q}^{T}\mathbf{z}\\\text{s.t.}\quad&G\mathbf{z}\leq\mathbf{h},\quad A\mathbf{z}=\mathbf{b}\end{aligned}`} note="z：决策变量；H：二次项矩阵；q：一次项系数；G、h：不等式约束；A、b：等式约束。H 半正定时目标函数为凸；在适当条件下，KKT 条件可用于判定全局最优。"  trace={equationTraces.qpStandard} />
         <div className="assumption-note"><strong>三个概念不能混为一谈</strong><span>KKT 是最优性条件；QP 是一种优化问题结构；OSQP 等是数值求解器。数学问题先被写成 QP，再交给求解器计算，求解器状态不能替代对约束和结果的解释。</span></div>
       </section>
+
+      <LagrangeGeometryWorkbench />
 
       <section className="panel" id="linear-mpc">
         <div className="panel-heading">

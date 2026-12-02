@@ -40,6 +40,15 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Install browser test runner
+        run: npm install --no-save --package-lock=false @playwright/test
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Test browser interactions
+        run: npm run test:e2e
+
   backend:
     name: Backend · Python ${{ matrix.python }}
     runs-on: ubuntu-latest

@@ -213,7 +213,17 @@
 - [ ] Compare repeated definitions across pages and backend schemas; keep one authoritative convention for units, frames, state order, and noise assumptions.
 - [ ] Add derivation checkpoints and misconception prompts at the points where learners commonly jump from one equation to the next.
 - [ ] Link the general experiment registry to derivation-specific run configurations and replay.
-- [ ] Add automated front-end interaction tests for the six derivation workbenches.
+- [x] Add automated front-end interaction tests for the six derivation workbenches; run them in CI against the production Next.js server.
+
+## Phase 5.8 — Browser-level teaching interaction tests (implemented)
+
+- [x] Exercise the Newton–Euler, statistics/OLS, ZOH, QP H/q, RK4 and NMPC/SQP workbenches in a real Chromium browser.
+- [x] Verify a learner input change causes the corresponding numerical output to change, rather than only changing the slider label.
+- [x] Verify the stage knowledge checkpoint accepts a correct answer and exposes its explanation.
+- [x] Run the browser tests after the production build in GitHub Actions; preserve traces on failure.
+
+The browser runner is installed as a CI-only development tool so the application dependency lock remains unchanged. For local runs, install `@playwright/test` without saving it, install Chromium, then run `npm run test:e2e`.
+
 
 ## Phase 6 — Advanced integrated simulation and teaching scenarios
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.
@@ -230,3 +240,21 @@
 ## Acceptance principle
 
 A module is complete only when the learner can explain the underlying idea, follow the derivation, identify every important variable, change meaningful inputs, observe synchronized numerical and visual consequences, reproduce the experiment, inspect diagnostics, and explain limitations. Numerical algorithms require automated tests before they are marked complete. Teaching clarity and interaction quality take priority over hardware integration.
+
+## Phase 7 — Live-linked visual simulation system (implemented baseline)
+
+- [x] Establish a shared split-panel layout and range-slider visual language across existing workbenches.
+- [x] Add a 3D Lagrange geometry experiment with objective switching, a movable feasible point, gradient vectors, multiplier projection, and boundary extrema.
+- [x] Add live first-/second-order time-response curves with steady-state, overshoot, and time-scale metrics.
+- [x] Convert the linear ZOH/RK4 comparison to deterministic client-side live recomputation using the closed-form ZOH matrices for this linear model; report position and velocity errors separately with their own units.
+- [x] Add an immediate local ARX least-squares preview for excitation/noise changes while preserving the explicit FastAPI run and saved-run workflow.
+- [x] Add a deterministic propulsion-bench signal preview for motor RPM, thrust, and yaw torque; keep OLS/IV estimation and independent holdout validation explicit.
+- [x] Debounce linear MPC QP recomputation after slider changes.
+- [x] Add instantaneous thrust/torque/acceleration previews to the quadrotor model and live target-geometry views to NMPC and closed-loop SIL.
+- [x] Add NED/FRD vector diagrams, OLS residual traces, continuous-versus-sampled ZOH plots, QP objective contours, RK4 phase-plane stages and SQP iteration convergence traces.
+- [x] Convert closed-loop, NMPC SIL and propulsion holdout operating-condition controls to range sliders; use logarithmic sliders for wide-range Q/R weights.
+- [x] Add live vehicle-capability and mismatch previews to NMPC and closed-loop SIL without implying that a solver or SIL run has occurred.
+- [ ] Run the expanded browser interaction suite for slider-to-formula, slider-to-plot, slider-to-vector and solver-preview invalidation paths.
+- [ ] Add visual regression coverage for desktop split layout, narrow-screen stacking, and 3D chart resize behaviour.
+
+**Interaction rule:** inexpensive mathematical previews update immediately; expensive nonlinear optimization and multi-step SIL are explicitly run and are never simulated by decorative animation. See [INTERACTIVE_SIMULATION_DESIGN.md](INTERACTIVE_SIMULATION_DESIGN.md).

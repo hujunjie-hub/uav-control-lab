@@ -14,7 +14,8 @@ type Props = {
   rk4Position: number[];
   zohVelocity: number[];
   rk4Velocity: number[];
-  stateError: number[];
+  positionError: number[];
+  velocityError: number[];
 };
 
 const base: Partial<Layout> = {
@@ -38,8 +39,11 @@ export function DiscretizationCharts(props: Props) {
     { x: props.time, y: props.zohVelocity, type: "scatter", mode: "lines+markers", name: "ZOH 精确离散", line: { color: "#6ed6c5", width: 2.2 }, marker: { size: 4 } },
     { x: props.time, y: props.rk4Velocity, type: "scatter", mode: "lines", name: "RK4 数值积分", line: { color: "#e9b96e", width: 1.7, dash: "dash" } },
   ];
-  const error: Data[] = [
-    { x: props.time, y: props.stateError, type: "scatter", mode: "lines", name: "状态误差范数", line: { color: "#7db5ed", width: 1.8 } },
+  const positionError: Data[] = [
+    { x: props.time, y: props.positionError, type: "scatter", mode: "lines", name: "位置误差", line: { color: "#7db5ed", width: 1.8 } },
+  ];
+  const velocityError: Data[] = [
+    { x: props.time, y: props.velocityError, type: "scatter", mode: "lines", name: "速度误差", line: { color: "#e9b96e", width: 1.8 } },
   ];
 
   return (
@@ -53,8 +57,12 @@ export function DiscretizationCharts(props: Props) {
         <Plot data={velocity} layout={{ ...base, yaxis: { ...base.yaxis, title: { text: "速度 (m/s)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
       </section>
       <section className="chart-card">
-        <div className="chart-card-heading"><strong>两种数值结果的状态误差</strong><span>‖xZOH − xRK4‖₂</span></div>
-        <Plot data={error} layout={{ ...base, yaxis: { ...base.yaxis, title: { text: "误差范数" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+        <div className="chart-card-heading"><strong>位置误差</strong><span>|pZOH − pRK4|</span></div>
+        <Plot data={positionError} layout={{ ...base, yaxis: { ...base.yaxis, title: { text: "位置误差 (m)" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+      </section>
+      <section className="chart-card">
+        <div className="chart-card-heading"><strong>速度误差</strong><span>|vZOH − vRK4|</span></div>
+        <Plot data={velocityError} layout={{ ...base, yaxis: { ...base.yaxis, title: { text: "速度误差 (m/s)" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
       </section>
     </div>
   );
