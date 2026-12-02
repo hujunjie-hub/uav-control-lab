@@ -26,7 +26,7 @@ export function NewtonEulerLesson() {
       }} />
       <MathBlock label="把各项力放到同一坐标系" formula={"m\\dot{\\mathbf v}^{\\,n}=R_b^n\\begin{bmatrix}0\\\\0\\\\-T\\end{bmatrix}+m\\begin{bmatrix}0\\\\0\\\\g\\end{bmatrix}-c_v\\mathbf v^{\\,n}+\\mathbf F_d^{\\,n}"} note="FRD 的 z 轴向下为正，旋翼推力沿机体 −z 轴；R_b^n 把机体系向量转换到 NED。NED 重力沿 D 轴为正；c_v 是简化线性平动阻尼系数（N·s/m）；F_dⁿ 是外部 NED 扰动力。" trace={{
         prerequisites: [{ label: "旋转矩阵与姿态表示", href: "/foundations#coordinate-frames" }],
-        variables: [{ label: "旋转矩阵 R_b^n", href: "/reference#variable-rotation" }, { label: "重力 gⁿ", href: "/reference#variable-gravity" }, { label: "力 F", href: "/reference#variable-force" }],
+        variables: [{ label: "质量 m", href: "/reference#variable-mass" }, { label: "总推力 T", href: "/reference#variable-thrust" }, { label: "平动阻尼 c_v", href: "/reference#variable-linear-drag" }, { label: "旋转矩阵 R_b^n", href: "/reference#variable-rotation" }, { label: "重力 gⁿ", href: "/reference#variable-gravity" }, { label: "力 F", href: "/reference#variable-force" }],
         modelSource: { label: "仿真器平动状态导数", href: modelCode }, experiment: { label: "改变姿态与外力", href: "#newton-euler-workbench" },
       }} />
       <MathBlock label="整理为加速度方程" formula={"\\dot{\\mathbf v}^{\\,n}=\\begin{bmatrix}0\\\\0\\\\g\\end{bmatrix}-\\frac{T}{m}R_b^n\\mathbf e_3-\\frac{c_v}{m}\\mathbf v^{\\,n}+\\frac{1}{m}\\mathbf F_d^{\\,n},\\quad \\mathbf e_3=\\begin{bmatrix}0\\\\0\\\\1\\end{bmatrix}"} note="每一项单位都是 m/s²。悬停且姿态水平、无外力和速度时，T=mg，推力项与重力项抵消；倾斜后推力投影产生水平加速度，同时减少垂直方向的支撑分量。" />
@@ -42,7 +42,7 @@ export function NewtonEulerLesson() {
         variables: [{ label: "力矩 τ", href: "/reference#variable-torque" }, { label: "角速度 ω", href: "/reference#variable-omega" }, { label: "惯量矩阵 I", href: "/reference#variable-inertia" }],
         modelSource: { label: "角加速度计算", href: modelCode }, experiment: { label: "观察陀螺耦合项", href: "#newton-euler-workbench" },
       }} />
-      <MathBlock label="求出角加速度（含模型中的线性角阻尼）" formula={"\\dot{\\boldsymbol\\omega}^b=I^{-1}\\left(\\boldsymbol\\tau^b-\\boldsymbol\\omega^b\\times(I\\boldsymbol\\omega^b)-c_\\omega\\boldsymbol\\omega^b\\right)"} note="cω：简化角阻尼系数（N·m·s/rad）。若忽略阻尼，回到经典欧拉刚体方程 Iω̇=τ−ω×(Iω)。" />
+      <MathBlock label="求出角加速度（含模型中的线性角阻尼）" formula={"\\dot{\\boldsymbol\\omega}^b=I^{-1}\\left(\\boldsymbol\\tau^b-\\boldsymbol\\omega^b\\times(I\\boldsymbol\\omega^b)-c_\\omega\\boldsymbol\\omega^b\\right)"} note="cω：简化角阻尼系数（N·m·s/rad）。若忽略阻尼，回到经典欧拉刚体方程 Iω̇=τ−ω×(Iω)。" trace={{ variables: [{ label: "惯量矩阵 I", href: "/reference#variable-inertia" }, { label: "角速度 ω", href: "/reference#variable-omega" }, { label: "力矩 τ", href: "/reference#variable-torque" }, { label: "角阻尼 c_ω", href: "/reference#variable-angular-damping" }], modelSource: { label: "角加速度计算", href: modelCode }, experiment: { label: "观察陀螺耦合与阻尼", href: "#newton-euler-workbench" } }} />
       <MathBlock label="对角惯量下的三个分量" formula={"\\begin{aligned}I_x\\dot p&=\\tau_x-(I_z-I_y)qr-c_\\omega p\\\\I_y\\dot q&=\\tau_y-(I_x-I_z)rp-c_\\omega q\\\\I_z\\dot r&=\\tau_z-(I_y-I_x)pq-c_\\omega r\\end{aligned}"} note="p、q、r 分别是绕机体 x、y、z 轴角速度；τx、τy、τz 是对应机体系力矩。惯量差与角速度乘积形成陀螺耦合；即使外加力矩不变，改变角速度或惯量也会改变角加速度。" />
 
       <h3 className="subsection-title">三、把方程组织成四旋翼状态模型</h3>
@@ -77,13 +77,13 @@ export function StatisticsDerivationLesson() {
       <MathBlock label="逐步求导并得到正规方程" formula={"\\begin{aligned}\\nabla_{\\theta}J&=-\\Phi^T(\\mathbf Y-\\Phi\\boldsymbol\\theta)\\\\\\Phi^T\\Phi\\hat{\\boldsymbol\\theta}&=\\Phi^T\\mathbf Y\\\\\\hat{\\boldsymbol\\theta}&=(\\Phi^T\\Phi)^{-1}\\Phi^T\\mathbf Y\\end{aligned}"} note="最后一行要求 Φ 满列秩。公式用于解释解析解；数值实现通常优先使用 QR 或 SVD，避免显式求逆放大病态矩阵误差。" />
       <MathBlock label="残差方差与参数协方差近似" formula={"\\hat\\sigma^2=\\frac{\\hat{\\boldsymbol\\varepsilon}^{T}\\hat{\\boldsymbol\\varepsilon}}{n-p},\\quad \\operatorname{Cov}(\\hat{\\boldsymbol\\theta})\\approx\\hat\\sigma^2(\\Phi^T\\Phi)^{-1}"} note="p 是待估参数个数；本例 p=3。该协方差公式依赖误差独立同分布、同方差、回归量外生且 Φ 满列秩等经典假设；若存在自相关或异方差，应使用相应稳健协方差估计。" trace={{
         prerequisites: [{ label: "方差、协方差与统计假设", href: "/foundations#mathematical-tools" }],
-        variables: [{ label: "残差 ε", href: "/reference#variable-epsilon" }, { label: "残差方差 σ̂²", href: "/reference#variable-sigma2" }, { label: "回归矩阵 Φ", href: "/reference#variable-phi" }],
+        variables: [{ label: "残差 ε", href: "/reference#variable-epsilon" }, { label: "残差平方和 RSS", href: "/reference#variable-rss" }, { label: "样本数与参数数 n,p", href: "/reference#variable-sample-count" }, { label: "残差方差 σ̂²", href: "/reference#variable-sigma2" }, { label: "回归矩阵 Φ", href: "/reference#variable-phi" }],
         modelSource: { label: "参数不确定度计算", href: "https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/identification.py" },
         experiment: { label: "比较样本量与噪声影响", href: "#statistics-derivation-workbench" },
       }} />
       <h3 className="subsection-title">为什么测量噪声可能让 OLS 有偏</h3>
       <MathBlock label="测量值进入回归量" formula={"y_k=x_k+v_k\\quad\\Longrightarrow\\quad \\operatorname{Cov}(y_k,\\varepsilon_{k+1})\\ne 0"} note="ARX 回归把测量值 yₖ 放入 Φ；测量噪声 vₖ 因而进入解释变量。此时经典 OLS 的外生性条件可能不成立，增加样本量不保证消除误差变量偏差。" />
-      <MathBlock label="工具变量 / 两阶段最小二乘的结构" formula={"\\hat\\Phi=P_Z\\Phi,\\quad P_Z=Z(Z^TZ)^{-1}Z^T,\\quad \\hat{\\theta}_{2SLS}=(\\Phi^TP_Z\\Phi)^{-1}\\Phi^TP_Z\\mathbf Y"} note="Z 是与回归误差不相关、但与内生回归量相关的工具变量矩阵。第一阶段用 Z 提取 Φ 中可由工具变量解释的部分；第二阶段用该部分估计参数。工具变量的相关性、外生性和排除限制都必须论证；第一阶段 F 统计量只是诊断，不是有效性证明。" />
+      <MathBlock label="工具变量 / 两阶段最小二乘的结构" formula={"\\hat\\Phi=P_Z\\Phi,\\quad P_Z=Z(Z^TZ)^{-1}Z^T,\\quad \\hat{\\theta}_{2SLS}=(\\Phi^TP_Z\\Phi)^{-1}\\Phi^TP_Z\\mathbf Y"} note="Z 是与回归误差不相关、但与内生回归量相关的工具变量矩阵。第一阶段用 Z 提取 Φ 中可由工具变量解释的部分；第二阶段用该部分估计参数。工具变量的相关性、外生性和排除限制都必须论证；第一阶段 F 统计量只是诊断，不是有效性证明。" trace={{ variables: [{ label: "工具变量与投影矩阵 Z、P_Z", href: "/reference#variable-instruments" }, { label: "参数向量 θ", href: "/reference#variable-theta" }], experiment: { label: "含噪辨识数据", href: "#statistics-derivation-workbench" } }} />
       <div id="statistics-derivation-workbench"><StatisticsDerivationWorkbench /></div>
       <div className="assumption-note"><strong>本工作台的解释边界</strong><span>交互实验使用可复现合成数据，估计的是教学 ARX 参数。图中真实状态、测量值和参数真值只对这组模拟数据成立；不能把它当作实测飞行器参数或真实数据的置信保证。</span></div>
     </section>
@@ -130,15 +130,15 @@ export function QpDerivationLesson() {
       <p className="panel-intro">这一步把离散动力学、有限时域代价函数和 QP 标准形式真正接起来。下面固定采用 1/2 二次型约定，因此 H 和 q 的系数不会出现额外的 2。</p>
       <MathBlock label="堆叠 N 步预测模型" formula={"\\mathbf X=\\bar A\\mathbf x_0+\\bar B\\mathbf U"} note="X=[x₁ᵀ,…,x_Nᵀ]ᵀ 是堆叠预测状态；U=[u₀ᵀ,…,u_{N−1}ᵀ]ᵀ 是待优化控制序列；Ā、B̄ 由离散模型 Ad、Bd 和预测步长构造。" trace={{
         prerequisites: [{ label: "ZOH 离散状态方程", href: "/discretization#zoh-derivation" }, { label: "QP 优化基础", href: "/mpc#optimization-foundations" }],
-        variables: [{ label: "A_d、B_d", href: "/reference#variable-ad-bd" }, { label: "预测步长 N", href: "/reference#variable-n" }],
+        variables: [{ label: "A_d、B_d", href: "/reference#variable-ad-bd" }, { label: "预测步长 N", href: "/reference#variable-n" }, { label: "堆叠状态与控制 X、U", href: "/reference#variable-stacked-state-control" }, { label: "预测矩阵 Ā、B̄", href: "/reference#variable-prediction-matrices" }],
         modelSource: { label: "线性 MPC 预测与 QP 实现", href: mpcCode }, experiment: { label: "查看堆叠预测矩阵", href: "#qp-matrix-workbench" },
       }} />
-      <MathBlock label="状态误差与控制代价" formula={"J=\\frac{1}{2}(\\mathbf X-\\mathbf X_r)^T\\bar Q(\\mathbf X-\\mathbf X_r)+\\frac{1}{2}\\mathbf U^T\\bar R\\mathbf U"} note="Q̄ 是各预测步状态权重的块对角堆叠；R̄ 是各控制步输入权重的块对角堆叠；Xr 是参考状态堆叠向量。" />
+      <MathBlock label="状态误差与控制代价" formula={"J=\\frac{1}{2}(\\mathbf X-\\mathbf X_r)^T\\bar Q(\\mathbf X-\\mathbf X_r)+\\frac{1}{2}\\mathbf U^T\\bar R\\mathbf U"} note="Q̄ 是各预测步状态权重的块对角堆叠；R̄ 是各控制步输入权重的块对角堆叠；Xr 是参考状态堆叠向量。" trace={{ variables: [{ label: "堆叠状态与控制 X、U", href: "/reference#variable-stacked-state-control" }, { label: "堆叠权重 Q̄、R̄", href: "/reference#variable-stacked-weights" }, { label: "参考状态 X_r", href: "/reference#variable-reference-stack" }], experiment: { label: "改变 Q/R 权重", href: "#qp-matrix-workbench" } }} />
       <MathBlock label="代入预测模型并定义 e₀" formula={"\\mathbf e_0=\\bar A\\mathbf x_0-\\mathbf X_r,\\quad J=\\frac{1}{2}(\\mathbf e_0+\\bar B\\mathbf U)^T\\bar Q(\\mathbf e_0+\\bar B\\mathbf U)+\\frac{1}{2}\\mathbf U^T\\bar R\\mathbf U"} note="此处把所有待优化的控制决策集中在 U 中；x₀ 和参考轨迹在当前求解时刻是已知量。" />
       <MathBlock label="逐项展开二次型" formula={"\\begin{aligned}J={}&\\frac{1}{2}\\mathbf e_0^T\\bar Q\\mathbf e_0+\\mathbf U^T\\bar B^T\\bar Q\\mathbf e_0\\\\&+\\frac{1}{2}\\mathbf U^T\\bar B^T\\bar Q\\bar B\\mathbf U+\\frac{1}{2}\\mathbf U^T\\bar R\\mathbf U\\end{aligned}"} note="交叉项原本有两个相同标量：e₀ᵀQ̄B̄U 与 UᵀB̄ᵀQ̄e₀；二者互为转置且数值相同，因此合并后系数为 1。" />
       <MathBlock label="与 QP 标准形式逐项对照" formula={"\\begin{aligned}\\min_{\\mathbf U}\\quad&\\frac{1}{2}\\mathbf U^TH\\mathbf U+\\mathbf q^T\\mathbf U\\\\H&=\\bar B^T\\bar Q\\bar B+\\bar R\\\\\\mathbf q&=\\bar B^T\\bar Q(\\bar A\\mathbf x_0-\\mathbf X_r)\\end{aligned}"} note="H 是 Hessian，决定目标曲率；q 是梯度向量，决定当前状态和参考下目标的一次项。固定线性模型、时域与权重时，H 不直接依赖 x₀ 或 Xr；q 会随 x₀、Xr 改变。 本页用 1/2 二次型；后端 OSQP 将同一未归一化代价写入标准形式，因此传入 P=2H、q_OSQP=2q。两项同时乘以正数 2 不改变最优控制序列。" trace={{
         prerequisites: [{ label: "拉格朗日与 KKT", href: "/mpc#optimization-foundations" }, { label: "堆叠预测模型", href: "/mpc#linear-mpc" }],
-        variables: [{ label: "权重 Q、R、P", href: "/reference#variable-q-r-p" }, { label: "QP Hessian H", href: "/reference#variable-hessian" }, { label: "QP 梯度 q", href: "/reference#variable-gradient" }],
+        variables: [{ label: "权重 Q、R、P", href: "/reference#variable-q-r-p" }, { label: "堆叠权重 Q̄、R̄", href: "/reference#variable-stacked-weights" }, { label: "参考状态 X_r", href: "/reference#variable-reference-stack" }, { label: "QP Hessian H", href: "/reference#variable-hessian" }, { label: "QP 梯度 q", href: "/reference#variable-gradient" }],
         modelSource: { label: "OSQP 线性 MPC 后端", href: mpcCode }, experiment: { label: "调节参数观察 H 与 q", href: "#qp-matrix-workbench" },
       }} />
       <div className="assumption-note"><strong>与后端实现的权重约定</strong><span>交互工作台展示两步、等权状态代价；现有后端对最后预测状态额外乘以 5。两者用于说明相同的矩阵构造过程，但数值矩阵不会完全相同。工作台同时显示 OSQP 使用的 P=2H、q=2q。</span></div>
