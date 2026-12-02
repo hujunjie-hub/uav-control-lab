@@ -35,17 +35,29 @@ const workbenchFiles = [
 ];
 for (const [path, expectedLinks] of workbenchFiles) {
   const source = read(path);
-  const links = [...source.matchAll(/<VariableLinks items=\{/g)];
-  if (links.length !== expectedLinks) {
-    errors.push(`${path}: expected ${expectedLinks} workbench variable-link groups, found ${links.length}.`);
+  const linkLines = source.split("\n").filter((line) => line.includes("<VariableLinks items="));
+  if (linkLines.length !== expectedLinks) {
+    errors.push(`${path}: expected ${expectedLinks} workbench variable-link groups, found ${linkLines.length}.`);
   }
-  const variableIds = [...source.matchAll(/\{ id: "([^"]+)", label:/g)].map((match) => match[1]);
+  const variableIds = linkLines.flatMap((line) =>
+    [...line.matchAll(/id: "([^"]+)", label:/g)].map((match) => match[1]),
+  );
   const missing = [...new Set(variableIds.filter((id) => !dictionaryIdSet.has(id)))];
   if (missing.length) errors.push(`${path}: workbench links reference missing dictionary IDs: ${missing.join(", ")}`);
 }
 const variableLinksComponent = read("components/variable-links.tsx");
 if (!variableLinksComponent.includes("/reference#variable-")) {
   errors.push("VariableLinks must navigate to the variable dictionary.");
+}
+const sqpWorkbench = read("components/nmpc-sqp-workbench.tsx");
+if (!dictionary.includes('symbol: "α_m"') || !dictionary.includes('symbol: "α_j"')) {
+  errors.push("Motor decay α_m and SQP line-search α_j must have distinct dictionary entries.");
+}
+if (!sqpWorkbench.includes("非线性阻力系数 c_nl") || !sqpWorkbench.includes("线搜索步长 α_j")) {
+  errors.push("The scalar NMPC workbench must display its disambiguated c_nl and α_j notation.");
+}
+if (sqpWorkbench.includes("config.drag") || sqpWorkbench.includes("analysis.alpha")) {
+  errors.push("The SQP workbench still contains ambiguous legacy drag/alpha identifiers.");
 }
 
 const equationFiles = [
