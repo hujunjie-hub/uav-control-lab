@@ -7,9 +7,9 @@ export default function ModelsPage() {
     <PageHeading
       eyebrow="MODEL REGISTRY / VERSION CONTROL"
       title="四旋翼物理建模与模型库"
-      description="从六自由度刚体动力学、电机推力与力矩分配开始，建立系统辨识、MPC 和 NMPC 共用的四旋翼物理模型；辨识模型版本独立登记，不覆盖历史结果。"
+      description="统一管理 ARX 系统辨识、四旋翼推进辨识和六自由度物理模型版本，记录来源、工况、参数与验证指标；历史版本独立保留，可比较和导出。"
     />
-    <div className="info-strip"><span>模型版本必须与数据来源和工况绑定。当前登记的是教学合成数据模型，不能直接用于真实飞控；需要独立数据验证后才能提高验证等级。</span></div>
+    <div className="info-strip"><span>模型库兼容迁移旧版本地记录。系统辨识模型、推进参数模型和六自由度物理模型使用统一版本编号与来源关系；本地登记不代表已完成实机验证。</span></div>
     <QuadrotorWorkbench />
     <ModelRegistry />
   </>;
