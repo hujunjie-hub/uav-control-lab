@@ -41,6 +41,14 @@
 - Prediction horizon vs control horizon, first-input execution, receding-horizon comparison, and disturbed/noisy closed-loop SIL validation.
 - Constraint activity, infeasibility explanation, iteration-boundary soft deadline, explicit `control_authorized` contract, and no-command handoff to the existing flight-controller failsafe on timeout/infeasibility.
 
+## Phase 3.5 — Unified closed-loop SIL experiment workspace (implemented baseline)
+
+- Connect propulsion-identification parameter snapshots to a nominal controller model and a separately configured SIL plant.
+- Use the noisy closed-loop SIL rollout API: per-step NMPC solve, sensor-noise measurement, plant mismatch, NED disturbance, control-authorization check, and no-command abort on timeout/infeasibility.
+- Persist reproducible experiment sessions with model provenance, exact parameter sets, random seed, per-cycle actual/measured states, motor commands, solver diagnostics, and final tracking error.
+- Provide local replay, synchronized trajectory/position/control charts, and JSON/CSV export.
+- Remaining: connect the session registry to the general experiment registry and migrate persistence to Supabase after project provisioning.
+
 ## Phase 4 — Models, experiments, and learning records
 - Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
 - Browser-local model version save, search, pairwise parameter comparison, and JSON export.
