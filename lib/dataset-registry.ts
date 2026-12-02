@@ -22,7 +22,8 @@ export type DatasetTransformation =
     type: "resample";
     sourceSampleTime: number;
     targetSampleTime: number;
-    method: "linear-measurement-zoh-command";
+    method: "fir-lowpass-linear-measurement-zoh-command";
+    filterTaps: number;
     note: string;
   };
 
@@ -116,13 +117,15 @@ function normalizeVersion(value: unknown): DatasetVersion | null {
     && value.transformation.type === "resample"
     && isFiniteNumber(value.transformation.sourceSampleTime)
     && isFiniteNumber(value.transformation.targetSampleTime)
-    && value.transformation.method === "linear-measurement-zoh-command"
+    && value.transformation.method === "fir-lowpass-linear-measurement-zoh-command"
+    && Number.isInteger(value.transformation.filterTaps)
   ) {
     transformation = {
       type: "resample",
       sourceSampleTime: value.transformation.sourceSampleTime,
       targetSampleTime: value.transformation.targetSampleTime,
-      method: "linear-measurement-zoh-command",
+      method: "fir-lowpass-linear-measurement-zoh-command",
+      filterTaps: value.transformation.filterTaps as number,
       note: typeof value.transformation.note === "string" ? value.transformation.note : "",
     };
   }
@@ -308,6 +311,34 @@ export async function createTrimmedDatasetVersion(
   });
 }
 
+function lowPassFir(values: number[], cutoffCyclesPerSample: number, tapCount: number): number[] {
+  const taps = Array.from({ length: tapCount }, (_, index) => {
+    const center = (tapCount - 1) / 2;
+    const offset = index - center;
+    const argument = 2 * cutoffCyclesPerSample * offset;
+    const sinc = Math.abs(argument) < 1e-12
+      ? 1
+      : Math.sin(Math.PI * argument) / (Math.PI * argument);
+    const window = 0.54 - 0.46 * Math.cos((2 * Math.PI * index) / (tapCount - 1));
+    return 2 * cutoffCyclesPerSample * sinc * window;
+  });
+  const normalization = taps.reduce((sum, tap) => sum + tap, 0);
+  const normalizedTaps = taps.map((tap) => tap / normalization);
+  const half = Math.floor(tapCount / 2);
+  return values.map((_, index) => {
+    let result = 0;
+    for (let tap = 0; tap < tapCount; tap += 1) {
+      let sourceIndex = index + tap - half;
+      while (sourceIndex < 0 || sourceIndex >= values.length) {
+        if (sourceIndex < 0) sourceIndex = -sourceIndex;
+        if (sourceIndex >= values.length) sourceIndex = 2 * values.length - 2 - sourceIndex;
+      }
+      result += values[sourceIndex] * normalizedTaps[tap];
+    }
+    return result;
+  });
+}
+
 export async function createResampledDatasetVersion(
   parentId: string,
   targetSampleTime: number,
@@ -315,13 +346,42 @@ export async function createResampledDatasetVersion(
 ): Promise<DatasetVersion> {
   const parent = findDatasetVersion(parentId);
   if (!parent) throw new Error("找不到要重采样的数据集版本。");
+  if (parent.role === "validation") throw new Error("独立验证数据保持原始版本；请勿在此流程中将验证数据改造成校准派生数据。");
   if (!Number.isFinite(targetSampleTime) || targetSampleTime <= parent.sampleTime || targetSampleTime > 0.1) {
     throw new Error("当前只支持降采样：目标 Ts 必须大于原采样周期且不超过 0.1 s。");
   }
+  const ratio = targetSampleTime / parent.sampleTime;
+  if (ratio > 20) throw new Error("单次降采样倍率不能超过 20；请分阶段降采样并逐次检查结果。");
   const duration = parent.intervalCount * parent.sampleTime;
   const intervalCount = Math.floor(duration / targetSampleTime + 1e-9);
   if (intervalCount < 8) throw new Error("目标采样周期过大，重采样后不足 8 个控制间隔。");
 
+  // A coarser grid must not skip an input transition. The input remains ZOH
+  // within each target interval; reject the transform if that would erase a
+  // command change that existed in the source record.
+  for (let targetIndex = 0; targetIndex < intervalCount; targetIndex += 1) {
+    const intervalStart = targetIndex * targetSampleTime;
+    const intervalEnd = (targetIndex + 1) * targetSampleTime;
+    const firstSourceInterval = Math.min(parent.intervalCount - 1, Math.floor(intervalStart / parent.sampleTime + 1e-9));
+    const lastSourceInterval = Math.min(
+      parent.intervalCount - 1,
+      Math.max(firstSourceInterval, Math.ceil(intervalEnd / parent.sampleTime - 1e-9) - 1),
+    );
+    const referenceCommand = parent.data.commands[firstSourceInterval];
+    for (let sourceIndex = firstSourceInterval + 1; sourceIndex <= lastSourceInterval; sourceIndex += 1) {
+      if (parent.data.commands[sourceIndex].some((value, motor) => value !== referenceCommand[motor])) {
+        throw new Error("电机指令在目标采样间隔内发生变化；降采样会丢失输入跃迁。请减小目标 Ts 或先按工况裁剪数据。");
+      }
+    }
+  }
+
+  const filterTaps = Math.min(321, Math.max(31, 2 * Math.ceil(8 * ratio) + 1));
+  const cutoffCyclesPerSample = 0.45 / ratio;
+  const filteredMotorSpeeds = [0, 1, 2, 3].map((motor) =>
+    lowPassFir(parent.data.motorSpeeds.map((row) => row[motor]), cutoffCyclesPerSample, filterTaps),
+  );
+  const filteredThrust = lowPassFir(parent.data.totalThrust, cutoffCyclesPerSample, filterTaps);
+  const filteredYawTorque = lowPassFir(parent.data.yawTorque, cutoffCyclesPerSample, filterTaps);
   const interpolate = (values: number[], timeFromStart: number) => {
     const position = Math.min(parent.measurementCount - 1, Math.max(0, timeFromStart / parent.sampleTime));
     const lower = Math.floor(position);
@@ -329,17 +389,14 @@ export async function createResampledDatasetVersion(
     const fraction = position - lower;
     return values[lower] + (values[upper] - values[lower]) * fraction;
   };
-  const motorSpeeds = Array.from({ length: intervalCount + 1 }, (_, index) => {
-    const time = index * targetSampleTime;
-    return [0, 1, 2, 3].map((motor) =>
-      interpolate(parent.data.motorSpeeds.map((row) => row[motor]), time),
-    );
-  });
+  const motorSpeeds = Array.from({ length: intervalCount + 1 }, (_, index) =>
+    [0, 1, 2, 3].map((motor) => interpolate(filteredMotorSpeeds[motor], index * targetSampleTime)),
+  );
   const totalThrust = Array.from({ length: intervalCount + 1 }, (_, index) =>
-    interpolate(parent.data.totalThrust, index * targetSampleTime),
+    interpolate(filteredThrust, index * targetSampleTime),
   );
   const yawTorque = Array.from({ length: intervalCount + 1 }, (_, index) =>
-    interpolate(parent.data.yawTorque, index * targetSampleTime),
+    interpolate(filteredYawTorque, index * targetSampleTime),
   );
   const commands = Array.from({ length: intervalCount }, (_, index) => {
     const sourceInterval = Math.min(parent.intervalCount - 1, Math.floor(index * targetSampleTime / parent.sampleTime));
@@ -359,7 +416,8 @@ export async function createResampledDatasetVersion(
       type: "resample",
       sourceSampleTime: parent.sampleTime,
       targetSampleTime,
-      method: "linear-measurement-zoh-command",
+      method: "fir-lowpass-linear-measurement-zoh-command",
+      filterTaps,
       note: note.trim(),
     },
     data: { commands, motorSpeeds, totalThrust, yawTorque },
