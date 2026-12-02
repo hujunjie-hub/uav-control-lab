@@ -128,13 +128,26 @@ function readLegacyArxModels(): ModelVersion[] {
           seed: config.seed ?? null,
         },
         parameters: finiteNumberRecord(legacy.coefficients),
-        parameterStd: finiteNumberRecord(legacy.parameterStd),
+        parameterStd: normalizePropulsionStd(legacy.parameterStd),
         metrics: finiteNumberRecord(legacy.metrics),
       }];
     });
   } catch {
     return [];
   }
+}
+
+function normalizePropulsionStd(value: unknown): Record<string, number> {
+  const raw = finiteNumberRecord(value);
+  return {
+    ...raw,
+    ...(raw.thrustCoefficient === undefined && raw.thrust_coefficient_n_per_rad_s2 !== undefined
+      ? { thrustCoefficient: raw.thrust_coefficient_n_per_rad_s2 } : {}),
+    ...(raw.torqueCoefficient === undefined && raw.torque_coefficient_nm_per_rad_s2 !== undefined
+      ? { torqueCoefficient: raw.torque_coefficient_nm_per_rad_s2 } : {}),
+    ...(raw.motorTimeConstant === undefined && raw.motor_time_constant_s !== undefined
+      ? { motorTimeConstant: raw.motor_time_constant_s } : {}),
+  };
 }
 
 function readLegacyPropulsionModel(): ModelVersion[] {
