@@ -1,0 +1,105 @@
+import math
+
+import numpy as np
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def make_motor_dataset(seed=42, noise_ratio=0.0):
+    rng = np.random.default_rng(seed)
+    transitions = 400
+    sample_time = 0.01
+    max_speed = 900.0
+    kf = 8.5e-6
+    km = 1.6e-7
+    tau = 0.04
+    commands = np.zeros((transitions, 4))
+    levels = np.array([0.35, 0.5, 0.65, 0.8, 0.95])
+    for index in range(transitions):
+        if index % 4 == 0:
+            commands[index] = rng.choice(levels, size=4)
+        else:
+            commands[index] = commands[index - 1]
+
+    alpha = math.exp(-sample_time / tau)
+    true_speeds = np.zeros((transitions + 1, 4))
+    true_speeds[0] = 657.0
+    for index in range(transitions):
+        true_speeds[index + 1] = (
+            alpha * true_speeds[index]
+            + (1.0 - alpha) * commands[index] * max_speed
+            + rng.normal(0.0, noise_ratio * max_speed, size=4)
+        )
+    measured_speeds = np.clip(
+        true_speeds + rng.normal(0.0, noise_ratio * max_speed, true_speeds.shape),
+        0.0,
+        max_speed,
+    )
+    thrust = kf * np.sum(true_speeds**2, axis=1)
+    yaw_torque = -km * (true_speeds**2 @ np.array([1.0, -1.0, 1.0, -1.0]))
+    thrust += rng.normal(0.0, noise_ratio * 4.0 * kf * max_speed**2, transitions + 1)
+    yaw_torque += rng.normal(0.0, noise_ratio * 4.0 * km * max_speed**2, transitions + 1)
+    return {
+        "sample_time_s": sample_time,
+        "max_motor_speed_rad_s": max_speed,
+        "motor_commands": commands.tolist(),
+        "motor_speeds_rad_s": measured_speeds.tolist(),
+        "total_thrust_n": thrust.tolist(),
+        "yaw_torque_nm": yaw_torque.tolist(),
+    }
+
+
+def test_quadrotor_motor_identification_recovers_noise_free_physical_parameters():
+    payload = make_motor_dataset()
+    response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "completed"
+    assert abs(body["thrust_coefficient_n_per_rad_s2"] - 8.5e-6) < 1e-12
+    assert abs(body["torque_coefficient_nm_per_rad_s2"] - 1.6e-7) < 1e-13
+    assert abs(body["motor_time_constant_s"] - 0.04) < 1e-8
+    assert body["thrust_rmse_n"] < 1e-9
+    assert body["yaw_torque_rmse_nm"] < 1e-10
+    assert len(body["predicted_motor_speeds_rad_s"]) == 400
+    assert len(body["predicted_total_thrust_n"]) == 401
+
+
+def test_quadrotor_motor_identification_remains_stable_with_process_and_sensor_noise():
+    payload = make_motor_dataset(noise_ratio=0.0005)
+    response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert abs(body["thrust_coefficient_n_per_rad_s2"] / 8.5e-6 - 1.0) < 0.01
+    assert abs(body["torque_coefficient_nm_per_rad_s2"] / 1.6e-7 - 1.0) < 0.01
+    assert abs(body["motor_time_constant_s"] - 0.04) < 0.002
+    assert body["parameter_std"]["thrust_coefficient_n_per_rad_s2"] >= 0
+    assert body["parameter_std"]["torque_coefficient_nm_per_rad_s2"] >= 0
+    assert body["parameter_std"]["motor_time_constant_s"] >= 0
+    assert np.isfinite(body["motor_speed_rmse_rad_s"])
+    assert np.isfinite(body["thrust_condition_number"])
+    assert np.isfinite(body["yaw_torque_condition_number"])
+
+
+def test_quadrotor_motor_identification_rejects_constant_no_transient_data():
+    payload = make_motor_dataset()
+    payload["motor_commands"] = [[payload["motor_speeds_rad_s"][0][i] / 900.0 for i in range(4)]] * 400
+    payload["motor_speeds_rad_s"] = [payload["motor_speeds_rad_s"][0]] * 401
+
+    response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
+
+    assert response.status_code == 422
+    assert "excitation is insufficient" in response.json()["detail"]
+
+
+def test_quadrotor_motor_identification_rejects_inconsistent_sample_lengths():
+    payload = make_motor_dataset()
+    payload["yaw_torque_nm"].pop()
+
+    response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
+
+    assert response.status_code == 422
