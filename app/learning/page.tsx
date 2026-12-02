@@ -13,7 +13,7 @@ export default function LearningPage() {
       />
       <div className="callout">
         <strong>学习顺序为什么这样安排</strong>
-        <span>先知道研究对象和变量是什么，再建立模型；先理解模型如何变化，再从数据估计参数；先得到离散预测模型和优化工具，再构建 MPC。每一阶段都要产出下一阶段真正会用到的知识或模型。</span>
+        <span>先知道研究对象和变量是什么，再建立模型；先理解模型如何变化，再从数据估计参数；先得到离散预测模型和优化工具，再构建 MPC。每一阶段都要产出下一阶段真正会用到的知识或模型。模型版本、公式索引、实验记录和学习笔记贯穿所有阶段，不另设成孤立的知识章节。</span>
       </div>
       <LearningRoadmap />
       <div className="panel bottom-note">
