@@ -60,7 +60,8 @@ export type ClosedLoopSession = {
   id: string;
   createdAt: string;
   mode: "SIL";
-  status: "completed" | "stopped" | "infeasible";
+  status: "completed" | "stopped" | "infeasible" | "error";
+  failureMessage?: string;
   modelVersion: {
     id: string;
     source: string;
