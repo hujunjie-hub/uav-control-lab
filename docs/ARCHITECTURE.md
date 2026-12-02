@@ -30,6 +30,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `POST /api/v1/mpc/linear-double-integrator` — condensed constrained QP solved by OSQP
 - `POST /api/v1/quadrotor/simulate` — six-degree-of-freedom rigid-body dynamics, X-layout motor allocation, first-order motor lag, quaternion attitude integration, and RK4
 - `POST /api/v1/identification/quadrotor-motors` — estimate `kf`, `km`, and `τm` using OLS or command-instrumented two-stage least squares (2SLS/IV), with first-stage F diagnostics and OLS/IV comparison
+- `POST /api/v1/identification/quadrotor-motors/validate` — evaluate frozen reference parameters on distinct run IDs, report one-step motor and thrust/torque prediction errors, and independently re-estimate each operating condition to quantify parameter drift
 - `POST /api/v1/nmpc/quadrotor-position` — 17-state nonlinear position NMPC using RK4 multiple shooting, four normalized motor commands, velocity/tilt/body-rate and decision-bound constraints, SLSQP/SQP, and shifted warm starts
 - `POST /api/v1/nmpc/quadrotor-sil-rollout` — repeated receding-horizon NMPC against a perturbed plant, with external NED force, mass/inertia/propulsion/drag mismatch, deterministic sensor noise, and per-step no-command abort on solver failure
 
@@ -41,6 +42,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - IV first-stage F ≥ 10 is a screening heuristic, not proof of valid instruments. IV assumes externally prescribed commands are exogenous to measurement/process disturbances, all channels are synchronized, and the first-order motor model is adequate. Closed-loop commands correlated with unmeasured disturbances can invalidate these instruments.
 - IV uncertainty is conditional on generated instruments and does not fully include motor-lag estimation uncertainty, sensor calibration, or model-structure error. Validate on a separate run and operating condition before using parameters in a flight model.
 - Synthetic process/measurement noise is for algorithm verification only. The workbench can also import synchronized, uniformly sampled CSV bench records using its documented column contract. Real use requires calibrated RPM, thrust and torque sensors; ordinary least squares does not remove errors-in-variables bias from noisy RPM.
+- Independent validation keeps the reference calibration run ID separate from every holdout run ID. The frozen model is scored before each holdout is separately re-estimated; voltage, motor temperature, payload, propeller ID, and notes are recorded per condition. The drift percentage is a screening metric, not an automatic model update.
 - CSV column names, units, sample timing, rotor signs, and collection requirements are specified in [QUADROTOR_BENCH_CSV.md](QUADROTOR_BENCH_CSV.md).
 - Identified parameters are stored in browser-local storage and must be explicitly loaded into the physics simulator. CSV-derived parameters remain marked as requiring independent validation; synthetic truth must never be presented as a real-flight estimate.
 
