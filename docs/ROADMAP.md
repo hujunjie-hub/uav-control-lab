@@ -23,7 +23,8 @@
 - Import synchronized bench CSV records using a documented column contract; export the same measured data and fit results for reproducibility.
 - Store the latest identified propulsion parameters locally and explicitly load them into the six-degree-of-freedom simulator; synthetic and CSV-derived parameters remain clearly distinguished.
 - OLS and command-instrumented 2SLS/IV for noisy RPM; IV motor-lag estimation, first-stage F diagnostics, OLS/IV comparison, and high-RPM-noise regression tests.
-- Remaining: Chirp, spectral analysis, independent validation split, WLS/RLS, state-space estimation, inertia/drag identification, and a fuller errors-in-variables / joint maximum-likelihood model.
+- Independent holdout validation across separately collected run IDs, with frozen-model prediction metrics and per-condition kf/km/τm drift estimates (implemented baseline).
+- Remaining: Chirp, spectral analysis, WLS/RLS, state-space estimation, inertia/drag identification, block-bootstrap uncertainty, and a fuller errors-in-variables / joint maximum-likelihood model.
 
 ## Phase 2 — Interactive discretization laboratory (implemented)
 - Editable continuous-time A/B matrices and sample time.
@@ -65,11 +66,11 @@
 - X-layout four-motor thrust/reaction-torque mapping and first-order motor response.
 - Exact-time motor command step changes and constant NED external-force disturbance injection.
 - Quaternion attitude integration, RK4 simulation, hover-feasibility diagnostics, and interactive 3D trajectory/state plots.
-- Next increments: estimate mass/inertia/drag from synchronized flight logs; add rotor gyroscopic effects, actuator delay, ground effect, and independent model validation.
+- Next increments: estimate mass/inertia/drag from synchronized flight logs; add rotor gyroscopic effects, actuator delay, ground effect, and independent aerodynamic validation beyond the propulsion subsystem.
 - FMS reference trajectory vs MPC local reference.
 - Prediction horizon, sample rate, control rate, sensor delay, and compute budget.
 - Host → SIL → target RTOS → hardware-in-the-loop → controlled flight validation.
-- Model drift by load, voltage, temperature, and operating envelope.
+- Extend the propulsion drift study to multi-run voltage, temperature, payload, and propeller sweeps; add uncertainty-aware thresholds and versioned condition-specific models.
 
 ## Acceptance principle
 
