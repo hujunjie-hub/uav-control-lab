@@ -34,6 +34,7 @@
 - 同步台架 CSV 导入/导出；辨识参数可显式载入六自由度模型（本地保存，合成数据与 CSV 数据分别标记；格式见 [台架 CSV 规范](docs/QUADROTOR_BENCH_CSV.md)）
 - ZOH 增广矩阵指数离散化 API
 - OSQP 约束双积分器 MPC API
+- 四旋翼六自由度 NMPC：RK4 多重打靶、SQP 求解、四电机输入约束、Warm Start 与 SIL 滚动仿真
 - 四旋翼六自由度非线性刚体模型、X 型电机分配、电机一阶动态与 RK4 仿真
 - 电机指令阶跃时刻、NED 外力扰动、仿真历史保存与 CSV/JSON 导出
 - 后端基础测试
