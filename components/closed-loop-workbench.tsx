@@ -687,11 +687,14 @@ export function ClosedLoopWorkbench() {
     if (!requestedSessionId) return;
     const requestedSession = sessions.find((session) => session.id === requestedSessionId);
     if (!requestedSession) return;
-    loadSession(requestedSession);
-    setRequestedSessionId("");
-    const url = new URL(window.location.href);
-    url.searchParams.delete("session");
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    const frameId = window.requestAnimationFrame(() => {
+      loadSession(requestedSession);
+      setRequestedSessionId("");
+      const url = new URL(window.location.href);
+      url.searchParams.delete("session");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    });
+    return () => window.cancelAnimationFrame(frameId);
   }, [requestedSessionId, sessions, loadSession]);
 
   function updateComparisonSession(slot: 0 | 1, sessionId: string) {
