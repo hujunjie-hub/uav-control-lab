@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Data, Layout } from "plotly.js";
-import { Activity, Download, Play, RotateCcw, StepForward } from "lucide-react";
+import { Download, Play, RotateCcw, StepForward } from "lucide-react";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
   ssr: false,
