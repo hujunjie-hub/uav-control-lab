@@ -400,6 +400,7 @@ export function ClosedLoopWorkbench() {
     setBusy(true);
     setProgress(0);
     setSamples([]);
+    setSelectedSampleIndex(0);
     setLastSession(null);
     setLatestSolver(null);
     setError("");
@@ -537,6 +538,7 @@ export function ClosedLoopWorkbench() {
       };
 
       setSamples(runSamples);
+      setSelectedSampleIndex(Math.max(0, runSamples.length - 1));
       setProgress(result.steps_completed);
       setLatestSolver(lastSample);
       setCurrentState(lastSample ? {
@@ -585,6 +587,9 @@ export function ClosedLoopWorkbench() {
         },
       };
       setLastSession(failedSession);
+      setSamples([]);
+      setSelectedSampleIndex(0);
+      setLatestSolver(null);
       try {
         setSessions(saveClosedLoopSession(failedSession));
         setNotice("异常终止的实验 " + failedSession.id + " 已保存。");
