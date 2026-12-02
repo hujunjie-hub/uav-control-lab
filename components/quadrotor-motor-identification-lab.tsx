@@ -103,7 +103,8 @@ function parseBenchCsv(csvText: string, maxMotorSpeed: number): { dataset: Datas
     "speed_m1_rad_s", "speed_m2_rad_s", "speed_m3_rad_s", "speed_m4_rad_s",
     "total_thrust_n", "yaw_torque_nm",
   ];
-  const column = new Map(headers.map((name, index) => [name, index]));
+  const column = new Map<string, number>();
+  headers.forEach((name, index) => column.set(name, index));
   for (const name of required) {
     if (!column.has(name)) throw new Error("CSV 缺少必需列：" + name);
   }
@@ -440,7 +441,7 @@ export function QuadrotorMotorIdentificationLab() {
           <RangeControl id="quad-id-tau" label="仿真真实电机时间常数 τm" value={config.motorTimeConstant} min={0.02} max={0.12} step={0.002} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("motorTimeConstant", value)} />
           <RangeControl id="quad-id-max-speed" label="最大电机角速度 Ωmax" value={config.maxMotorSpeed} min={100} max={3000} step={10} format={(value) => value.toFixed(0) + " rad/s"} onChange={(value) => updateConfig("maxMotorSpeed", value)} />
 
-          <div className="lab-section-label quad-divider">EXCITATION & SAMPLING</div>
+          <div className="lab-section-label quad-divider">EXCITATION & SAMPLING · 噪声控制仅用于合成数据</div>
           <div className="lab-field">
             <div className="control-row"><label htmlFor="quad-id-samples">辨识样本数</label><strong>{config.samples} 个间隔</strong></div>
             <input id="quad-id-samples" className="field-number" type="number" min={100} max={2000} step={1} value={config.samples} onChange={(event) => updateConfig("samples", Math.min(2000, Math.max(100, Number(event.target.value) || 100)))} />
