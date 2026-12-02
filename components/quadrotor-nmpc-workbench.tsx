@@ -1097,37 +1097,37 @@ export function QuadrotorNMPCWorkbench() {
                             <td>质量 m (kg)</td>
                             <td>{flightEstimate.mass_kg.toFixed(4)}</td>
                             <td>{flightIdResult.truth_parameters.mass_kg.toFixed(4)}</td>
-                            <td>{((flightIdResult.estimated_parameters.mass_kg / flightIdResult.truth_parameters.mass_kg - 1) * 100).toFixed(2)}%</td>
+                            <td>{((flightEstimate.mass_kg / flightIdResult.truth_parameters.mass_kg - 1) * 100).toFixed(2)}%</td>
                             <td>{flightIdResult.parameter_std?.mass_kg.toExponential(2) ?? "—"}</td>
                           </tr>
                           {["Ixx", "Iyy", "Izz"].map((label, axis) => (
                             <tr key={label}>
                               <td>{label} (kg·m²)</td>
-                              <td>{flightIdResult.estimated_parameters.inertia_kg_m2[axis].toFixed(5)}</td>
+                              <td>{flightEstimate.inertia_kg_m2[axis].toFixed(5)}</td>
                               <td>{flightIdResult.truth_parameters.inertia_kg_m2[axis].toFixed(5)}</td>
-                              <td>{((flightIdResult.estimated_parameters.inertia_kg_m2[axis] / flightIdResult.truth_parameters.inertia_kg_m2[axis] - 1) * 100).toFixed(2)}%</td>
+                              <td>{((flightEstimate.inertia_kg_m2[axis] / flightIdResult.truth_parameters.inertia_kg_m2[axis] - 1) * 100).toFixed(2)}%</td>
                               <td>{flightIdResult.parameter_std?.inertia_kg_m2[axis].toExponential(2) ?? "—"}</td>
                             </tr>
                           ))}
                           <tr>
                             <td>线性阻尼 d (N·s/m)</td>
-                            <td>{flightIdResult.estimated_parameters.linear_drag_n_s_per_m.toFixed(5)}</td>
+                            <td>{flightEstimate.linear_drag_n_s_per_m.toFixed(5)}</td>
                             <td>{flightIdResult.truth_parameters.linear_drag_n_s_per_m.toFixed(5)}</td>
-                            <td>{((flightIdResult.estimated_parameters.linear_drag_n_s_per_m / Math.max(flightIdResult.truth_parameters.linear_drag_n_s_per_m, 1e-12) - 1) * 100).toFixed(2)}%</td>
+                            <td>{((flightEstimate.linear_drag_n_s_per_m / Math.max(flightIdResult.truth_parameters.linear_drag_n_s_per_m, 1e-12) - 1) * 100).toFixed(2)}%</td>
                             <td>{flightIdResult.parameter_std?.linear_drag_n_s_per_m.toExponential(2) ?? "—"}</td>
                           </tr>
                           <tr>
                             <td>角阻尼 dω (N·m·s/rad)</td>
-                            <td>{flightIdResult.estimated_parameters.angular_damping_nm_s_per_rad.toExponential(3)}</td>
+                            <td>{flightEstimate.angular_damping_nm_s_per_rad.toExponential(3)}</td>
                             <td>{flightIdResult.truth_parameters.angular_damping_nm_s_per_rad.toExponential(3)}</td>
-                            <td>{((flightIdResult.estimated_parameters.angular_damping_nm_s_per_rad / Math.max(flightIdResult.truth_parameters.angular_damping_nm_s_per_rad, 1e-12) - 1) * 100).toFixed(2)}%</td>
+                            <td>{((flightEstimate.angular_damping_nm_s_per_rad / Math.max(flightIdResult.truth_parameters.angular_damping_nm_s_per_rad, 1e-12) - 1) * 100).toFixed(2)}%</td>
                             <td>{flightIdResult.parameter_std?.angular_damping_nm_s_per_rad.toExponential(2) ?? "—"}</td>
                           </tr>
                           <tr>
                             <td>电机时间常数 τm (s)</td>
-                            <td>{flightIdResult.estimated_parameters.motor_time_constant_s.toFixed(5)}</td>
+                            <td>{flightEstimate.motor_time_constant_s.toFixed(5)}</td>
                             <td>{flightIdResult.truth_parameters.motor_time_constant_s.toFixed(5)}</td>
-                            <td>{((flightIdResult.estimated_parameters.motor_time_constant_s / flightIdResult.truth_parameters.motor_time_constant_s - 1) * 100).toFixed(2)}%</td>
+                            <td>{((flightEstimate.motor_time_constant_s / flightIdResult.truth_parameters.motor_time_constant_s - 1) * 100).toFixed(2)}%</td>
                             <td>{flightIdResult.parameter_std?.motor_time_constant_s.toExponential(2) ?? "—"}</td>
                           </tr>
                         </tbody>
