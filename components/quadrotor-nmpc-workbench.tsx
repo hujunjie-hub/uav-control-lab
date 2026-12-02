@@ -440,8 +440,7 @@ export function QuadrotorNMPCWorkbench() {
           ) : (
             <div className="empty-result"><div className="empty-glyph">NMPC</div><p>设置目标位置、预测步长和约束后运行 SQP。</p><span>优化状态、首个电机指令、预测轨迹和约束活动将在这里显示。</span></div>
           )}
-          {notice && <p className="small-hint quad-nmpc-notice">{notice}</p>}
-        </div>
+            </div>
       </div>
 
       {result && (
