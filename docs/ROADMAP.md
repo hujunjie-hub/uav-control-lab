@@ -36,8 +36,9 @@
 - Condensed linear MPC QP with OSQP and visible solver diagnostics.
 - Double-integrator position/velocity prediction with acceleration and velocity hard constraints.
 - Execute-first-control interaction that advances one sample and resolves the remaining horizon.
-- Six-degree-of-freedom quadrotor NMPC with RK4 multiple shooting, SLSQP/SQP, state/input constraints, feasibility diagnostics, and shifted warm start; SIL predicted-state stepping.
-- Prediction horizon vs control horizon, first-input execution, and receding-horizon comparison.
+- Six-degree-of-freedom quadrotor NMPC with RK4 multiple shooting, SLSQP/SQP, state/input and decision-bound constraints, feasibility diagnostics, and shifted warm start.
+- Closed-loop SIL rollout: re-solve at each sample from noisy state measurements; apply the first authorized input to a plant with mass/inertia/propulsion/drag mismatch and external NED disturbance; abort without applying an unauthorized input.
+- Prediction horizon vs control horizon, first-input execution, receding-horizon comparison, and disturbed/noisy closed-loop SIL validation.
 - Constraint activity, infeasibility explanation, iteration-boundary soft deadline, explicit `control_authorized` contract, and no-command handoff to the existing flight-controller failsafe on timeout/infeasibility.
 
 ## Phase 4 — Models, experiments, and learning records
