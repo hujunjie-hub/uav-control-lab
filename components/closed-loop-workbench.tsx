@@ -527,7 +527,45 @@ export function ClosedLoopWorkbench() {
         setNotice("实验已运行，但本地存储失败。请立即导出 JSON，避免关闭页面后丢失记录。");
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "闭环 SIL 实验失败。");
+      const failureMessage = cause instanceof Error ? cause.message : "闭环 SIL 实验失败。";
+      setError(failureMessage);
+      const finalPosition = [...state.position];
+      const finalDistance = Math.hypot(
+        target[0] - finalPosition[0],
+        target[1] - finalPosition[1],
+        target[2] - finalPosition[2],
+      );
+      const failedSession: ClosedLoopSession = {
+        id: "SIL-" + Date.now(),
+        createdAt: new Date().toISOString(),
+        mode: "SIL",
+        status: "error",
+        failureMessage,
+        modelVersion: { ...activeModel },
+        controllerModel: { ...physics },
+        plantModel: {
+          mass: physics.mass * (1 + configuration.massMismatchPercent / 100),
+          thrustCoefficient: physics.thrustCoefficient * (1 + configuration.thrustMismatchPercent / 100),
+          motorTimeConstant: physics.motorTimeConstant * (1 + configuration.motorLagMismatchPercent / 100),
+        },
+        configuration: { ...configuration },
+        samples: [...runSamples],
+        summary: {
+          steps: runSamples.length,
+          reachedTarget: false,
+          finalPosition,
+          finalDistance,
+          totalSolverTimeMs: runSamples.reduce((sum, sample) => sum + sample.solver_time_ms, 0),
+          maxDynamicsResidual: runSamples.reduce((maximum, sample) => Math.max(maximum, sample.dynamics_max_residual), 0),
+        },
+      };
+      setLastSession(failedSession);
+      try {
+        setSessions(saveClosedLoopSession(failedSession));
+        setNotice("异常终止的实验 " + failedSession.id + " 已保存，包含 " + runSamples.length + " 个已完成控制周期。");
+      } catch {
+        setNotice("实验异常终止，且本地存储不可用；请检查浏览器存储空间。");
+      }
     } finally {
       setBusy(false);
     }
@@ -764,7 +802,7 @@ export function ClosedLoopWorkbench() {
           <div className="closed-loop-session-list">
             {sessions.map((session) => (
               <div className="closed-loop-session-row" key={session.id}>
-                <div><strong>{session.id}</strong><small>{new Date(session.createdAt).toLocaleString()} · {session.modelVersion.id}</small></div>
+                <div><strong>{session.id}</strong><small>{new Date(session.createdAt).toLocaleString()} · {session.modelVersion.id}</small><span className="tiny-tag">{session.status === "completed" ? "完成" : session.status === "stopped" ? "手动停止" : session.status === "infeasible" ? "不可行" : "异常终止"}</span>{session.failureMessage && <small>{session.failureMessage}</small>}</div>
                 <div className="closed-loop-session-metrics"><span>{session.summary.steps} 周期</span><span>终点误差 {session.summary.finalDistance.toFixed(3)} m</span><span>{session.summary.totalSolverTimeMs.toFixed(1)} ms 求解累计</span></div>
                 <div className="closed-loop-session-actions">
                   <button className="ghost-button" onClick={() => loadSession(session)}><History size={12} />回放</button>
