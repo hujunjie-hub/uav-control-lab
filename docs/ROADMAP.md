@@ -14,7 +14,7 @@
 
 ## Phase 0 — Project foundation
 - Next.js App Router, TypeScript, shared workspace shell.
-- Learning roadmap, identification, discretization, MPC, formula index, model registry, and record pages.
+- Ten-stage progressive curriculum, foundational theory, physical modelling, identification, discretization, optimization/MPC/NMPC, integrated SIL simulation, formula index, model registry, and learning records.
 - KaTeX equation rendering, Plotly charts, FastAPI numerical API, and GitHub Actions validation.
 
 ## Phase 1 — Interactive identification workbench (implemented)
@@ -85,14 +85,17 @@
 - Interactive learning roadmap with per-topic completion and phase progress.
 - Searchable symbol/units dictionary with copy actions.
 
-## Phase 5 — Knowledge continuity and teaching interaction (next priority)
+## Phase 5 — Knowledge continuity and teaching interaction (current priority)
 
-- Build a navigable concept map linking physical modelling, system identification, noise and estimation, discretization, optimization, KKT/QP, MPC/NMPC, and six-degree-of-freedom simulation.
-- Standardize major lessons: problem → motivation → equation → symbol/unit/frame definitions → step-by-step derivation → numeric example → visual explanation → interactive experiment → engineering interpretation → conclusion.
-- Link formula symbols directly to the variable dictionary and show where each quantity enters the model, objective, constraint, or solver.
+- Maintain one source of truth for the ten-stage curriculum: mathematical tools → system description → physical modelling → dynamic response/linearization → system identification → discretization → constrained optimization → linear MPC → NMPC → closed-loop simulation.
+- Make each learning page state its prerequisite, its own learning outcome, and the next concept that consumes that outcome.
+- Keep system identification (estimating unknown parameters from data) distinct from discretization (converting a continuous model into a sampled update model).
+- Standardize major lessons: problem → prerequisite → motivation → equation → symbol/unit/frame definitions → step-by-step derivation → numeric example → visual explanation → interactive experiment → engineering interpretation → next-step handoff.
+- Link formula symbols directly to the variable dictionary and show where each quantity enters the model, objective, constraint, or solver; distinguish states, measurements, inputs, disturbances, and parameters.
 - Add guided experiment presets for noise, model mismatch, sample time, prediction horizon, Q/R weights, and active/infeasible constraints.
 - Synchronize parameter controls, formula values, plots, timeline selection, and diagnostic explanations.
 - Add progressive hints, checkpoints, common-misconception explanations, and small knowledge checks without interrupting the experiment workflow.
+- Audit every page for prerequisite gaps, duplicated or contradictory definitions, unexplained symbols, and concepts introduced before their foundations.
 - Improve chart readability, responsive layouts, interaction feedback, and experiment replay before expanding feature count.
 
 ## Phase 6 — Advanced integrated simulation and teaching scenarios

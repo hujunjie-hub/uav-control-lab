@@ -1,25 +1,93 @@
 import { BrainCircuit, Gauge, GitBranch, Scale, ShieldAlert } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
+import { LearningContext } from "@/components/learning-context";
 import { MathBlock } from "@/components/math-block";
 import { MpcWorkbench } from "@/components/mpc-workbench";
 import { QuadrotorNMPCWorkbench } from "@/components/quadrotor-nmpc-workbench";
 
 const flow = ["状态估计 xₖ", "生成局部参考", "预测 N 步状态", "求解约束优化", "只执行首个 uₖ", "下一采样点重算"];
+
 export default function MpcPage() {
-  return <><PageHeading eyebrow="MODEL PREDICTIVE CONTROL / OPTIMIZATION" title="MPC 与非线性优化中心" description="从有限时域最优控制问题出发，理解代价函数、约束、KKT、QP 与滚动优化之间的数学关系。" />
-    <section className="panel"><div className="panel-heading"><div><div className="eyebrow">RECEDING HORIZON</div><h2>滚动优化执行链路</h2></div><BrainCircuit size={19} /></div><div className="flow-strip">{flow.map((s, i) => <div className="flow-step" key={s}><span>{String(i + 1).padStart(2, "0")}</span><strong>{s}</strong>{i < flow.length - 1 && <b>→</b>}</div>)}</div><p className="panel-intro">预测窗口用于提前考虑未来状态和约束；每个控制周期通常只执行当前最优序列的第一个控制量，再用新状态重新优化。</p></section>
-    <div className="two-col-grid"><section className="panel"><div className="eyebrow">FINITE-HORIZON OBJECTIVE</div><h2>代价函数</h2><MathBlock label="线性 MPC 常见形式" formula={String.raw`J=\sum_{i=0}^{N-1}\left(\|x_{k+i}-r_{k+i}\|_Q^2+\|u_{k+i}\|_R^2\right)+\|x_{k+N}-r_{k+N}\|_P^2`} note="Q：状态误差权重；R：控制输入权重；P：终端权重；N：预测步长；r：参考状态或轨迹。" /><p className="panel-intro">权重表达性能偏好，不是概率。权重需要结合量纲归一化、闭环响应、控制能量和约束激活情况调试。</p></section><section className="panel"><div className="eyebrow">CONSTRAINTS</div><h2>状态与输入约束</h2><MathBlock label="线性约束示例" formula={String.raw`x_{k+i}\in\mathcal{X},\qquad u_{k+i}\in\mathcal{U}`} /><MathBlock label="线性动力学约束" formula={String.raw`x_{k+i+1}=A_dx_{k+i}+B_du_{k+i}`} /><p className="panel-intro">硬约束不可违反；软约束通过松弛变量和惩罚项允许有限违反。不可行时需要诊断冲突来源，而不是盲目增大求解器迭代次数。</p></section></div>
-    <section className="panel"><div className="panel-heading"><div><div className="eyebrow">OPTIMIZATION BRIDGE</div><h2>拉格朗日 → KKT → QP → MPC</h2></div><GitBranch size={19} /></div><div className="concept-grid"><div><span className="concept-number">01</span><h3>拉格朗日函数</h3><p>把目标函数与等式、不等式约束组合到同一个表达式中。</p></div><div><span className="concept-number">02</span><h3>KKT 条件</h3><p>列出驻点、原始可行、对偶可行与互补松弛条件。</p></div><div><span className="concept-number">03</span><h3>QP 标准问题</h3><p>在二次目标与线性约束下形成可交给数值求解器的问题。</p></div><div><span className="concept-number">04</span><h3>在线滚动求解</h3><p>在控制周期内完成求解、检查状态并执行首个控制量。</p></div></div></section>
-    <MpcWorkbench />
-    <section className="panel">
-      <div className="panel-heading"><div><div className="eyebrow">NONLINEAR MODEL PREDICTIVE CONTROL</div><h2>从线性 QP 进入四旋翼 NMPC</h2></div><span className="tiny-tag">RK4 · Multiple Shooting · SQP</span></div>
-      <MathBlock label="非线性离散预测模型" formula={String.raw`x_{k+1}=F_{\mathrm{RK4}}(x_k,u_k;\theta,T_s)`} note="x 包含 NED 位置/速度、机体到 NED 四元数、机体系角速度和四个电机转速；u 为四路归一化目标转速；θ 为质量、惯量、推力系数、电机时间常数等物理参数。" />
-      <MathBlock label="多重打靶动力学约束" formula={String.raw`X_{i+1}-F_{\mathrm{RK4}}(X_i,U_i;\theta,T_s)=0,\qquad i=0,\ldots,N-1`} note="每个预测节点的状态 Xi 都是优化变量；等式约束要求相邻节点严格满足 RK4 离散动力学。" />
-      <MathBlock label="滚动优化目标" formula={String.raw`\min_{X,U}\sum_{i=1}^{N}\left(\|p_i-p_i^{ref}\|_{Q_p}^2+\|v_i-v_i^{ref}\|_{Q_v}^2+\|\eta_i-\eta^{ref}\|_{Q_\eta}^2+\|U_i-U_{i-1}\|_{R_\Delta}^2\right)+J_N`} note="位置、速度、姿态和输入变化率共同决定性能；电机指令、速度、倾角和机体角速度受到硬约束。每次只执行首个电机指令，再根据新状态重新求解。" />
-      <p className="panel-intro">当前实现使用 SciPy SLSQP（SQP）求解多重打靶 NLP，并以 RK4 推进相同的六自由度物理模型。它是可运行的 SIL 学习基线，不是硬实时求解器，也未经过真实飞行验证。</p>
-    </section>
-    <QuadrotorNMPCWorkbench />
-    <div className="two-col-grid"><section className="panel"><Scale size={18} /><h3>时间一致性分析</h3><p>在参考轨迹不变、模型完全准确、无扰动且实际状态等于预测状态的理想条件下，比较首次求解的剩余控制序列与下一时刻重新求解的最优序列。只有满足相应优化结构与终端条件时，才能断言两者相同。</p></section><section className="panel"><ShieldAlert size={18} /><h3>约束不可行处理</h3><p>识别冲突约束、加入有物理意义的松弛变量、调整局部目标、触发上层重规划，并设置有界计算时间和安全回退控制。</p></section></div>
-    <div className="info-strip"><Gauge size={16} /><span>控制频率、传感器更新频率、预测步长与求解耗时必须联合设计。不能只通过增加 N 来追求预测精度。</span></div>
-  </>;
+  return (
+    <>
+      <PageHeading
+        eyebrow="CONSTRAINED OPTIMIZATION / MPC / NMPC"
+        title="约束优化、MPC 与 NMPC"
+        description="先从有约束的最优化问题建立数学基础，再进入有限时域预测控制，最后将四旋翼非线性动力学放入 NMPC。"
+      />
+      <LearningContext
+        position="阶段 06–08 · 优化与预测控制"
+        prerequisite="离散状态空间模型、微积分、线性代数与优化基本语言"
+        outcome="理解 KKT/QP、线性 MPC、NMPC 的预测结构和求解诊断"
+        nextLabel="综合闭环仿真实验"
+        nextHref="/workspace"
+      />
+
+      <section className="panel" id="optimization-foundations">
+        <div className="panel-heading">
+          <div><div className="eyebrow">06 / CONSTRAINED OPTIMIZATION</div><h2>一、先理解约束条件下如何寻找最优解</h2></div>
+          <GitBranch size={19} />
+        </div>
+        <p className="panel-intro">MPC 的核心不是“套一个求解器”，而是先定义决策变量、目标函数和约束集合。拉格朗日与 KKT 描述最优解必须满足的条件；QP 则是一类具有特定数学结构的优化问题。</p>
+        <MathBlock label="一个最简单的有约束优化问题" formula={String.raw`\min_x\quad \frac{1}{2}(x-3)^2\qquad \text{s.t.}\quad x\leq 2`} note="目标希望 x 靠近 3，但约束规定 x 不能大于 2。因此无约束最优点 x=3 不可行，最优解只能落在允许范围内。" />
+        <MathBlock label="把不等式约束加入拉格朗日函数" formula={String.raw`\mathcal{L}(x,\lambda)=\frac{1}{2}(x-3)^2+\lambda(x-2),\qquad \lambda\geq0`} note="将约束写成 g(x)=x−2≤0；λ 是对应的不等式乘子。乘子刻画最优点处约束对目标的边际影响。" />
+        <MathBlock label="KKT 四组条件" formula={String.raw`\begin{cases}x-3+\lambda=0&\text{驻点}\quad(\nabla_x\mathcal{L}=0)\\x-2\leq0&\text{原始可行}\quad(g(x)\leq0)\\\lambda\geq0&\text{对偶可行}\\\lambda(x-2)=0&\text{互补松弛}\end{cases}`} note="驻点：目标梯度与约束梯度在乘子加权后平衡；原始可行：原约束必须满足；对偶可行：不等式乘子非负；互补松弛：约束未激活时乘子为零，约束激活时乘子可以为正。" />
+        <div className="numeric-example">
+          <div><span className="eyebrow">CHECK THE SOLUTION</span><h3>代回 KKT 条件</h3><p>最优点落在边界 x = 2。代入驻点条件得到 λ = 1；四组 KKT 条件全部满足。</p></div>
+          <MathBlock label="本例最优解" formula={String.raw`x^*=2,\qquad \lambda^*=1`} note="这个例子说明：约束会改变无约束最优解；乘子反映边界在最优点处的作用。" />
+        </div>
+        <MathBlock label="QP（二次规划）标准形式" formula={String.raw`\begin{aligned}\min_{\mathbf{z}}\quad&\frac{1}{2}\mathbf{z}^{T}H\mathbf{z}+\mathbf{q}^{T}\mathbf{z}\\\text{s.t.}\quad&G\mathbf{z}\leq\mathbf{h},\quad A\mathbf{z}=\mathbf{b}\end{aligned}`} note="z：决策变量；H：二次项矩阵；q：一次项系数；G、h：不等式约束；A、b：等式约束。H 半正定时目标函数为凸；在适当条件下，KKT 条件可用于判定全局最优。" />
+        <div className="assumption-note"><strong>三个概念不能混为一谈</strong><span>KKT 是最优性条件；QP 是一种优化问题结构；OSQP 等是数值求解器。数学问题先被写成 QP，再交给求解器计算，求解器状态不能替代对约束和结果的解释。</span></div>
+      </section>
+
+      <section className="panel" id="linear-mpc">
+        <div className="panel-heading">
+          <div><div className="eyebrow">07 / LINEAR MODEL PREDICTIVE CONTROL</div><h2>二、线性 MPC：把单步模型展开成未来 N 步</h2></div>
+          <BrainCircuit size={19} />
+        </div>
+        <p className="panel-intro">线性 MPC 使用离散状态空间模型预测未来。优化变量通常是一段未来控制序列；预测状态由当前状态和这段控制序列共同决定。</p>
+        <MathBlock label="单步离散状态方程" formula={String.raw`\mathbf{x}_{k+1}=A_d\mathbf{x}_k+B_d\mathbf{u}_k`} note="Ad、Bd 来自连续模型的离散化；xk 是当前状态；uk 是当前控制输入。该方程是预测展开的起点。" />
+        <MathBlock label="向前展开两步" formula={String.raw`\begin{aligned}\mathbf{x}_{k+1}&=A_d\mathbf{x}_k+B_d\mathbf{u}_k\\\mathbf{x}_{k+2}&=A_d^2\mathbf{x}_k+A_dB_d\mathbf{u}_k+B_d\mathbf{u}_{k+1}\end{aligned}`} note="第二步状态不只取决于初始状态，还取决于前两步控制输入。继续展开即可得到 N 步预测。" />
+        <MathBlock label="堆叠成预测矩阵" formula={String.raw`\mathbf{X}=\mathcal{A}\mathbf{x}_k+\mathcal{B}\mathbf{U}`} note="X=[xk+1,…,xk+N]ᵀ；U=[uk,…,uk+N−1]ᵀ；A、B 由 Ad、Bd 和预测步长 N 组成。把预测关系代入二次代价函数，就能得到关于 U 的 QP。" />
+        <MathBlock label="代入预测模型后得到关于控制序列的 QP" formula={String.raw`\begin{aligned}\min_{\mathbf{U}}\quad&\frac{1}{2}\mathbf{U}^{T}H\mathbf{U}+\mathbf{q}^{T}\mathbf{U}\\\text{s.t.}\quad&G\mathbf{U}\leq\mathbf{h}\end{aligned}`} note="把 X=𝒜xk+ℬU 代入二次代价函数，并将状态/输入边界改写成关于 U 的约束，就得到 QP。H、q、G、h 由 Ad、Bd、Q/R/P、参考轨迹和约束边界共同决定；这一步把 MPC 和前面的 QP 标准形式真正连接起来。" />
+        <div className="two-col-grid">
+          <div><MathBlock label="有限时域目标函数" formula={String.raw`J=\sum_{i=0}^{N-1}\left(\|x_{k+i}-r_{k+i}\|_Q^2+\|u_{k+i}\|_R^2\right)+\|x_{k+N}-r_{k+N}\|_P^2`} note="Q：状态误差权重；R：控制输入权重；P：终端权重；N：预测步长；r：参考状态或轨迹。权重表达性能偏好，不是概率。" /></div>
+          <div><MathBlock label="状态、输入与动力学约束" formula={String.raw`x_{k+i}\in\mathcal{X},\quad u_{k+i}\in\mathcal{U},\quad x_{k+i+1}=A_dx_{k+i}+B_du_{k+i}`} note="硬约束不能违反；软约束通过松弛变量允许有限违反并在代价函数中惩罚。不可行时应诊断冲突来源，而不是盲目增加求解器迭代次数。" /></div>
+        </div>
+        <div className="flow-strip">
+          {flow.map((item, index) => <div className="flow-step" key={item}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item}</strong>{index < flow.length - 1 && <b>→</b>}</div>)}
+        </div>
+        <p className="panel-intro">为什么只执行第一个控制量？因为下一个采样点会得到新的状态，再以新状态作为初值重新求解。预测 N 步是为了提前考虑未来影响和约束，并不是要求一次性执行完整序列。</p>
+      </section>
+
+      <MpcWorkbench />
+
+      <section className="panel" id="nonlinear-mpc">
+        <div className="panel-heading">
+          <div><div className="eyebrow">08 / NONLINEAR MODEL PREDICTIVE CONTROL</div><h2>三、NMPC：把非线性物理模型放进优化问题</h2></div>
+          <span className="tiny-tag">RK4 · Multiple Shooting · SQP</span>
+        </div>
+        <p className="panel-intro">当工作范围较大、动力学非线性不能忽略时，预测模型不再只是线性矩阵乘法，而是一般非线性状态转移函数。</p>
+        <MathBlock label="非线性连续动力学与离散预测" formula={String.raw`\dot{\mathbf{x}}=f(\mathbf{x},\mathbf{u};\boldsymbol\theta),\qquad \mathbf{x}_{k+1}=F_{\mathrm{RK4}}(\mathbf{x}_k,\mathbf{u}_k;\boldsymbol\theta,T_s)`} note="f 是连续时间物理模型；FRK4 是用 RK4 对该模型进行数值积分后得到的离散状态转移；θ 包含质量、惯量、推力系数和电机时间常数等参数。" />
+        <MathBlock label="多重打靶动力学等式约束" formula={String.raw`\mathbf{X}_{i+1}-F_{\mathrm{RK4}}(\mathbf{X}_i,\mathbf{U}_i;\boldsymbol\theta,T_s)=0,\qquad i=0,\ldots,N-1`} note="每个预测节点的状态 Xi 和输入 Ui 都进入优化变量；等式约束要求相邻节点满足 RK4 离散动力学。" />
+        <MathBlock label="非线性有限时域目标" formula={String.raw`\min_{\mathbf{X},\mathbf{U}}\sum_{i=1}^{N}\ell(\mathbf{X}_i,\mathbf{U}_i)+V_f(\mathbf{X}_N)`} note="ℓ 是每一步的运行代价，Vf 是终端代价。可以分别惩罚位置误差、速度误差、姿态误差和控制变化，并施加电机、速度、倾角和角速度约束。" />
+        <div className="concept-grid">
+          <div><span className="concept-number">01</span><h3>物理模型</h3><p>给出连续时间非线性状态变化率 f(x,u;θ)。</p></div>
+          <div><span className="concept-number">02</span><h3>RK4 积分</h3><p>把连续微分方程数值推进一个采样区间，得到离散预测函数。</p></div>
+          <div><span className="concept-number">03</span><h3>多重打靶</h3><p>把预测节点作为变量，并用动力学等式连接相邻节点。</p></div>
+          <div><span className="concept-number">04</span><h3>SQP 求解</h3><p>在当前迭代点附近构造局部近似，迭代改善非线性优化解。</p></div>
+        </div>
+        <div className="assumption-note"><strong>不要混淆工具的职责</strong><span>RK4 是数值积分方法，不是优化器；多重打靶是优化问题的离散化/转录方式；SQP 是求解非线性规划的迭代方法。它们依次连接，不是同一层算法。</span></div>
+        <p className="panel-intro">当前工作台使用 SciPy SLSQP（SQP）求解多重打靶问题，并以 RK4 推进六自由度模型。求解时间和失败诊断用于教学与算法对比，不代表硬实时能力。</p>
+      </section>
+
+      <QuadrotorNMPCWorkbench />
+
+      <div className="two-col-grid">
+        <section className="panel"><Scale size={18} /><h3>时间一致性与滚动优化</h3><p>在参考轨迹不变、模型完全准确、无扰动且实际状态等于预测状态的理想条件下，第一次求解的剩余控制序列可能与下一次重算的解相同；但这取决于目标、约束、终端代价和优化问题结构，不能无条件断言相等。</p></section>
+        <section className="panel"><ShieldAlert size={18} /><h3>约束不可行与求解失败</h3><p>先检查冲突约束和模型假设，再考虑有物理意义的松弛变量或调整局部参考。教学仿真中若求解失败，则停止当前仿真步且不应用无效控制量。</p></section>
+      </div>
+      <div className="info-strip"><Gauge size={16} /><span>采样周期、预测时域、模型精度与求解计算量相互制约。增大 N 会增加预测范围，也会增加优化规模；不能只通过增加 N 来追求更高精度。</span></div>
+    </>
+  );
 }

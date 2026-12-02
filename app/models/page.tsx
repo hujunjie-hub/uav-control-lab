@@ -1,16 +1,26 @@
 import { PageHeading } from "@/components/page-heading";
+import { LearningContext } from "@/components/learning-context";
 import { ModelRegistry } from "@/components/model-registry";
 import { QuadrotorWorkbench } from "@/components/quadrotor-workbench";
 
 export default function ModelsPage() {
-  return <>
-    <PageHeading
-      eyebrow="MODEL REGISTRY / VERSION CONTROL"
-      title="四旋翼物理建模与模型库"
-      description="统一管理 ARX 系统辨识、四旋翼推进辨识和六自由度物理模型版本，并追溯每个模型关联的原始校准数据集与独立验证数据集；历史版本独立保留，可比较和导出。"
-    />
-    <div className="info-strip"><span>模型库兼容迁移旧版本地记录。系统辨识模型、推进参数模型和六自由度物理模型使用统一版本编号与来源关系；本地登记不代表已完成实机验证。</span></div>
-    <QuadrotorWorkbench />
-    <ModelRegistry />
-  </>;
+  return (
+    <>
+      <PageHeading
+        eyebrow="PHYSICAL MODELLING / MODEL REGISTRY"
+        title="四旋翼物理模型与模型库"
+        description="从坐标约定、六自由度刚体动力学、电机响应和推力/力矩关系建立连续时间模型，并将模型假设、参数版本及来源数据集清晰关联。"
+      />
+      <LearningContext
+        position="阶段 02 · 物理建模"
+        prerequisite="数学工具、系统边界、NED/FRD 坐标与姿态表示"
+        outcome="带完整变量定义、坐标约定和假设的连续时间非线性模型"
+        nextLabel="系统响应与局部线性化"
+        nextHref="/dynamics"
+      />
+      <div className="info-strip"><span>模型库用于教学推导、数值实验和软件仿真。每个模型都应记录参数来源、适用工况与验证边界；拟合效果、模型结构正确性和仿真表现是不同层次的证据。</span></div>
+      <QuadrotorWorkbench />
+      <ModelRegistry />
+    </>
+  );
 }

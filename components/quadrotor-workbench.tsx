@@ -364,18 +364,34 @@ export function QuadrotorWorkbench() {
   return (
     <section className="panel quadrotor-workbench">
       <div className="panel-heading">
-        <div><div className="eyebrow">NONLINEAR FLIGHT DYNAMICS / RK4</div><h2>四旋翼六自由度物理模型</h2></div>
+        <div><div className="eyebrow">QUADROTOR DYNAMICS / RK4</div><h2>四旋翼六自由度物理模型</h2></div>
         <span className="tiny-tag">Rigid body · 4 motors · 17 states</span>
       </div>
       <p className="panel-intro">改变机体质量、惯量、初始姿态或四个电机指令，观察推力差如何产生机体力矩，并通过刚体动力学影响位置、速度和姿态。仿真由后端 RK4 积分，不是前端动画。</p>
-      <div className="quad-identified-model-import"><button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入最新推进系统辨识参数</button>{identifiedModelNotice && <span>{identifiedModelNotice}</span>}</div>
-
       <div className="quadrotor-frame-note">
         <div><strong>NED 世界系</strong><span>X 北 / Y 东 / Z 地</span></div>
         <div><strong>FRD 机体系</strong><span>X 前 / Y 右 / Z 下</span></div>
         <div><strong>姿态参数化</strong><span>内部四元数积分，输出 ZYX 欧拉角</span></div>
         <div><strong>电机布局</strong><span>X 型：前右 → 后右 → 后左 → 前左</span></div>
       </div>
+
+      <div className="quad-equation-section">
+        <div className="workbench-section-heading"><div><div className="eyebrow">NONLINEAR EQUATIONS OF MOTION</div><h3>模型状态、输入与物理方程</h3></div></div>
+        <p className="panel-intro">先明确模型由哪些状态和输入组成，再看每组方程如何描述平动、转动、推进和姿态变化。理解方程后，再调整下面的参数观察对应结果。</p>
+        <div className="formula-grid">
+          <MathBlock label="17 维状态向量" formula={String.raw`\mathbf{x}=\begin{bmatrix}\mathbf{p}_n^T&\mathbf{v}_n^T&q_{nb}^T&\boldsymbol\omega_b^T&\Omega_1&\Omega_2&\Omega_3&\Omega_4\end{bmatrix}^{T}\in\mathbb{R}^{17}`} note="状态由 NED 位置 3 维、NED 速度 3 维、机体到 NED 的四元数 4 维、FRD 角速度 3 维和四个电机实际转速 4 维组成。" />
+          <MathBlock label="四维控制输入" formula={String.raw`\mathbf{u}=\begin{bmatrix}u_1&u_2&u_3&u_4\end{bmatrix}^{T},\qquad 0\leq u_i\leq1`} note="每个 ui 是对应电机的归一化目标转速比例，不是 PWM，也不是实际电机转速 Ωi。电机一阶动态负责描述目标转速如何变成实际转速。" />
+        </div>
+        <div className="formula-grid">
+          <MathBlock label="平动动力学（NED）" formula={String.raw`\dot{\boldsymbol p}_n=\boldsymbol v_n,\quad \dot{\boldsymbol v}_n=g\boldsymbol e_3-\frac{T}{m}R_{nb}\boldsymbol e_3-\frac{c_v}{m}\boldsymbol v_n+\frac{\boldsymbol F_{ext,n}}{m}`} note="T 是四电机总推力；Rnb 将机体系向量旋转到 NED 世界系；Fext,n 是 NED 恒定外力；机体推力沿 −Zb，因此重力项为 +g e3。" />
+          <MathBlock label="转动动力学（刚体欧拉方程）" formula={String.raw`J\dot{\boldsymbol\omega}=\boldsymbol\tau-\boldsymbol\omega\times(J\boldsymbol\omega)-c_\omega\boldsymbol\omega`} note="J=diag(Jx,Jy,Jz) 为主惯量矩阵；ω=[p,q,r]ᵀ 为机体系角速度；τ 为四电机合成力矩。" />
+          <MathBlock label="电机一阶动态与推力模型" formula={String.raw`\dot\Omega_i=\frac{u_i(t)\Omega_{\max}-\Omega_i}{\tau_m},\qquad T_i=k_f\Omega_i^2`} note="uᵢ 是归一化目标转速；Ωᵢ 是实际电机角速度；τm 描述电机转速响应滞后。" />
+          <MathBlock label="X 型四电机分配矩阵" formula={String.raw`\begin{bmatrix}T\\\tau_x\\\tau_y\\\tau_z\end{bmatrix}=\begin{bmatrix}k_f&k_f&k_f&k_f\\-\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}\\\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}\\-k_m&k_m&-k_m&k_m\end{bmatrix}\begin{bmatrix}\Omega_1^2\\\Omega_2^2\\\Omega_3^2\\\Omega_4^2\end{bmatrix}`} note="电机顺序为前右、后右、后左、前左；该矩阵采用本项目定义的旋翼自转符号 [+,-,+,-]，反扭矩符号 [-,+,-,+]。" />
+          <MathBlock label="四元数姿态运动学" formula={String.raw`\dot q=\frac{1}{2}q\otimes\begin{bmatrix}0\\\boldsymbol\omega\end{bmatrix},\qquad \|q\|=1`} note="q 为标量在前、表示机体系到 NED 的单位四元数；内部积分避免欧拉角俯仰 ±90° 附近的运动学奇异；欧拉角只用于显示。" />
+        </div>
+      </div>
+
+      <div className="quad-identified-model-import"><button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入最新推进系统辨识参数</button>{identifiedModelNotice && <span>{identifiedModelNotice}</span>}</div>
 
       <div className="lab-panel quadrotor-controls">
         <div className="lab-controls">
@@ -525,17 +541,6 @@ export function QuadrotorWorkbench() {
         )}
         <div className="registry-footnote">最多保留最近 {MAX_SAVED_RUNS} 条仿真记录，保存在当前浏览器本地。完整 JSON 可用于迁移和复现实验；本地记录不是云端备份。</div>
       </section>
-
-      <div className="quad-equation-section">
-        <div className="workbench-section-heading"><div><div className="eyebrow">NONLINEAR EQUATIONS OF MOTION</div><h3>模型方程与物理意义</h3></div></div>
-        <div className="formula-grid">
-          <MathBlock label="平动动力学（NED）" formula={String.raw`\dot{\boldsymbol p}_n=\boldsymbol v_n,\quad \dot{\boldsymbol v}_n=g\boldsymbol e_3-\frac{T}{m}R_{nb}\boldsymbol e_3-\frac{c_v}{m}\boldsymbol v_n+\frac{\boldsymbol F_{ext,n}}{m}`} note="T 是四电机总推力；Rnb 将机体系向量旋转到 NED 世界系；Fext,n 是 NED 恒定外力；机体推力沿 −Zb，因此重力项为 +g e3。" />
-          <MathBlock label="转动动力学（刚体欧拉方程）" formula={String.raw`J\dot{\boldsymbol\omega}=\boldsymbol\tau-\boldsymbol\omega\times(J\boldsymbol\omega)-c_\omega\boldsymbol\omega`} note="J=diag(Jx,Jy,Jz) 为主惯量矩阵；ω=[p,q,r]ᵀ 为机体系角速度；τ 为四电机合成力矩。" />
-          <MathBlock label="电机一阶动态与推力模型" formula={String.raw`\dot\Omega_i=\frac{u_i(t)\Omega_{\max}-\Omega_i}{\tau_m},\qquad T_i=k_f\Omega_i^2`} note="uᵢ 是归一化目标转速；Ωᵢ 是实际电机角速度；τm 描述电机转速响应滞后。" />
-          <MathBlock label="X 型四电机分配矩阵" formula={String.raw`\begin{bmatrix}T\\\tau_x\\\tau_y\\\tau_z\end{bmatrix}=\begin{bmatrix}k_f&k_f&k_f&k_f\\-\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}\\\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}\\-k_m&k_m&-k_m&k_m\end{bmatrix}\begin{bmatrix}\Omega_1^2\\\Omega_2^2\\\Omega_3^2\\\Omega_4^2\end{bmatrix}`} note="电机顺序为前右、后右、后左、前左；该矩阵采用本项目定义的旋翼自转符号 [+,-,+,-]，反扭矩符号 [-,+,-,+]。" />
-          <MathBlock label="四元数姿态运动学" formula={String.raw`\dot q=\frac{1}{2}q\otimes\begin{bmatrix}0\\\boldsymbol\omega\end{bmatrix},\qquad \|q\|=1`} note="q 为标量在前、表示机体系到 NED 的单位四元数；内部积分避免欧拉角俯仰 ±90° 附近的运动学奇异；欧拉角只用于显示。" />
-        </div>
-      </div>
 
       {result && (
         <div className="callout quad-assumptions">

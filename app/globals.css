@@ -369,6 +369,59 @@
 .quad-nmpc-deadline-toggle input{accent-color:#72c7bd}
 .quad-nmpc-deadline-toggle strong{margin-left:auto;color:#e7c78c;font:10px var(--mono)}
 
+/* Progressive curriculum and learning-context styles */
+.curriculum-map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:16px 0 12px}
+.curriculum-layer{min-width:0;padding:12px 11px;background:#142538;border:1px solid #2a4056;border-radius:7px;display:flex;flex-direction:column;gap:7px}
+.curriculum-layer>span{font:8px var(--mono);color:#70aaa0;letter-spacing:.4px}
+.curriculum-layer strong{font-size:11px;color:#d7e3ec}
+.curriculum-layer small{font-size:9px;line-height:1.55;color:#8498ad}
+.curriculum-principle{display:flex;gap:12px;align-items:flex-start;border-top:1px solid #293b50;padding-top:12px;font-size:10px;line-height:1.65}
+.curriculum-principle strong{color:#a8dcd2;white-space:nowrap}
+.curriculum-principle span{color:#91a4b7}
+.phase-purpose{font-size:10px;line-height:1.75;color:#a4b5c5;margin:12px 0 0;max-width:980px}
+.phase-context-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0 0}
+.phase-context-grid>div{padding:10px 12px;background:#101d2b;border:1px solid #26394d;border-radius:6px;min-width:0}
+.phase-context-grid span,.phase-handoff>div>span{display:block;font:8px var(--mono);letter-spacing:.6px;color:#6fa99f;margin-bottom:6px;text-transform:uppercase}
+.phase-context-grid strong{display:block;font-size:9px;line-height:1.65;font-weight:500;color:#a7b8c8}
+.phase-handoff{display:flex;justify-content:space-between;align-items:center;gap:14px;border-top:1px solid #293b50;padding-top:12px;margin-top:12px}
+.phase-handoff p{font-size:9px;color:#8da1b5;line-height:1.6;margin:0}
+.phase-module-link{display:inline-flex;align-items:center;gap:5px;color:#91d9ce;font-size:9px;white-space:nowrap}
+.phase-module-link:hover{color:#c2fff3}
+.learning-context{border:1px solid #2d4d50;background:linear-gradient(110deg,#142b31,#111e2c);border-radius:8px;padding:13px 15px;margin:0 0 17px}
+.learning-context-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.learning-context-heading .eyebrow{margin:0}
+.learning-context-heading>strong{font-size:10px;color:#b7e2d9}
+.learning-context-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.learning-context-grid>div{display:flex;flex-direction:column;gap:5px}
+.learning-context-grid span,.learning-context-next>span{font:8px var(--mono);color:#6fa99f;letter-spacing:.5px}
+.learning-context-grid strong{font-size:9px;line-height:1.6;color:#a7b8c8;font-weight:500}
+.learning-context-next{display:flex;gap:9px;align-items:center;border-top:1px solid #2b484a;padding-top:9px;margin-top:10px}
+.learning-context-next a{font-size:9px;color:#9de1d5}
+.coordinate-card{padding:13px 14px;border:1px solid #2a4054;background:#142235;border-radius:7px}
+.coordinate-card strong{font-size:11px;color:#b7d8d2}
+.coordinate-card p{font-size:9px;line-height:1.7;color:#8ea2b6;margin:7px 0 0}
+.numeric-example{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center;border:1px solid #304456;background:#142235;border-radius:8px;padding:13px 15px;margin:12px 0}
+.numeric-example h3{font-size:12px;margin:0 0 7px}
+.numeric-example p{font-size:9px;line-height:1.7;color:#91a4b7;margin:0}
+.numeric-example .math-card{margin:0}
+.subsection-title{font-size:12px;margin:17px 0 9px;color:#c7d5df}
+.next-learning-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.next-learning-grid a{display:grid;grid-template-columns:1fr auto;gap:5px 10px;padding:11px 12px;border:1px solid #2a4054;background:#142235;border-radius:6px}
+.next-learning-grid a strong{font-size:10px;color:#b5d8d2}
+.next-learning-grid a span{font-size:9px;line-height:1.5;color:#8499ad}
+.next-learning-grid a svg{grid-column:2;grid-row:1/3;align-self:center;color:#79b9ae}
+.dashboard-learning-flow{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:980px){.curriculum-map{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+  .curriculum-map{grid-template-columns:1fr 1fr}
+  .curriculum-principle{display:block}
+  .curriculum-principle strong{display:block;margin-bottom:4px}
+  .phase-context-grid,.learning-context-grid,.numeric-example,.next-learning-grid{grid-template-columns:1fr}
+  .phase-handoff{align-items:flex-start;flex-direction:column}
+  .learning-context-heading{align-items:flex-start;flex-direction:column}
+  .dashboard-learning-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 /* Unified model library and sample-by-sample experiment timeline */
 .closed-loop-model-current{min-width:180px;flex:1}
 .closed-loop-model-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;min-width:0}
@@ -426,8 +479,6 @@
 @media(max-width:760px){.closed-loop-comparison-grid{grid-template-columns:1fr}.closed-loop-comparison-grid .chart-card:last-child{grid-column:auto}}
 @media(max-width:520px){.closed-loop-comparison-selectors{grid-template-columns:1fr}.closed-loop-comparison{padding:12px}}
 
-
-
 /* Unified ARX and closed-loop SIL experiment registry */
 .experiment-registry-group{margin-top:16px;min-width:0}
 .experiment-registry-group+.experiment-registry-group{padding-top:16px;border-top:1px solid #2a3c50}
@@ -436,8 +487,6 @@
 .sil-experiment-table td{vertical-align:middle}
 .experiment-registry-group .model-row-actions{display:flex;align-items:center;gap:6px}
 .experiment-registry-group .model-row-actions .ghost-button{white-space:nowrap}
-
-
 
 /* Immutable dataset registry and provenance */
 .dataset-registry{display:grid;gap:16px;min-width:0}
