@@ -1,6 +1,8 @@
 import numpy as np
 from fastapi.testclient import TestClient
 
+from app.routers import nmpc as nmpc_router
+
 from app.main import app
 
 client = TestClient(app)
@@ -103,3 +105,29 @@ def test_quadrotor_nmpc_tracks_a_small_north_position_reference():
     assert body["predicted_positions_ned_m"][-1][0] > 0.0
     assert body["dynamics_max_residual"] < 1e-3
     assert body["peak_tilt_deg"] <= payload["max_tilt_deg"] + 1e-2
+
+
+
+def test_quadrotor_nmpc_deadline_never_authorizes_an_unverified_command(monkeypatch):
+    ticks = iter([100.0, 100.1, 100.2])
+    monkeypatch.setattr(nmpc_router.time, "perf_counter", lambda: next(ticks, 100.2))
+
+    def force_deadline(fun, initial, callback, **kwargs):
+        callback(initial)
+        raise AssertionError("deadline callback should abort SLSQP")
+
+    monkeypatch.setattr(nmpc_router, "minimize", force_deadline)
+    payload = default_nmpc_payload()
+    payload["time_limit_s"] = 0.05
+
+    response = client.post("/api/v1/nmpc/quadrotor-position", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "time_limit_exceeded"
+    assert body["feasible"] is False
+    assert body["control_authorized"] is False
+    assert body["first_motor_commands"] is None
+    assert body["control_sequence"] == []
+    assert body["solver_deadline_reached"] is True
+    assert "invoke_existing_flight_controller_failsafe" in body["fallback_action"]
