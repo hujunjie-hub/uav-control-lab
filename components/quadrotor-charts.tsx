@@ -98,6 +98,7 @@ export function QuadrotorCharts({ trace }: { trace: QuadrotorSample[] }) {
   ];
 
   return (
+    <>
     <div className="quadrotor-playback panel">
       <div className="quadrotor-playback-heading">
         <div><span className="eyebrow">SYNCHRONIZED PLAYBACK</span><strong>拖动时间轴，联动查看同一时刻的状态</strong></div>
@@ -162,5 +163,6 @@ export function QuadrotorCharts({ trace }: { trace: QuadrotorSample[] }) {
         <Plot data={thrust} layout={{ ...base, shapes: cursor, yaxis: { ...base.yaxis, title: { text: "推力 (N)" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
       </section>
     </div>
+    </>
   );
 }
