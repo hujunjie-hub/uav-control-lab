@@ -41,7 +41,7 @@
 - Closed-loop SIL rollout: re-solve at each sample from noisy state measurements; apply the first authorized input to a plant with mass/inertia/propulsion/drag mismatch and external NED disturbance; abort without applying an unauthorized input.
 - Prediction horizon vs control horizon, first-input execution, receding-horizon comparison, and disturbed/noisy closed-loop SIL validation.
 - Constraint activity, infeasibility explanation, iteration-boundary soft deadline, explicit `control_authorized` contract, and no-command handoff to the existing flight-controller failsafe on timeout/infeasibility.
-- Reproducible SLSQP baseline benchmark across prediction horizons, cold/warm initial guesses, feasibility rate, timeout rate, median/P95 solve time, and dynamics residuals; establish target-hardware baseline before comparing CasADi/IPOPT and acados.
+- Reproducible SLSQP baseline benchmark across prediction horizons, cold/warm initial guesses, feasibility rate, timeout rate, median/P95 solver and wall time, control-period deadline misses, and dynamics residuals; strict sample-period soft-deadline mode is available. Establish target-hardware baseline before comparing CasADi/IPOPT and acados.
 
 ## Phase 3.5 — Unified closed-loop SIL experiment workspace (implemented baseline)
 
