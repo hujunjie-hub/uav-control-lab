@@ -574,7 +574,11 @@ export function QuadrotorMotorIdentificationLab() {
         validationStatus: snapshot.validationStatus,
         operatingConditions: snapshot.operatingConditions,
         parameters: snapshot.parameters,
-        parameterStd: snapshot.parameterStd,
+        parameterStd: {
+          thrustCoefficient: snapshot.parameterStd.thrust_coefficient_n_per_rad_s2,
+          torqueCoefficient: snapshot.parameterStd.torque_coefficient_nm_per_rad_s2,
+          motorTimeConstant: snapshot.parameterStd.motor_time_constant_s,
+        },
         metrics: snapshot.metrics,
       });
       setNotice("辨识参数已保存到当前浏览器。打开“物理模型中心”时，可将 kf、km、τm 载入六自由度仿真。");
