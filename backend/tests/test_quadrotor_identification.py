@@ -8,11 +8,10 @@ from app.main import app
 client = TestClient(app)
 
 
-def make_motor_dataset(seed=42, noise_ratio=0.0, rpm_measurement_noise_ratio=None, kf=8.5e-6, km=1.6e-7, tau=0.04):
+def make_motor_dataset(seed=42, noise_ratio=0.0, rpm_measurement_noise_ratio=None, kf=8.5e-6, km=1.6e-7, tau=0.04, max_speed=900.0):
     rng = np.random.default_rng(seed)
     transitions = 400
     sample_time = 0.01
-    max_speed = 900.0
     commands = np.zeros((transitions, 4))
     levels = np.array([0.35, 0.5, 0.65, 0.8, 0.95])
     for index in range(transitions):
@@ -204,6 +203,7 @@ def make_validation_payload(datasets, max_parameter_drift_percent=10.0):
             "thrust_coefficient_n_per_rad_s2": 8.5e-6,
             "torque_coefficient_nm_per_rad_s2": 1.6e-7,
             "motor_time_constant_s": 0.04,
+            "max_motor_speed_rad_s": 900.0,
             "thrust_sensor_bias_n": 0.0,
             "yaw_torque_sensor_bias_nm": 0.0,
         },
@@ -258,6 +258,7 @@ def test_quadrotor_motor_validation_detects_parameter_drift_across_operating_con
         kf=8.5e-6 * 1.15,
         km=1.6e-7 * 0.86,
         tau=0.04 * 1.20,
+        max_speed=810.0,
     )
     payload = make_validation_payload([
         validation_dataset(
@@ -278,6 +279,7 @@ def test_quadrotor_motor_validation_detects_parameter_drift_across_operating_con
     assert response.status_code == 200
     result = response.json()["results"][0]
     assert result["assessment"] == "parameter_drift_exceeds_limit"
+    assert abs(result["parameter_drift_percent"]["max_motor_speed_percent"] + 10.0) < 1e-5
     assert abs(result["parameter_drift_percent"]["thrust_coefficient_percent"] - 15.0) < 1e-5
     assert abs(result["parameter_drift_percent"]["torque_coefficient_percent"] + 14.0) < 1e-5
     assert abs(result["parameter_drift_percent"]["motor_time_constant_percent"] - 20.0) < 1e-5
