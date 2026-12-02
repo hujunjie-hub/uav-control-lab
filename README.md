@@ -24,8 +24,9 @@
 - KaTeX 数学公式渲染
 - Plotly 响应曲线演示
 - FastAPI 数值计算后端
-- ARX(1,1) 最小二乘参数估计 API
+- ARX(1,1) 最小二乘参数估计 API（含残差、参数不确定度与条件数诊断）
 - ZOH 增广矩阵指数离散化 API
+- OSQP 约束双积分器 MPC API
 - 后端基础测试
 
 > 当前是可扩展的第一阶段工程骨架。知识内容、云端持久化、完整仿真和真实飞控联调仍需按路线逐步实现；页面中的演示数据不会伪装成真实实验结果。
@@ -81,7 +82,7 @@ Windows PowerShell：
 ```powershell
 .ackend\.venv\Scripts\Activate.ps1
 cd backend
-uv pip install -e ".[dev,optimization]"
+uv pip install -e ".[dev,mpc]"
 uvicorn app.main:app --reload --port 8000
 ```
 
