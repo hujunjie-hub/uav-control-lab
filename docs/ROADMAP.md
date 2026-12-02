@@ -2,11 +2,15 @@
 
 ## Product interaction principles
 
-- Every engineering page is an executable workspace, not a static article.
-- Parameters, equations, numerical outputs, plots, and engineering explanations must stay linked.
-- Every experiment exposes its assumptions, input data, reproducibility seed, diagnostics, and failure state.
+- The product is a connected teaching and interactive-experiment platform, not a deployable flight-control product.
+- Every topic connects prerequisite concepts, equations, variable definitions, derivations, numerical examples, visual explanations, and related experiments.
+- Parameters, formulas, numerical outputs, plots, and explanations update together; every visible control must perform a meaningful action.
+- Teach the algorithm's internal process: intermediate states, prediction sequences, active constraints, residuals, convergence, and failure causes must be inspectable.
+- Every experiment exposes assumptions, data provenance, reproducibility seed, diagnostics, and failure state.
+- Use progressive learning: intuition first, then derivation, numerical examples, and integrated experiments; explain common misconceptions.
 - User data is never presented as cloud-saved until a real persistence service is connected; local browser history is labelled as local.
 - Keep the UI responsive, keyboard-accessible, and usable without hiding important engineering details behind decorative controls.
+- Hardware deployment, RTOS/firmware integration, HIL, and real-flight validation are explicitly out of scope.
 
 ## Phase 0 — Project foundation
 - Next.js App Router, TypeScript, shared workspace shell.
@@ -41,7 +45,7 @@
 - Closed-loop SIL rollout: re-solve at each sample from noisy state measurements; apply the first authorized input to a plant with mass/inertia/propulsion/drag mismatch and external NED disturbance; abort without applying an unauthorized input.
 - Prediction horizon vs control horizon, first-input execution, receding-horizon comparison, and disturbed/noisy closed-loop SIL validation.
 - Constraint activity, infeasibility explanation, iteration-boundary soft deadline, explicit `control_authorized` contract, and no-command handoff to the existing flight-controller failsafe on timeout/infeasibility.
-- Reproducible SLSQP baseline benchmark across prediction horizons, cold/warm initial guesses, feasibility rate, timeout rate, median/P95 solver and wall time, control-period deadline misses, and dynamics residuals; strict sample-period soft-deadline mode is available. Establish target-hardware baseline before comparing CasADi/IPOPT and acados.
+- Reproducible SLSQP teaching benchmark across prediction horizons, cold/warm initial guesses, feasibility rate, timeout rate, median/P95/P99 solver time, simulated sample-period deadline misses, and dynamics residuals. Compare CasADi/IPOPT or acados only as algorithmic alternatives under the same model/objective/constraints; no target-hardware acceptance is required.
 
 ## Phase 3.5 — Unified closed-loop SIL experiment workspace (implemented baseline)
 
@@ -61,18 +65,28 @@
 - Interactive learning roadmap with per-topic completion and phase progress.
 - Searchable symbol/units dictionary with copy actions.
 
-## Phase 5 — Engineering integration
+## Phase 5 — Knowledge continuity and teaching interaction (next priority)
+
+- Build a navigable concept map linking physical modelling, system identification, noise and estimation, discretization, optimization, KKT/QP, MPC/NMPC, and six-degree-of-freedom simulation.
+- Standardize major lessons: problem → motivation → equation → symbol/unit/frame definitions → step-by-step derivation → numeric example → visual explanation → interactive experiment → engineering interpretation → conclusion.
+- Link formula symbols directly to the variable dictionary and show where each quantity enters the model, objective, constraint, or solver.
+- Add guided experiment presets for noise, model mismatch, sample time, prediction horizon, Q/R weights, and active/infeasible constraints.
+- Synchronize parameter controls, formula values, plots, timeline selection, and diagnostic explanations.
+- Add progressive hints, checkpoints, common-misconception explanations, and small knowledge checks without interrupting the experiment workflow.
+- Improve chart readability, responsive layouts, interaction feedback, and experiment replay before expanding feature count.
+
+## Phase 6 — Advanced integrated simulation and teaching scenarios
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.
 - Save, reload, compare, and export reproducible simulation runs locally (CSV and full JSON).
 - X-layout four-motor thrust/reaction-torque mapping and first-order motor response.
 - Exact-time motor command step changes and constant NED external-force disturbance injection.
 - Quaternion attitude integration, RK4 simulation, hover-feasibility diagnostics, and interactive 3D trajectory/state plots.
-- Next increments: estimate mass/inertia/drag from synchronized flight logs; add rotor gyroscopic effects, actuator delay, ground effect, and independent aerodynamic validation beyond the propulsion subsystem.
+- Next increments: use synthetic or explicitly imported datasets to estimate mass/inertia/drag; add rotor gyroscopic effects, actuator delay, ground effect, and compare the assumptions and visible effects of each model extension.
 - FMS reference trajectory vs MPC local reference.
 - Prediction horizon, sample rate, control rate, sensor delay, and compute budget.
-- Host → SIL → target RTOS → hardware-in-the-loop → controlled flight validation.
+- Keep all controller and vehicle behaviour inside educational numerical models and software simulation; do not add target RTOS, firmware deployment, HIL, or real-flight validation.
 - Extend the propulsion drift study to multi-run voltage, temperature, payload, and propeller sweeps; add uncertainty-aware thresholds and versioned condition-specific models.
 
 ## Acceptance principle
 
-A module is complete only when the user can change its meaningful inputs, observe the numerical and visual consequences, reproduce the run, inspect diagnostics, and understand its engineering limitations. Numerical algorithms require automated tests before they are marked complete.
+A module is complete only when the learner can explain the underlying idea, follow the derivation, identify every important variable, change meaningful inputs, observe synchronized numerical and visual consequences, reproduce the experiment, inspect diagnostics, and explain limitations. Numerical algorithms require automated tests before they are marked complete. Teaching clarity and interaction quality take priority over hardware integration.
