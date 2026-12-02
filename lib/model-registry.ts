@@ -2,7 +2,7 @@ export const MODEL_LIBRARY_STORAGE_KEY = "uav-control-lab:unified-model-library:
 export const LEGACY_MODEL_STORAGE_KEY = "uav-control-lab:model-versions:v1";
 export const PROPULSION_SNAPSHOT_STORAGE_KEY = "uav-control-lab:quadrotor-identified-parameters:v1";
 
-export type ModelKind = "arx-identification" | "quadrotor-propulsion";
+export type ModelKind = "arx-identification" | "quadrotor-propulsion" | "quadrotor-physics";
 
 export type ModelVersion = {
   schemaVersion: 1;
@@ -10,6 +10,7 @@ export type ModelVersion = {
   kind: ModelKind;
   title: string;
   sourceRunId: string;
+  parentModelIds?: string[];
   createdAt: string;
   source: string;
   dataSource: string;
@@ -183,7 +184,7 @@ export function readModelVersions(): ModelVersion[] {
       && typeof model.id === "string"
       && model.id.length > 0
       && !deleted.has(model.id)
-      && (model.kind === "arx-identification" || model.kind === "quadrotor-propulsion")
+      && (model.kind === "arx-identification" || model.kind === "quadrotor-propulsion" || model.kind === "quadrotor-physics")
     ) byId.set(model.id, model);
   }
   const models = [...byId.values()].sort((first, second) =>
