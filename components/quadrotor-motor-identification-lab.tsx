@@ -405,7 +405,6 @@ export function QuadrotorMotorIdentificationLab() {
     }
     setValidationBusy(true);
     setValidationError("");
-    setValidationResult(null);
     try {
       const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
       const response = await fetch(base + "/identification/quadrotor-motors/validate", {
@@ -463,8 +462,6 @@ export function QuadrotorMotorIdentificationLab() {
     setError("");
     setNotice("");
     setResult(null);
-    setValidationResult(null);
-    setValidationHistory([]);
     setValidationError("");
     try {
       const generated = dataset ?? generateDataset();
@@ -511,8 +508,6 @@ export function QuadrotorMotorIdentificationLab() {
     setValidationRunId("HOLDOUT-" + Date.now());
     setValidationDataset(null);
     setValidationFileName("");
-    setValidationResult(null);
-    setValidationHistory([]);
     setValidationError("");
     setValidationSampleTime(DEFAULT_CONFIG.sampleTime);
     setValidationMaxMotorSpeed(DEFAULT_CONFIG.maxMotorSpeed);
@@ -786,7 +781,10 @@ export function QuadrotorMotorIdentificationLab() {
         <section className="quad-id-validation-history">
           <div className="workbench-section-heading">
             <div><div className="eyebrow">HOLDOUT RESULTS / LOCAL HISTORY</div><h3>独立验证历史</h3></div>
-            <span className="tiny-tag">{validationHistory.reduce((total, batch) => total + batch.results.length, 0)} batches · local</span>
+            <div className="quad-id-validation-history-actions">
+              <span className="tiny-tag">{validationHistory.reduce((total, batch) => total + batch.results.length, 0)} batches · local</span>
+              <button className="ghost-button" onClick={() => setValidationHistory([])}>清空历史</button>
+            </div>
           </div>
           {validationHistory.map((batch) => batch.results.map((item) => (
             <div className="quad-id-validation-result" key={batch.reference_run_id + ":" + item.run_id}>
