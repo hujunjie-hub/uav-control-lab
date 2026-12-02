@@ -1,0 +1,427 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import type { Data, Layout } from "plotly.js";
+import { Activity, Download, Play, RotateCcw, Save } from "lucide-react";
+
+const Plot = dynamic(() => import("react-plotly.js"), {
+  ssr: false,
+  loading: () => <div className="chart-loading">正在载入四旋翼辨识曲线…</div>,
+});
+
+type Config = {
+  samples: number;
+  sampleTime: number;
+  maxMotorSpeed: number;
+  thrustCoefficient: number;
+  torqueCoefficient: number;
+  motorTimeConstant: number;
+  processNoiseRatio: number;
+  measurementNoiseRatio: number;
+  seed: number;
+};
+
+type Dataset = {
+  commands: number[][];
+  motorSpeeds: number[][];
+  totalThrust: number[];
+  yawTorque: number[];
+};
+
+type IdentificationResult = {
+  status: string;
+  samples: number;
+  motor_transitions: number;
+  thrust_coefficient_n_per_rad_s2: number;
+  torque_coefficient_nm_per_rad_s2: number;
+  motor_time_constant_s: number;
+  motor_decay_factor: number;
+  thrust_sensor_bias_n: number;
+  yaw_torque_sensor_bias_nm: number;
+  parameter_std: {
+    thrust_coefficient_n_per_rad_s2: number;
+    torque_coefficient_nm_per_rad_s2: number;
+    motor_time_constant_s: number;
+  };
+  motor_speed_rmse_rad_s: number;
+  thrust_rmse_n: number;
+  thrust_r2: number;
+  yaw_torque_rmse_nm: number;
+  yaw_torque_r2: number;
+  thrust_condition_number: number;
+  yaw_torque_condition_number: number;
+  motor_excitation_rms_rad_s: number;
+  predicted_motor_speeds_rad_s: number[][];
+  motor_speed_residuals_rad_s: number[][];
+  predicted_total_thrust_n: number[];
+  thrust_residuals_n: number[];
+  predicted_yaw_torque_nm: number[];
+  yaw_torque_residuals_nm: number[];
+  message: string;
+};
+
+const DEFAULT_CONFIG: Config = {
+  samples: 400,
+  sampleTime: 0.01,
+  maxMotorSpeed: 900,
+  thrustCoefficient: 8.5e-6,
+  torqueCoefficient: 1.6e-7,
+  motorTimeConstant: 0.04,
+  processNoiseRatio: 0.0005,
+  measurementNoiseRatio: 0.0005,
+  seed: 42,
+};
+
+const STORAGE_KEY = "uav-control-lab:quadrotor-identified-parameters:v1";
+const ROTOR_SPIN_SIGNS = [1, -1, 1, -1];
+const MOTOR_LABELS = ["M1 前右", "M2 后右", "M3 后左", "M4 前左"];
+
+function createNormalRandom(seed: number) {
+  let state = Math.max(1, Math.floor(seed)) % 2147483647;
+  const uniform = () => {
+    state = (state * 16807) % 2147483647;
+    return state / 2147483647;
+  };
+  return () => {
+    const first = Math.max(uniform(), 1e-12);
+    return Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * uniform());
+  };
+}
+
+function RangeControl({
+  id, label, value, min, max, step, format, onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  format: (value: number) => string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="lab-field">
+      <div className="control-row"><label htmlFor={id}>{label}</label><strong>{format(value)}</strong></div>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+    </div>
+  );
+}
+
+const chartBase: Partial<Layout> = {
+  autosize: true,
+  height: 245,
+  margin: { l: 54, r: 14, t: 12, b: 44 },
+  paper_bgcolor: "rgba(0,0,0,0)",
+  plot_bgcolor: "rgba(0,0,0,0)",
+  font: { color: "#9aabc0", family: "Manrope, sans-serif", size: 10 },
+  xaxis: { title: { text: "时间 (s)" }, gridcolor: "#243247" },
+  yaxis: { gridcolor: "#243247" },
+  legend: { orientation: "h", y: -0.3, font: { size: 9 } },
+};
+
+export function QuadrotorMotorIdentificationLab() {
+  const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
+  const [dataset, setDataset] = useState<Dataset | null>(null);
+  const [result, setResult] = useState<IdentificationResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
+    setConfig((previous) => ({ ...previous, [key]: value }));
+    setDataset(null);
+    setResult(null);
+    setError("");
+    setNotice("");
+  }
+
+  function generateDataset(): Dataset {
+    const normal = createNormalRandom(config.seed);
+    const commands: number[][] = [];
+    const levels = [0.35, 0.5, 0.65, 0.8, 0.95];
+    for (let index = 0; index < config.samples; index += 1) {
+      if (index % 4 === 0 || index === 0) {
+        commands.push(Array.from({ length: 4 }, () => levels[Math.floor(Math.abs(normal()) % levels.length)]));
+      } else {
+        commands.push([...commands[index - 1]]);
+      }
+    }
+
+    const alpha = Math.exp(-config.sampleTime / config.motorTimeConstant);
+    const initialHoverSpeed = Math.sqrt(1.5 * 9.80665 / (4 * config.thrustCoefficient));
+    const trueSpeeds: number[][] = [[0, 1, 2, 3].map(() => Math.min(config.maxMotorSpeed * 0.95, initialHoverSpeed))][0];
+    const processStd = config.processNoiseRatio * config.maxMotorSpeed;
+    const measurementStd = config.measurementNoiseRatio * config.maxMotorSpeed;
+    for (let index = 0; index < config.samples; index += 1) {
+      const next = [0, 1, 2, 3].map((motor) => {
+        const target = commands[index][motor] * config.maxMotorSpeed;
+        const propagated = alpha * trueSpeeds[index][motor] + (1 - alpha) * target;
+        return Math.max(0, Math.min(config.maxMotorSpeed * 1.05, propagated + processStd * normal()));
+      });
+      trueSpeeds.push(next);
+    }
+
+    const measuredSpeeds = trueSpeeds.map((sample) =>
+      sample.map((speed) => Math.max(0, Math.min(
+        config.maxMotorSpeed * 1.2,
+        speed + measurementStd * normal(),
+      ))),
+    );
+    const fullScaleThrust = 4 * config.thrustCoefficient * config.maxMotorSpeed ** 2;
+    const fullScaleYawTorque = 4 * config.torqueCoefficient * config.maxMotorSpeed ** 2;
+    const totalThrust = trueSpeeds.map((sample) =>
+      config.thrustCoefficient * sample.reduce((sum, speed) => sum + speed * speed, 0)
+      + config.measurementNoiseRatio * fullScaleThrust * normal(),
+    );
+    const yawTorque = trueSpeeds.map((sample) =>
+      -config.torqueCoefficient * sample.reduce(
+        (sum, speed, motor) => sum + ROTOR_SPIN_SIGNS[motor] * speed * speed,
+        0,
+      ) + config.measurementNoiseRatio * fullScaleYawTorque * normal(),
+    );
+
+    return { commands, motorSpeeds: measuredSpeeds, totalThrust, yawTorque };
+  }
+
+  async function runIdentification() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setDataset(null);
+    setResult(null);
+    try {
+      const generated = generateDataset();
+      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+      const response = await fetch(base + "/identification/quadrotor-motors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sample_time_s: config.sampleTime,
+          max_motor_speed_rad_s: config.maxMotorSpeed,
+          motor_commands: generated.commands,
+          motor_speeds_rad_s: generated.motorSpeeds,
+          total_thrust_n: generated.totalThrust,
+          yaw_torque_nm: generated.yawTorque,
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof body?.detail === "string" ? body.detail : "四旋翼参数辨识 API 返回 " + response.status);
+      }
+      setDataset(generated);
+      setResult(body as IdentificationResult);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "四旋翼参数辨识失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function reset() {
+    setConfig(DEFAULT_CONFIG);
+    setDataset(null);
+    setResult(null);
+    setError("");
+    setNotice("");
+  }
+
+  function saveParametersForPhysicsModel() {
+    if (!result) return;
+    const snapshot = {
+      schemaVersion: 1,
+      id: "QID-" + Date.now(),
+      createdAt: new Date().toISOString(),
+      source: "synthetic-four-motor-identification",
+      validationStatus: "synthetic-only",
+      operatingConditions: {
+        sampleTime: config.sampleTime,
+        samples: config.samples,
+        maxMotorSpeed: config.maxMotorSpeed,
+        processNoiseRatio: config.processNoiseRatio,
+        measurementNoiseRatio: config.measurementNoiseRatio,
+        seed: config.seed,
+      },
+      parameters: {
+        thrustCoefficient: result.thrust_coefficient_n_per_rad_s2,
+        torqueCoefficient: result.torque_coefficient_nm_per_rad_s2,
+        motorTimeConstant: result.motor_time_constant_s,
+      },
+      parameterStd: result.parameter_std,
+      metrics: {
+        motorSpeedRmse: result.motor_speed_rmse_rad_s,
+        thrustRmse: result.thrust_rmse_n,
+        thrustR2: result.thrust_r2,
+        yawTorqueRmse: result.yaw_torque_rmse_nm,
+        yawTorqueR2: result.yaw_torque_r2,
+      },
+    };
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      setNotice("辨识参数已保存到当前浏览器。打开“物理模型中心”时，可将 kf、km、τm 载入六自由度仿真。");
+    } catch {
+      setNotice("保存失败：浏览器本地存储不可用。请先导出实验数据。");
+    }
+  }
+
+  function exportCsv() {
+    if (!dataset || !result) return;
+    const rows = [[
+      "time_s", "command_m1", "command_m2", "command_m3", "command_m4",
+      "speed_m1_rad_s", "speed_m2_rad_s", "speed_m3_rad_s", "speed_m4_rad_s",
+      "total_thrust_n", "predicted_total_thrust_n", "thrust_residual_n",
+      "yaw_torque_nm", "predicted_yaw_torque_nm", "yaw_torque_residual_nm",
+    ].join(",")];
+    for (let index = 0; index < dataset.motorSpeeds.length; index += 1) {
+      const command = index < dataset.commands.length ? dataset.commands[index] : [NaN, NaN, NaN, NaN];
+      const values = [
+        (index * config.sampleTime).toFixed(6),
+        ...command.map((value) => Number.isFinite(value) ? value.toFixed(6) : ""),
+        ...dataset.motorSpeeds[index].map((value) => value.toFixed(6)),
+        dataset.totalThrust[index].toFixed(8),
+        result.predicted_total_thrust_n[index].toFixed(8),
+        result.thrust_residuals_n[index].toFixed(8),
+        dataset.yawTorque[index].toFixed(9),
+        result.predicted_yaw_torque_nm[index].toFixed(9),
+        result.yaw_torque_residuals_nm[index].toFixed(9),
+      ];
+      rows.push(values.join(","));
+    }
+    const blob = new Blob(["\uFEFF" + rows.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "quadrotor-motor-identification.csv";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const motorTraces: Data[] = dataset && result ? [0, 1, 2, 3].flatMap((motor) => {
+    const time = result.predicted_motor_speeds_rad_s.map((_, index) => (index + 1) * config.sampleTime);
+    return [
+      {
+        x: time,
+        y: dataset.motorSpeeds.slice(1).map((sample) => sample[motor]),
+        type: "scatter",
+        mode: "lines",
+        name: MOTOR_LABELS[motor] + " 测量",
+        line: { width: 1.3, dash: "solid" },
+      },
+      {
+        x: time,
+        y: result.predicted_motor_speeds_rad_s.map((sample) => sample[motor]),
+        type: "scatter",
+        mode: "lines",
+        name: MOTOR_LABELS[motor] + " 预测",
+        line: { width: 1.7, dash: "dash" },
+      },
+    ];
+  }) : [];
+
+  const thrustTraces: Data[] = dataset && result ? [
+    { x: dataset.totalThrust.map((_, index) => index * config.sampleTime), y: dataset.totalThrust, type: "scatter", mode: "lines", name: "测量总推力", line: { width: 1.5 } },
+    { x: dataset.totalThrust.map((_, index) => index * config.sampleTime), y: result.predicted_total_thrust_n, type: "scatter", mode: "lines", name: "模型预测", line: { width: 1.8, dash: "dash" } },
+  ] : [];
+
+  const yawTraces: Data[] = dataset && result ? [
+    { x: dataset.yawTorque.map((_, index) => index * config.sampleTime), y: dataset.yawTorque, type: "scatter", mode: "lines", name: "测量偏航反扭矩", line: { width: 1.5 } },
+    { x: dataset.yawTorque.map((_, index) => index * config.sampleTime), y: result.predicted_yaw_torque_nm, type: "scatter", mode: "lines", name: "模型预测", line: { width: 1.8, dash: "dash" } },
+  ] : [];
+
+  return (
+    <section className="panel quadrotor-identification-workbench">
+      <div className="panel-heading">
+        <div><div className="eyebrow">QUADROTOR PROPULSION / PARAMETER ESTIMATION</div><h2>四旋翼推进系统参数辨识</h2></div>
+        <span className="tiny-tag">kf · km · τm</span>
+      </div>
+      <p className="panel-intro">使用四路电机指令、实测转速、总推力与偏航反扭矩，分别估计旋翼推力系数、电机反扭矩系数和电机一阶时间常数。当前实验生成带噪声的合成台架数据；后续可替换为经过标定的真实台架记录。</p>
+
+      <div className="quad-id-model-note">
+        <div><strong>推力模型</strong><span>T = kf Σ Ωᵢ²</span></div>
+        <div><strong>偏航反扭矩</strong><span>τz = −km Σ sᵢ Ωᵢ²</span></div>
+        <div><strong>电机动态</strong><span>Ω̇ᵢ = (uᵢ Ωmax − Ωᵢ) / τm</span></div>
+        <div><strong>转子符号</strong><span>s = [+1, −1, +1, −1]</span></div>
+      </div>
+
+      <div className="lab-panel quad-id-controls">
+        <div className="lab-controls">
+          <div className="lab-section-label">SYNTHETIC PLANT / GROUND TRUTH</div>
+          <RangeControl id="quad-id-kf" label="仿真真实推力系数 kf" value={config.thrustCoefficient} min={4e-6} max={14e-6} step={0.25e-6} format={(value) => value.toExponential(3)} onChange={(value) => updateConfig("thrustCoefficient", value)} />
+          <RangeControl id="quad-id-km" label="仿真真实反扭矩系数 km" value={config.torqueCoefficient} min={0.8e-7} max={3e-7} step={0.1e-7} format={(value) => value.toExponential(3)} onChange={(value) => updateConfig("torqueCoefficient", value)} />
+          <RangeControl id="quad-id-tau" label="仿真真实电机时间常数 τm" value={config.motorTimeConstant} min={0.02} max={0.12} step={0.002} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("motorTimeConstant", value)} />
+          <RangeControl id="quad-id-max-speed" label="最大电机角速度 Ωmax" value={config.maxMotorSpeed} min={700} max={1100} step={25} format={(value) => value.toFixed(0) + " rad/s"} onChange={(value) => updateConfig("maxMotorSpeed", value)} />
+
+          <div className="lab-section-label quad-divider">EXCITATION & SAMPLING</div>
+          <RangeControl id="quad-id-samples" label="辨识样本数" value={config.samples} min={100} max={800} step={50} format={(value) => value.toFixed(0) + " 个间隔"} onChange={(value) => updateConfig("samples", value)} />
+          <RangeControl id="quad-id-dt" label="采样周期 Ts" value={config.sampleTime} min={0.005} max={0.03} step={0.005} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("sampleTime", value)} />
+          <RangeControl id="quad-id-process-noise" label="过程噪声标准差" value={config.processNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% Ωmax"} onChange={(value) => updateConfig("processNoiseRatio", value)} />
+          <RangeControl id="quad-id-measurement-noise" label="测量噪声标准差" value={config.measurementNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% 满量程"} onChange={(value) => updateConfig("measurementNoiseRatio", value)} />
+          <div className="lab-field">
+            <div className="control-row"><label htmlFor="quad-id-seed">随机种子</label><strong>{config.seed}</strong></div>
+            <input id="quad-id-seed" className="field-number" type="number" min={1} max={999999} value={config.seed} onChange={(event) => updateConfig("seed", Math.min(999999, Math.max(1, Number(event.target.value) || 1)))} />
+          </div>
+          <div className="button-row">
+            <button className="primary-button" onClick={runIdentification} disabled={busy}><Play size={15} />{busy ? "生成数据并辨识…" : "运行推进系统辨识"}</button>
+            <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />恢复默认参数</button>
+          </div>
+          <p className="small-hint">每个电机独立接受分段 PRBS 目标转速。过程噪声作用于真实电机转速状态；测量噪声分别作用于转速、推力台和扭矩台读数。相同参数与随机种子可复现实验。</p>
+        </div>
+
+        <div className="result-panel quad-id-result-panel">
+          <div className="result-title">辨识结果 / 参数不确定度</div>
+          {error ? <div className="error-message">{error}</div> : result ? (
+            <>
+              <div className="parameter-grid quad-id-parameter-grid">
+                <div><span>估计 kf</span><b>{result.thrust_coefficient_n_per_rad_s2.toExponential(4)}</b><small>真值 {config.thrustCoefficient.toExponential(3)}</small><small>近似 ±1.96σ { (1.96 * result.parameter_std.thrust_coefficient_n_per_rad_s2).toExponential(2) }</small></div>
+                <div><span>估计 km</span><b>{result.torque_coefficient_nm_per_rad_s2.toExponential(4)}</b><small>真值 {config.torqueCoefficient.toExponential(3)}</small><small>近似 ±1.96σ { (1.96 * result.parameter_std.torque_coefficient_nm_per_rad_s2).toExponential(2) }</small></div>
+                <div><span>估计 τm</span><b>{result.motor_time_constant_s.toFixed(5)} s</b><small>真值 {config.motorTimeConstant.toFixed(3)} s</small><small>近似 ±1.96σ {(1.96 * result.parameter_std.motor_time_constant_s).toFixed(5)} s</small></div>
+              </div>
+              <div className="quad-id-metrics">
+                <div><span>电机响应 RMSE</span><b>{result.motor_speed_rmse_rad_s.toFixed(3)} rad/s</b></div>
+                <div><span>推力 RMSE / R²</span><b>{result.thrust_rmse_n.toFixed(4)} N / {result.thrust_r2.toFixed(4)}</b></div>
+                <div><span>偏航扭矩 RMSE / R²</span><b>{result.yaw_torque_rmse_nm.toExponential(2)} / {result.yaw_torque_r2.toFixed(4)}</b></div>
+                <div><span>电机衰减因子 α</span><b>{result.motor_decay_factor.toFixed(6)}</b></div>
+                <div><span>推力回归条件数</span><b>{result.thrust_condition_number.toFixed(2)}</b></div>
+                <div><span>偏航回归条件数</span><b>{result.yaw_torque_condition_number.toFixed(2)}</b></div>
+              </div>
+              <div className="result-actions quad-id-actions">
+                <span className="tiny-tag">合成台架数据 · 非实机认证</span>
+                <button className="primary-button" onClick={saveParametersForPhysicsModel}><Save size={13} />保存参数供物理模型载入</button>
+                <button className="ghost-button" onClick={exportCsv}><Download size={13} />导出辨识数据 CSV</button>
+              </div>
+              {notice && <p className="small-hint quad-id-notice">{notice}</p>}
+              <p className="small-hint">{result.message}</p>
+            </>
+          ) : (
+            <div className="empty-result"><div className="empty-glyph">kf / km / τ</div><p>配置台架参数、激励与噪声后运行辨识。</p><span>估计值、标准差、拟合误差和激励条件数将在这里显示。</span></div>
+          )}
+        </div>
+      </div>
+
+      {dataset && result && (
+        <>
+          <div className="workbench-section-heading quad-id-chart-heading">
+            <div><div className="eyebrow">MEASURED DATA / IDENTIFIED MODEL</div><h3>实测数据与辨识模型对照</h3></div>
+            <span className="tiny-tag">{result.samples} samples · Ts {config.sampleTime.toFixed(3)} s</span>
+          </div>
+          <div className="quad-id-chart-grid">
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>四电机转速响应</strong><span>Ωᵢ · rad/s</span></div>
+              <Plot data={motorTraces} layout={{ ...chartBase, yaxis: { ...chartBase.yaxis, title: { text: "转速 (rad/s)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>总推力辨识</strong><span>T · N</span></div>
+              <Plot data={thrustTraces} layout={{ ...chartBase, yaxis: { ...chartBase.yaxis, title: { text: "推力 (N)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>偏航反扭矩辨识</strong><span>τz · N·m</span></div>
+              <Plot data={yawTraces} layout={{ ...chartBase, yaxis: { ...chartBase.yaxis, title: { text: "扭矩 (N·m)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+          </div>
+          <div className="quad-id-residual-note"><Activity size={15} /><span>残差由实测输出减去辨识模型预测得到。若残差仍有明显结构，或条件数过高，说明激励覆盖不足、传感器偏置/延迟未建模，或一阶电机模型不适用。</span></div>
+        </>
+      )}
+    </section>
+  );
+}
