@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Data, Layout } from "plotly.js";
-import { Download, Play, RotateCcw, StepForward } from "lucide-react";
+import { Activity, Download, Play, RotateCcw, StepForward } from "lucide-react";
 import { recordWorkflowArtifact } from "@/lib/engineering-workflow";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
@@ -47,6 +47,32 @@ type CurrentState = {
   attitude: number[];
   bodyRates: number[];
   motorSpeeds: number[];
+};
+
+type SILRolloutResponse = {
+  status: string;
+  steps_requested: number;
+  steps_completed: number;
+  solver_failures: number;
+  total_solver_time_ms: number;
+  final_position_ned_m: number[];
+  final_velocity_ned_m_s: number[];
+  final_position_error_ned_m: number[];
+  trace: {
+    step: number;
+    time_s: number;
+    actual_position_ned_m: number[];
+    measured_position_ned_m: number[];
+    actual_velocity_ned_m_s: number[];
+    actual_attitude_euler_deg: number[];
+    actual_motor_speeds_rad_s: number[];
+    first_motor_commands: number[] | null;
+    solver_status: string;
+    solver_time_ms: number;
+    dynamics_max_residual: number;
+    control_authorized: boolean;
+  }[];
+  message: string;
 };
 
 type NMPCResponse = {
@@ -187,6 +213,11 @@ export function QuadrotorNMPCWorkbench() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [silSteps, setSilSteps] = useState(3);
+  const [silDisturbance, setSilDisturbance] = useState(0.05);
+  const [silBusy, setSilBusy] = useState(false);
+  const [silError, setSilError] = useState("");
+  const [silResult, setSilResult] = useState<SILRolloutResponse | null>(null);
   const [loadedModelVersionId, setLoadedModelVersionId] = useState<string | null>(null);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
@@ -198,6 +229,8 @@ export function QuadrotorNMPCWorkbench() {
     setResult(null);
     setError("");
     setNotice("");
+    setSilError("");
+    setSilResult(null);
   }
 
   function loadIdentifiedParameters() {
@@ -246,6 +279,8 @@ export function QuadrotorNMPCWorkbench() {
       setCurrentState(createInitialState(next));
       setWarmStart(null);
       setResult(null);
+      setSilError("");
+      setSilResult(null);
       setNotice(
         "已载入 " + (draft.id ?? "辨识记录")
         + (draft.validationStatus === "synthetic-only"
@@ -255,6 +290,41 @@ export function QuadrotorNMPCWorkbench() {
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : "读取辨识参数失败。");
     }
+  }
+
+  function buildControllerPayload() {
+    return {
+      mass_kg: config.mass,
+      arm_length_m: config.armLength,
+      inertia_kg_m2: [config.inertiaX, config.inertiaY, config.inertiaZ],
+      thrust_coefficient_n_per_rad_s2: config.thrustCoefficient,
+      torque_coefficient_nm_per_rad_s2: config.torqueCoefficient,
+      max_motor_speed_rad_s: config.maxMotorSpeed,
+      motor_time_constant_s: config.motorTimeConstant,
+      linear_drag_n_s_per_m: config.linearDrag,
+      angular_damping_nm_s_per_rad: config.angularDamping,
+      sample_time_s: config.sampleTime,
+      horizon: config.horizon,
+      initial_position_ned_m: currentState.position,
+      initial_velocity_ned_m_s: currentState.velocity,
+      initial_euler_deg: currentState.attitude,
+      initial_body_rates_rad_s: currentState.bodyRates,
+      initial_motor_speed_rad_s: currentState.motorSpeeds,
+      target_position_ned_m: [config.targetNorth, config.targetEast, config.targetDown],
+      target_euler_deg: [0, 0, 0],
+      q_position: config.qPosition,
+      q_velocity: config.qVelocity,
+      q_attitude: config.qAttitude,
+      q_body_rates: config.qBodyRates,
+      r_motor: config.rMotor,
+      r_motor_delta: config.rMotorDelta,
+      max_velocity_m_s: config.maxVelocity,
+      max_tilt_deg: config.maxTilt,
+      max_body_rate_rad_s: config.maxBodyRate,
+      time_limit_s: config.timeLimit,
+      max_iterations: config.maxIterations,
+      warm_start_motor_commands: warmStart,
+    };
   }
 
   async function solve() {
@@ -267,38 +337,7 @@ export function QuadrotorNMPCWorkbench() {
       const response = await fetch(base + "/nmpc/quadrotor-position", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mass_kg: config.mass,
-          arm_length_m: config.armLength,
-          inertia_kg_m2: [config.inertiaX, config.inertiaY, config.inertiaZ],
-          thrust_coefficient_n_per_rad_s2: config.thrustCoefficient,
-          torque_coefficient_nm_per_rad_s2: config.torqueCoefficient,
-          max_motor_speed_rad_s: config.maxMotorSpeed,
-          motor_time_constant_s: config.motorTimeConstant,
-          linear_drag_n_s_per_m: config.linearDrag,
-          angular_damping_nm_s_per_rad: config.angularDamping,
-          sample_time_s: config.sampleTime,
-          horizon: config.horizon,
-          initial_position_ned_m: currentState.position,
-          initial_velocity_ned_m_s: currentState.velocity,
-          initial_euler_deg: currentState.attitude,
-          initial_body_rates_rad_s: currentState.bodyRates,
-          initial_motor_speed_rad_s: currentState.motorSpeeds,
-          target_position_ned_m: [config.targetNorth, config.targetEast, config.targetDown],
-          target_euler_deg: [0, 0, 0],
-          q_position: config.qPosition,
-          q_velocity: config.qVelocity,
-          q_attitude: config.qAttitude,
-          q_body_rates: config.qBodyRates,
-          r_motor: config.rMotor,
-          r_motor_delta: config.rMotorDelta,
-          max_velocity_m_s: config.maxVelocity,
-          max_tilt_deg: config.maxTilt,
-          max_body_rate_rad_s: config.maxBodyRate,
-          time_limit_s: config.timeLimit,
-          max_iterations: config.maxIterations,
-          warm_start_motor_commands: warmStart,
-        }),
+        body: JSON.stringify(buildControllerPayload()),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
@@ -336,6 +375,60 @@ export function QuadrotorNMPCWorkbench() {
     }
   }
 
+  async function runClosedLoopSIL() {
+    setSilBusy(true);
+    setSilError("");
+    setSilResult(null);
+    try {
+      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+      const response = await fetch(base + "/nmpc/quadrotor-sil-rollout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          controller: buildControllerPayload(),
+          steps: silSteps,
+          disturbance_force_ned_n: [silDisturbance, 0, 0],
+          plant_mass_scale: 1.02,
+          plant_inertia_scale: 1.03,
+          plant_thrust_coefficient_scale: 0.98,
+          plant_torque_coefficient_scale: 1.0,
+          plant_motor_time_constant_scale: 1.1,
+          plant_linear_drag_scale: 1.1,
+          plant_angular_damping_scale: 1.0,
+          sensor_noise_position_std_m: 0.001,
+          sensor_noise_velocity_std_m_s: 0.005,
+          sensor_noise_attitude_std_deg: 0.05,
+          sensor_noise_body_rate_std_rad_s: 0.002,
+          sensor_noise_motor_speed_std_rad_s: 0.5,
+          random_seed: 42,
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof body?.detail === "string" ? body.detail : "SIL rollout API 返回 " + response.status);
+      }
+      const rollout = body as SILRolloutResponse;
+      setSilResult(rollout);
+      try {
+        recordWorkflowArtifact("nmpc", `SIL-${Date.now()}`, "四旋翼闭环 SIL 滚动仿真", rollout.status, {
+          stepsRequested: rollout.steps_requested,
+          stepsCompleted: rollout.steps_completed,
+          solverFailures: rollout.solver_failures,
+          totalSolverTimeMs: rollout.total_solver_time_ms,
+          finalPositionErrorNorth: rollout.final_position_error_ned_m[0] ?? null,
+          finalPositionErrorEast: rollout.final_position_error_ned_m[1] ?? null,
+          finalPositionErrorDown: rollout.final_position_error_ned_m[2] ?? null,
+        }, loadedModelVersionId);
+      } catch {
+        // The SIL result remains visible if local activity logging is unavailable.
+      }
+    } catch (cause) {
+      setSilError(cause instanceof Error ? cause.message : "闭环 SIL 仿真失败");
+    } finally {
+      setSilBusy(false);
+    }
+  }
+
   function executeFirstPredictedStep() {
     if (!result?.control_authorized || !result.control_sequence.length) return;
     const nextPosition = result.predicted_positions_ned_m[0];
@@ -369,6 +462,10 @@ export function QuadrotorNMPCWorkbench() {
     setResult(null);
     setError("");
     setNotice("");
+    setSilError("");
+    setSilResult(null);
+    setSilSteps(3);
+    setSilDisturbance(0.05);
   }
 
   const trajectoryData: Data[] = result ? [
@@ -402,6 +499,28 @@ export function QuadrotorNMPCWorkbench() {
     },
   ] : [];
 
+  const silTrajectoryData: Data[] = silResult ? [
+    {
+      type: "scatter3d",
+      mode: "lines+markers",
+      name: "实际 SIL 轨迹",
+      x: silResult.trace.map((sample) => sample.actual_position_ned_m[0]),
+      y: silResult.trace.map((sample) => sample.actual_position_ned_m[1]),
+      z: silResult.trace.map((sample) => sample.actual_position_ned_m[2]),
+      line: { width: 4 },
+      marker: { size: 3 },
+    },
+    {
+      type: "scatter3d",
+      mode: "markers",
+      name: "目标位置",
+      x: [config.targetNorth],
+      y: [config.targetEast],
+      z: [config.targetDown],
+      marker: { size: 6, symbol: "diamond" },
+    },
+  ] : [];
+
   return (
     <section className="panel quadrotor-nmpc-workbench">
       <div className="panel-heading">
@@ -410,7 +529,7 @@ export function QuadrotorNMPCWorkbench() {
       </div>
       <p className="panel-intro">直接使用六自由度物理模型作为非线性预测约束。每个预测节点包含位置、速度、四元数、机体系角速度和四电机转速；优化变量同时包含预测状态与电机指令。求解后可在 SIL 预测模型中推进一步，再用新状态和移位控制序列重新求解。</p>
       <div className="quad-nmpc-import-row">
-        <button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入当前推进系统模型</button>
+        <button className="ghost-button" onClick={loadIdentifiedParameters} disabled={busy || silBusy}><Download size={13} />载入当前推进系统模型</button>
         <span>{warmStart ? "Warm Start 已就绪" : "首次求解使用悬停电机指令作为初值"}</span>
       </div>
       {notice && <p className="small-hint quad-nmpc-notice">{notice}</p>}
@@ -451,10 +570,30 @@ export function QuadrotorNMPCWorkbench() {
           </details>
 
           <div className="button-row">
-            <button className="primary-button" onClick={solve} disabled={busy}><Play size={15} />{busy ? "SQP 求解中…" : "求解非线性 MPC"}</button>
-            <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />重置实验</button>
+            <button className="primary-button" onClick={solve} disabled={busy || silBusy}><Play size={15} />{busy ? "SQP 求解中…" : "求解非线性 MPC"}</button>
+            <button className="ghost-button" onClick={reset} disabled={busy || silBusy}><RotateCcw size={14} />重置实验</button>
           </div>
           <p className="small-hint">控制输入是四个电机的归一化目标转速，不是 PWM。当前求解器为 SciPy SLSQP（SQP）+ RK4 多重打靶；初始控制序列由目标方向生成启发式差动，再由 SQP 优化。时间预算通过 SQP 迭代边界回调实施软截止；无法中断正在执行的单次迭代，因此不是硬实时保证。预算超限或约束不可行时，不返回可执行首控制量。</p>
+          <div className="quad-nmpc-sil-panel">
+            <div className="lab-section-label">CLOSED-LOOP SIL / MODEL MISMATCH</div>
+            <div className="quad-nmpc-sil-controls">
+              <NumberControl id="nmpc-sil-steps" label="闭环采样步数" value={silSteps} min={1} max={10} step={1} onChange={setSilSteps} />
+              <NumberControl id="nmpc-sil-disturbance" label="北向外部扰动力 (N)" value={silDisturbance} min={-2} max={2} step={0.05} onChange={setSilDisturbance} />
+            </div>
+            <button className="ghost-button quad-nmpc-sil-button" onClick={runClosedLoopSIL} disabled={busy || silBusy}>
+              <Activity size={13} />{silBusy ? "闭环滚动仿真中…" : "运行闭环 SIL（含参数偏差与传感器噪声）"}
+            </button>
+            <p className="small-hint">每个采样点用带噪声的状态反馈重新求解。被控对象相对控制模型设置质量 +2%、惯量 +3%、推力系数 −2%、电机时间常数 +10%、线性阻尼 +10%，并施加北向外力。失败步不施加未经授权的控制量。</p>
+            {silError && <div className="error-message">{silError}</div>}
+            {silResult && (
+              <div className="quad-nmpc-sil-result">
+                <div className="quad-nmpc-status"><span className={silResult.status === "completed" ? "state-current" : "state-muted"}>{silResult.status}</span><span>{silResult.steps_completed}/{silResult.steps_requested} 步</span><span>{silResult.total_solver_time_ms.toFixed(1)} ms 求解总耗时</span></div>
+                <div className="small-hint">最终位置误差 N / E / D：{silResult.final_position_error_ned_m.map((value) => value.toFixed(4)).join(" / ")} m</div>
+                <div className="small-hint">求解失败次数：{silResult.solver_failures}</div>
+                <p className="small-hint">{silResult.message}</p>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="result-panel quad-nmpc-result">
@@ -482,7 +621,7 @@ export function QuadrotorNMPCWorkbench() {
               <div className="small-hint">Warm Start：{result.warm_start_used ? "已使用上一轮移位控制序列" : "未使用，采用悬停初值"}</div>
               <div className="small-hint">活跃约束：{result.active_constraints.length ? result.active_constraints.join(" · ") : "无"}</div>
               <p className="small-hint">{result.message}</p>
-              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.control_authorized}><StepForward size={14} />在 SIL 模型中推进首个已授权采样周期</button>
+              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.control_authorized || busy || silBusy}><StepForward size={14} />在 SIL 模型中推进首个已授权采样周期</button>
             </>
           ) : (
             <div className="empty-result"><div className="empty-glyph">NMPC</div><p>设置目标位置、预测步长和约束后运行 SQP。</p><span>优化状态、首个电机指令、预测轨迹和约束活动将在这里显示。</span></div>
@@ -511,6 +650,12 @@ export function QuadrotorNMPCWorkbench() {
             </section>
           </div>
         </>
+      )}
+      {silResult && (
+        <section className="chart-card quad-nmpc-sil-chart">
+          <div className="chart-card-heading"><strong>闭环 SIL 实际轨迹</strong><span>参数偏差 · 外部扰动 · 测量噪声</span></div>
+          <Plot data={silTrajectoryData} layout={chartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+        </section>
       )}
 
       <div className="quad-nmpc-current-state">
