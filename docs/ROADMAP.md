@@ -44,7 +44,7 @@
 - Six-degree-of-freedom quadrotor NMPC with RK4 multiple shooting, SLSQP/SQP, state/input and decision-bound constraints, feasibility diagnostics, and shifted warm start.
 - Closed-loop SIL rollout: re-solve at each sample from noisy state measurements; apply the first authorized input to a plant with mass/inertia/propulsion/drag mismatch and external NED disturbance; abort without applying an unauthorized input.
 - Prediction horizon vs control horizon, first-input execution, receding-horizon comparison, and disturbed/noisy closed-loop SIL validation.
-- Constraint activity, infeasibility explanation, iteration-boundary soft deadline, explicit `control_authorized` contract, and no-command handoff to the existing flight-controller failsafe on timeout/infeasibility.
+- Constraint activity, infeasibility explanation, iteration-boundary soft deadline, and explicit simulation-step permission: timeout/infeasibility stops the current simulated step without applying an invalid control input.
 - Reproducible SLSQP teaching benchmark across prediction horizons, cold/warm initial guesses, feasibility rate, timeout rate, median/P95/P99 solver time, simulated sample-period deadline misses, and dynamics residuals. Compare CasADi/IPOPT or acados only as algorithmic alternatives under the same model/objective/constraints; no target-hardware acceptance is required.
 
 ## Phase 3.5 — Unified closed-loop SIL experiment workspace (implemented baseline)
