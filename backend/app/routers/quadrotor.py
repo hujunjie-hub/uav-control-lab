@@ -169,7 +169,11 @@ def simulate_quadrotor(
         * request.max_motor_speed_rad_s**2
         / (request.mass_kg * GRAVITY_M_S2)
     )
-    initial_motor_speed = min(hover_speed, request.max_motor_speed_rad_s)
+    initial_motor_speed = (
+        np.asarray(request.initial_motor_speed_rad_s, dtype=float)
+        if request.initial_motor_speed_rad_s is not None
+        else np.full(4, min(hover_speed, request.max_motor_speed_rad_s), dtype=float)
+    )
 
     initial_euler = np.radians(np.asarray(request.initial_euler_deg, dtype=float))
     state = np.zeros(17, dtype=float)
