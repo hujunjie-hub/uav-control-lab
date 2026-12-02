@@ -169,6 +169,9 @@ def test_quadrotor_sil_rollout_re_solves_with_disturbance_and_plant_mismatch():
     assert len(body["trace"]) == 3
     assert all(sample["control_authorized"] for sample in body["trace"])
     assert all(len(sample["first_motor_commands"]) == 4 for sample in body["trace"])
+    assert all(len(sample["actual_body_rates_rad_s"]) == 3 for sample in body["trace"])
+    assert all("decision_bound_max_violation" in sample for sample in body["trace"])
+    assert all("objective" in sample for sample in body["trace"])
     assert np.all(np.isfinite(body["final_position_ned_m"]))
     assert np.all(np.isfinite(body["final_position_error_ned_m"]))
 
