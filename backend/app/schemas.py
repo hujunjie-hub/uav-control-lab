@@ -129,7 +129,7 @@ class QuadrotorSimulationRequest(BaseModel):
         ]
         if not all(math.isfinite(value) for value in scalars):
             raise ValueError("all physical parameters must be finite")
-        if any(not np.isfinite(value) for vector in vectors for value in vector):
+        if any(not math.isfinite(value) for vector in vectors for value in vector):
             raise ValueError("all vector values must be finite")
         if any(value <= 0 for value in self.inertia_kg_m2):
             raise ValueError("all principal moments of inertia must be positive")
