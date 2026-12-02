@@ -296,7 +296,7 @@ def test_quadrotor_motor_validation_rejects_reusing_reference_run_id():
     )
 
     assert response.status_code == 422
-    assert "independent of the reference" in response.json()["detail"]
+    assert "independent of the reference" in str(response.json()["detail"])
 
 
 def test_quadrotor_motor_validation_rejects_duplicate_holdout_run_ids():
@@ -312,4 +312,4 @@ def test_quadrotor_motor_validation_rejects_duplicate_holdout_run_ids():
     )
 
     assert response.status_code == 422
-    assert "unique run ID" in response.json()["detail"]
+    assert "unique run ID" in str(response.json()["detail"])
