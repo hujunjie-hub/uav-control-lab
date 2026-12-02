@@ -1,6 +1,6 @@
 # UAV Control Lab
 
-**无人机控制知识体系教学与交互实验平台。** 以系统辨识 → 物理建模 → 离散化 → 数值优化 → MPC/NMPC → 六自由度仿真为主线，打通概念、数学推导、算法、可视化实验和模型/实验记录。采用 **GitHub + VS Code + Next.js + Python/FastAPI**，以源码为中心长期迭代。
+**无人机控制知识体系教学与交互实验平台。** 以数学工具 → 系统描述 → 物理建模 → 动态响应与线性化 → 系统辨识 → 离散化 → 约束优化 → MPC → NMPC → 闭环仿真为主线，打通概念、数学推导、算法、可视化实验和模型/实验记录。采用 **GitHub + VS Code + Next.js + Python/FastAPI**，以源码为中心长期迭代。
 
 ## 技术基线
 
@@ -17,7 +17,7 @@
 
 > TypeScript 7 已发布，但其原生编译器包不再提供旧版 JavaScript Compiler API，部分 ESLint/TypeScript 工具链仍依赖该 API。因此当前基线采用兼容的 TypeScript 6.0.3；待工具链完整兼容后再升级。Next.js、FastAPI 的版本以本文件及对应依赖清单为准，不使用 RC/Canary。
 
-产品定位、教学质量要求与明确的非目标见 [产品定位与建设范围](docs/PRODUCT_SCOPE.md)。本项目不建设 MCU/RTOS/固件部署、HIL 或真实飞行验证链路；教学仿真和交互质量优先。
+产品定位与非目标见 [产品定位与建设范围](docs/PRODUCT_SCOPE.md)，十阶段课程依赖与完成标准见 [学习体系](docs/LEARNING_CURRICULUM.md)。本项目不建设 MCU/RTOS/固件部署、HIL 或真实飞行验证链路；教学仿真和交互质量优先。
 
 ## 当前包含
 
@@ -30,7 +30,6 @@
 - 学习路线逐项勾选、阶段进度和本地保存
 - 可搜索变量索引、单位/时间域定义与符号复制
 - KaTeX 数学公式渲染
-- Plotly 响应曲线演示
 - FastAPI 数值计算后端
 - ARX(1,1) 最小二乘参数估计 API（含残差、参数不确定度与条件数诊断）
 - 四旋翼推进系统辨识 API：OLS / 工具变量 2SLS 对照估计 kf、km、τm，包含弱工具变量 F 统计量、残差与不确定度诊断
