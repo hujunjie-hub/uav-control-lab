@@ -74,3 +74,12 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `review_tasks`
 
 Database provisioning and authentication are intentionally deferred until the project owner confirms the target Supabase project and access model.
+
+## Unified closed-loop session workspace
+
+- The /workspace route links the saved propulsion-identification snapshot, nominal controller model, noisy SIL rollout endpoint, and local experiment session registry.
+- The controller uses nominal parameters. The SIL rollout applies separate plant mass, inertia, thrust coefficient, motor time constant, external NED force, and configurable sensor noise.
+- Every cycle re-solves NMPC from noisy measured state, checks control authorization, applies only an authorized first motor command, and shifts the remaining sequence as a warm start. A failed or timed-out solve records a sample but does not apply a command.
+- Session records preserve source model/version, exact controller and plant parameters, noise seed, constraints, weights, sample time, horizon, per-cycle actual/measured states, motor commands, solver diagnostics, and final tracking error.
+- Browser-local session history supports replay and CSV/JSON export. It is not cloud-synchronized.
+- SIL shares the current RK4 model implementation between controller and plant with parameter mismatch; it is not independent model validation, HIL, or real-flight evidence.

@@ -21,6 +21,9 @@ uvicorn app.main:app --reload --port 8000
 - `GET /api/v1/health`
 - `POST /api/v1/identification/least-squares`
 - `POST /api/v1/discretization/zoh`
+- `POST /api/v1/quadrotor/simulate` — 六自由度 RK4 仿真；支持显式初始电机转速以连续推进单个采样周期
+- `POST /api/v1/nmpc/quadrotor-position` — 17 状态四旋翼 NMPC；返回控制授权、约束残差、求解耗时和失败回退信息
+- `POST /api/v1/nmpc/quadrotor-sil-rollout` — 带传感器噪声、参数失配和外力扰动的滚动闭环 SIL；每周期只执行获授权的首个控制量
 
 ARX 端点使用 `numpy.linalg.lstsq` 估计 `y[k+1] = a*y[k] + b*u[k] + c`，并拒绝秩亏回归矩阵。ZOH 端点使用增广矩阵指数计算 `Ad` 和 `Bd`。
 
