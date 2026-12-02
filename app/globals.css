@@ -339,3 +339,22 @@
 @media(max-width:1050px){.closed-loop-controls{grid-template-columns:1fr}.closed-loop-chart-grid{grid-template-columns:1fr}.closed-loop-chart-grid .closed-loop-trajectory-card{grid-row:auto}}
 @media(max-width:700px){.closed-loop-session-row{grid-template-columns:1fr}.closed-loop-session-actions{justify-content:flex-end}.closed-loop-model-bar{align-items:flex-start;flex-direction:column}}
 @media(max-width:520px){.closed-loop-control-grid,.closed-loop-solver-grid{grid-template-columns:1fr}.closed-loop-session-metrics{flex-direction:column;gap:5px}}
+
+/* Independent holdout validation and operating-condition drift */
+.quad-id-validation-panel{margin:16px 0;padding:14px;background:#0e1a28;border:1px solid #31465a;border-radius:8px}
+.quad-id-validation-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.quad-id-validation-grid .lab-field{min-width:0}
+.quad-id-validation-grid .lab-field>label{display:block;margin-bottom:6px;color:#9db0c1;font-size:9px}
+.quad-id-validation-grid .field-number{width:100%;min-width:0}
+.quad-id-validation-result{margin-top:12px;padding:12px;background:#111f2e;border:1px solid #30465b;border-radius:7px}
+.quad-id-validation-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.quad-id-validation-heading strong{font-size:10px;color:#d7e3ed}
+.quad-id-validation-heading span{font-size:9px}
+.quad-id-validation-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.quad-id-validation-metrics>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.quad-id-validation-metrics span{font-size:8px;color:#8297aa}
+.quad-id-validation-metrics b{font:10px var(--mono);color:#d5e2eb;overflow-wrap:anywhere}
+.quad-id-validation-drift{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid #293d52;color:#91a7ba;font:9px var(--mono)}
+.quad-id-validation-drift b{color:#e5c27d}
+@media(max-width:760px){.quad-id-validation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.quad-id-validation-grid,.quad-id-validation-metrics{grid-template-columns:1fr}}
