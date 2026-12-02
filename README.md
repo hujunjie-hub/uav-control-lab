@@ -71,7 +71,8 @@ npm run build
 在仓库根目录执行，uv 会按 `.python-version` 安装/选择 Python 3.14.10：
 
 ```bash
-uv self update\nuv python install 3.14.10
+uv self update
+uv python install 3.14.10
 uv venv --python 3.14.10 backend/.venv
 ```
 
