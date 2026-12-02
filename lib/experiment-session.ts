@@ -8,11 +8,14 @@ export type ClosedLoopSample = {
   attitude_euler_deg: number[];
   body_rates_rad_s: number[];
   motor_speed_rad_s: number[];
-  motor_commands: number[];
+  measured_position_ned_m: number[];
+  motor_commands: number[] | null;
   solver_status: string;
   solver_time_ms: number;
   objective: number | null;
   dynamics_max_residual: number;
+  decision_bound_max_violation: number;
+  control_authorized: boolean;
   active_constraints: string[];
 };
 
@@ -41,8 +44,11 @@ export type ClosedLoopConfiguration = {
   forceEast: number;
   forceDown: number;
   massMismatchPercent: number;
+  inertiaMismatchPercent: number;
   thrustMismatchPercent: number;
   motorLagMismatchPercent: number;
+  sensorNoiseScale: number;
+  randomSeed: number;
   qPosition: number;
   qVelocity: number;
   qAttitude: number;
@@ -70,8 +76,12 @@ export type ClosedLoopSession = {
   controllerModel: ClosedLoopPhysicsModel;
   plantModel: {
     mass: number;
+    inertia: number[];
     thrustCoefficient: number;
+    torqueCoefficient: number;
     motorTimeConstant: number;
+    linearDrag: number;
+    angularDamping: number;
   };
   configuration: ClosedLoopConfiguration;
   samples: ClosedLoopSample[];
@@ -82,6 +92,7 @@ export type ClosedLoopSession = {
     finalDistance: number;
     totalSolverTimeMs: number;
     maxDynamicsResidual: number;
+    solverFailures: number;
   };
 };
 
