@@ -86,3 +86,12 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Session records preserve source model/version, exact controller and plant parameters, noise seed, constraints, weights, sample time, horizon, per-cycle actual/measured states, motor commands, solver diagnostics, and final tracking error.
 - Browser-local session history supports replay and CSV/JSON export. It is not cloud-synchronized.
 - SIL shares the current RK4 model implementation between controller and plant with parameter mismatch; it is not independent model validation, HIL, or real-flight evidence.
+
+## Unified model library and experiment timeline
+
+- `lib/model-registry.ts` is the browser-local version registry for ARX identification models, quadrotor propulsion snapshots, and full six-degree-of-freedom physics models.
+- The registry imports legacy `model-versions:v1` and `quadrotor-identified-parameters:v1` records on read, preserving original IDs and source metadata. Deletions are tracked so legacy migration does not silently resurrect removed entries.
+- Identification and propulsion workflows write new immutable model versions to the shared registry. The closed-loop workspace can load propulsion parameters or a complete six-degree-of-freedom model and save the current controller model as a child version.
+- Each closed-loop session snapshots the active model identity and lineage; later model edits do not rewrite past experiment sessions.
+- The experiment timeline selects a stored sample index and synchronizes the displayed state, solver diagnostics, selected point in the 3D path, and selected time markers in response charts. It is a deterministic replay of recorded samples, not a rerun of the solver.
+- Model versions and SIL sessions remain browser-local. Cross-device synchronization and multi-user concurrency require a separately provisioned persistence service.
