@@ -151,16 +151,14 @@ export function readWorkflowSnapshot(): WorkflowSnapshot {
 
 export function createExperimentSession(name: string): ExperimentSession | null {
   const sessions = readSessions();
-  const activeId = window.localStorage.getItem(WORKFLOW_STORAGE_KEYS.activeSessionId);
+  const activeId = readString(WORKFLOW_STORAGE_KEYS.activeSessionId);
   const now = new Date().toISOString();
   const paused = sessions.map((session) => (
     session.id === activeId && session.status === "active"
       ? { ...session, status: "paused" as const, updatedAt: now }
       : session
   ));
-  const activeModelVersionId = window.localStorage.getItem(
-    WORKFLOW_STORAGE_KEYS.activePropulsionModelId,
-  ) ?? readJson<PropulsionModelVersion | null>(
+  const activeModelVersionId = readString(WORKFLOW_STORAGE_KEYS.activePropulsionModelId) ?? readJson<PropulsionModelVersion | null>(
     WORKFLOW_STORAGE_KEYS.latestPropulsionModel,
     null,
   )?.id ?? null;
@@ -186,7 +184,7 @@ export function activateExperimentSession(sessionId: string): boolean {
   const target = sessions.find((session) => session.id === sessionId);
   if (!target || target.status === "completed") return false;
 
-  const activeId = window.localStorage.getItem(WORKFLOW_STORAGE_KEYS.activeSessionId);
+  const activeId = readString(WORKFLOW_STORAGE_KEYS.activeSessionId);
   const now = new Date().toISOString();
   const next = sessions.map((session) => {
     if (session.id === sessionId) return { ...session, status: "active" as const, updatedAt: now };
@@ -203,7 +201,7 @@ export function activateExperimentSession(sessionId: string): boolean {
 }
 
 export function completeActiveExperimentSession(): boolean {
-  const activeId = window.localStorage.getItem(WORKFLOW_STORAGE_KEYS.activeSessionId);
+  const activeId = readString(WORKFLOW_STORAGE_KEYS.activeSessionId);
   if (!activeId) return false;
   const now = new Date().toISOString();
   const next = readSessions().map((session) => (
@@ -225,7 +223,7 @@ export function recordWorkflowArtifact(
   metrics: Record<string, number | string | boolean | null> = {},
   modelVersionId: string | null = null,
 ): boolean {
-  const activeSessionId = window.localStorage.getItem(WORKFLOW_STORAGE_KEYS.activeSessionId);
+  const activeSessionId = readString(WORKFLOW_STORAGE_KEYS.activeSessionId);
   const artifact: WorkflowArtifact = {
     id,
     type,
@@ -295,7 +293,7 @@ export function activatePropulsionModelVersion(modelId: string): boolean {
 
   const legacySaved = writeJson(WORKFLOW_STORAGE_KEYS.latestPropulsionModel, model);
   if (!legacySaved) return false;
-  window.localStorage.setItem(WORKFLOW_STORAGE_KEYS.activePropulsionModelId, model.id);
+  writeString(WORKFLOW_STORAGE_KEYS.activePropulsionModelId, model.id);
   recordWorkflowArtifact(
     "model",
     createId("MODEL-ACTIVE"),
