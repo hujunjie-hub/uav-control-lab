@@ -57,8 +57,20 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - Model scope: rigid body, quadratic thrust/drag, first-order motor speed, linear translational drag, and angular damping. Rotor gyroscopic effects, ground effect, blade flapping, collision, and propeller aerodynamic coupling are not modeled.
 - The simulator supports a timed motor-command step and a constant external force in NED; it is a learning/SIL foundation and is not validated for real flight.
 
+## Unified engineering workflow
+
+- The `/workbench` page is the entry point for a reproducible propulsion-identification → six-degree-of-freedom simulation → quadrotor NMPC workflow.
+- A local experiment session groups workflow artifacts and records the propulsion model version used by later stages. Sessions can be paused, resumed, and completed.
+- Propulsion identification snapshots are versioned independently. The legacy latest-parameter key remains available so existing simulator and NMPC import paths continue to work.
+- Simulation snapshots and NMPC solver outcomes append compact metadata to the workflow activity log; full simulation traces remain in their existing local run history and exports.
+- The workflow store dispatches a same-tab update event and listens to browser storage changes so the workbench reflects activity produced by other pages.
+- Current persistence is browser-local only. It is not cross-device synchronization, cloud backup, or a substitute for immutable raw dataset storage. Supabase integration remains a later migration.
+
 ## Planned data entities
 
+- `experiment_sessions`
+- `workflow_artifacts`
+- `propulsion_model_versions`
 - `learning_progress`
 - `knowledge_cards`
 - `questions`
