@@ -21,10 +21,26 @@ python scripts/benchmark_nmpc_slsqp.py \
   --targets 0.5,1.0,2.0 \
   --sample-time 0.01 \
   --time-limit 1.0 \
+  --enforce-sample-deadline \
   --max-iterations 20
 ```
 
 默认输出到 `artifacts/nmpc-benchmarks/`，生成 JSON 原始记录和 CSV 明细。
+
+### 控制周期截止时间模式
+
+将 `--sample-time` 设为目标控制周期（例如 0.005、0.01 或 0.02 s），并启用：
+
+```bash
+python scripts/benchmark_nmpc_slsqp.py \
+  --repeats 5 \
+  --horizons 4,8,12 \
+  --sample-time 0.01 \
+  --time-limit 1.0 \
+  --enforce-sample-deadline
+```
+
+启用后，实际求解软截止时间取 `min(--time-limit, --sample-time)`。NMPC 请求允许设置低至 1 ms 的软截止时间。报告会额外统计控制周期超时率、P95 端到端耗时，以及“求解结果被标记可用但端到端耗时已超过控制周期”的次数。不开启该模式时，仍会记录实际是否超过控制周期，便于识别离线可行但无法按时交付的解。
 
 ## 测试维度
 
@@ -39,9 +55,10 @@ python scripts/benchmark_nmpc_slsqp.py \
 ## 结果解释
 
 - `solver_time_ms` 是求解器 API 返回的计时；`wall_time_ms` 是脚本测得的端到端调用时间。
-- `control_authorized` 只表示本次 SIL 数值约束检查通过，不构成真实飞控授权。
+- `control_authorized` 只表示本次数值约束检查及配置的软截止时间通过，不构成真实飞控授权。
 - 任何超时、不可行或异常都保留为失败样本，不从统计中静默删除。
-- P95 与可行率比单次最快时间更重要。必须在目标机、目标 Python/NumPy/SciPy 版本上重复测试。
+- P95、控制周期超时率与可行率比单次最快时间更重要。若 `authorized_after_deadline_runs` 非零，说明求解器返回可行结果时已错过控制周期，不能将该结果用于该周期的执行器更新。
+- SLSQP 只能在迭代边界检查软截止时间，无法中断正在执行的迭代；该模式不是硬实时保证。必须在目标机、目标 Python/NumPy/SciPy 版本上重复测试。
 - 该脚本只建立 SLSQP 基线，不会声称它已优于 CasADi/IPOPT 或 acados。
 
 ## 下一步比较规则
