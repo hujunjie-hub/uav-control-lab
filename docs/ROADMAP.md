@@ -65,6 +65,16 @@
 - Compare two SIL sessions on actual elapsed-time axes, overlay position, sensor measurement error, motor-command, solver-latency, dynamics-residual and decision-bound-violation traces, and report terminal error, P95 latency and solver failures (implemented baseline).
 - Remaining: migrate model/session persistence to Supabase after project provisioning and access-policy review.
 
+## Phase 3.7 — Immutable dataset versions and model provenance (implemented baseline)
+
+- Register imported bench CSV as immutable source datasets with exact raw-file retention, source SHA-256, normalized-content SHA-256, sample period and original time origin.
+- Register reproducible synthetic datasets with generation parameters and random seed before model fitting.
+- Create cropped derived datasets with parent-version lineage; retain N control intervals and N+1 measurement endpoints without modifying the parent.
+- Separate calibration and holdout dataset roles; reject identical normalized content across the two roles even when the file name or run ID changes.
+- Attach source dataset IDs to propulsion model versions. Independent validation creates a child model version linked to the frozen reference model and holdout dataset; it never overwrites the reference model.
+- Provide dataset search, preview, raw/normalized CSV and JSON export, and links to load calibration or holdout data into the identification lab.
+- Remaining: add explicit time synchronization/resampling and richer preprocessing pipelines as separate derived transformations; migrate persistence to Supabase after project provisioning and access-policy review.
+
 ## Phase 4 — Models, experiments, and learning records
 - Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
 - Browser-local model version save, search, pairwise parameter comparison, and JSON export.
