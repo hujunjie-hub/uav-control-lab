@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import {
   Activity, ArrowUpRight, CheckCircle2, CircleDot, Clock3, Database,
   FlaskConical, Layers3, PauseCircle, Play, Plus, RadioTower, ShieldCheck,
@@ -104,7 +105,7 @@ export function EngineeringWorkbench() {
     setSnapshot(readWorkflowSnapshot());
   }
 
-  function handleCreateSession(event: React.FormEvent<HTMLFormElement>) {
+  function handleCreateSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
       const created = createExperimentSession(sessionName);
