@@ -112,7 +112,6 @@ export function ExperimentRegistry() {
     setLoaded(true);
   }
 
-  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const sync = () => {
       setRuns(readIdentificationRuns());
