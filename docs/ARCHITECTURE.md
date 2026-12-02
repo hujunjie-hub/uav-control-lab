@@ -8,7 +8,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 
 - **Next.js / TypeScript**: learning UI, equation rendering, experiment forms, plots, and record navigation.
 - **FastAPI / Python**: numerical algorithms, identification, discretization, constrained QP optimization, and simulation.
-- **Browser local storage (current)**: clearly labelled local experiment history and model-version drafts.
+- **Browser local storage (current)**: clearly labelled local experiment history, model-version drafts, learning progress, and knowledge notes.
 - **PostgreSQL / Supabase (planned)**: durable cross-device learning progress, datasets, experiment metadata, model versions, and tuning runs.
 - **GitHub**: source of truth for code, documentation, tests, and version history.
 
