@@ -98,3 +98,20 @@
 .model-comparison{margin-top:20px;padding-top:16px;border-top:1px solid #293c50}
 .comparison-table{min-width:580px}
 @media(max-width:700px){.model-compare-hint{justify-content:flex-start}.model-row-actions{flex-wrap:wrap}}
+
+/* Editable learning notes and knowledge cards */
+.knowledge-search{margin-bottom:14px}
+.editable-knowledge-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.editable-knowledge-card{margin:0;min-width:0}
+.editable-knowledge-card h3{font-size:13px}
+.knowledge-notes{width:100%;resize:vertical;min-height:76px;background:#0f1b29;border:1px solid #334960;border-radius:6px;padding:9px 10px;color:#dbe6ef;font:10px/1.7 var(--font);outline:none}
+.knowledge-notes:focus{border-color:#6ed6c5;box-shadow:0 0 0 2px #6ed6c522}
+.knowledge-notes::placeholder{color:#647b91}
+.knowledge-card-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:11px}
+.knowledge-status-label{font-size:9px;color:#8ea3b8}
+.knowledge-status{width:auto;min-width:100px;min-height:30px;padding:5px 8px}
+.knowledge-updated{margin-left:auto;color:#637b91;font:8px var(--mono)}
+.add-knowledge-panel .field-label{margin-top:11px}
+.knowledge-title-input{margin-bottom:3px}
+@media(max-width:900px){.editable-knowledge-list{grid-template-columns:1fr}}
+@media(max-width:560px){.knowledge-updated{width:100%;margin-left:0}}
