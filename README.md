@@ -1,6 +1,6 @@
 # UAV Control Lab
 
-无人机系统辨识与 MPC 工程实验室。采用 **GitHub + VS Code + Next.js + Python/FastAPI**，以源码为中心长期迭代。
+**无人机控制知识体系教学与交互实验平台。** 以系统辨识 → 物理建模 → 离散化 → 数值优化 → MPC/NMPC → 六自由度仿真为主线，打通概念、数学推导、算法、可视化实验和模型/实验记录。采用 **GitHub + VS Code + Next.js + Python/FastAPI**，以源码为中心长期迭代。
 
 ## 技术基线
 
