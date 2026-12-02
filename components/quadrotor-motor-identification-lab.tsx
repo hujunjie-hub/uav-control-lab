@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Data, Layout } from "plotly.js";
 import { Activity, Download, Play, RotateCcw, Save, Upload } from "lucide-react";
+import { registerPropulsionModelVersion } from "@/lib/engineering-workflow";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
   ssr: false,
@@ -348,7 +349,10 @@ export function QuadrotorMotorIdentificationLab() {
     };
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
-      setNotice("辨识参数已保存到当前浏览器。打开“物理模型中心”时，可将 kf、km、τm 载入六自由度仿真。");
+      const versionRegistered = registerPropulsionModelVersion(snapshot);
+      setNotice(versionRegistered
+        ? "辨识参数已保存并登记为独立模型版本。可在闭环工作台切换版本，再载入六自由度仿真或 NMPC。"
+        : "辨识参数已保存，但模型版本索引未能更新。请检查浏览器本地存储空间。");
     } catch {
       setNotice("保存失败：浏览器本地存储不可用。请先导出实验数据。");
     }
