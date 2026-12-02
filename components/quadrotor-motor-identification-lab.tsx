@@ -270,6 +270,7 @@ export function QuadrotorMotorIdentificationLab() {
   const [validationBusy, setValidationBusy] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [validationResult, setValidationResult] = useState<ValidationResponse | null>(null);
+  const [validationHistory, setValidationHistory] = useState<ValidationResponse[]>([]);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
@@ -371,6 +372,10 @@ export function QuadrotorMotorIdentificationLab() {
       setValidationError("请先完成参考模型辨识，并导入另一批独立台架 CSV 数据。");
       return;
     }
+    if (validationHistory.some((batch) => batch.results.some((item) => item.run_id === validationRunId.trim()))) {
+      setValidationError("该验证批次 ID 已经记录，请使用新的批次 ID。");
+      return;
+    }
     if (validationRunId.trim() === calibrationRunId.trim()) {
       setValidationError("验证批次 ID 必须与参考校准批次 ID 不同。");
       return;
@@ -418,7 +423,12 @@ export function QuadrotorMotorIdentificationLab() {
       if (!response.ok) {
         throw new Error(typeof body?.detail === "string" ? body.detail : "独立验证 API 返回 " + response.status);
       }
-      setValidationResult(body as ValidationResponse);
+      const validated = body as ValidationResponse;
+      setValidationResult(validated);
+      setValidationHistory((previous) => [...previous, validated]);
+      setValidationDataset(null);
+      setValidationFileName("");
+      setValidationRunId("HOLDOUT-" + Date.now());
     } catch (cause) {
       setValidationError(cause instanceof Error ? cause.message : "独立模型验证失败。");
     } finally {
@@ -432,6 +442,7 @@ export function QuadrotorMotorIdentificationLab() {
     setNotice("");
     setResult(null);
     setValidationResult(null);
+    setValidationHistory([]);
     setValidationError("");
     try {
       const generated = dataset ?? generateDataset();
@@ -479,6 +490,7 @@ export function QuadrotorMotorIdentificationLab() {
     setValidationDataset(null);
     setValidationFileName("");
     setValidationResult(null);
+    setValidationHistory([]);
     setValidationError("");
     setValidationSampleTime(DEFAULT_CONFIG.sampleTime);
     setValidationMaxMotorSpeed(DEFAULT_CONFIG.maxMotorSpeed);
@@ -714,7 +726,7 @@ export function QuadrotorMotorIdentificationLab() {
         </div>
       </div>
 
-      {result && (
+      {result && dataSource === "csv" && (
         <section className="quad-id-validation-panel">
           <div className="workbench-section-heading">
             <div><div className="eyebrow">INDEPENDENT HOLDOUT / MODEL DRIFT</div><h3>独立数据集验证与工况漂移</h3></div>
@@ -740,13 +752,14 @@ export function QuadrotorMotorIdentificationLab() {
             <div className="lab-field"><label htmlFor="quad-id-validation-prop">桨叶型号 / ID</label><input id="quad-id-validation-prop" className="field-number" value={validationPropellerId} onChange={(event) => setValidationPropellerId(event.target.value)} /></div>
             <div className="lab-field"><label htmlFor="quad-id-validation-drift">参数漂移筛查阈值 (%)</label><input id="quad-id-validation-drift" className="field-number" type="number" min={0.1} max={100} step={0.5} value={maxParameterDriftPercent} onChange={(event) => setMaxParameterDriftPercent(Math.min(100, Math.max(0.1, Number(event.target.value) || 10)))} /></div>
           </div>
+          <div className="small-hint">本次参考校准批次：{calibrationRunId} · 已累计独立验证批次：{validationHistory.reduce((total, batch) => total + batch.results.length, 0)}</div>
           <div className="button-row">
             <button className="primary-button" onClick={runIndependentValidation} disabled={validationBusy || busy || !validationDataset}><Activity size={14} />{validationBusy ? "验证与漂移分析中…" : "运行独立模型验证"}</button>
             <span className="small-hint">{validationDataset ? validationDataset.commands.length + " 个独立控制间隔 · Ts " + validationSampleTime.toFixed(4) + " s" : "尚未导入验证数据"}</span>
           </div>
           {validationError && <div className="error-message">{validationError}</div>}
-          {validationResult && validationResult.results.map((item) => (
-            <div className="quad-id-validation-result" key={item.run_id}>
+          {validationHistory.map((batch) => batch.results.map((item) => (
+            <div className="quad-id-validation-result" key={batch.reference_run_id + ":" + item.run_id}>
               <div className="quad-id-validation-heading">
                 <strong>{item.condition.label} · {item.run_id}</strong>
                 <span className={item.assessment === "parameter_drift_exceeds_limit" ? "state-muted" : "state-current"}>
@@ -767,9 +780,13 @@ export function QuadrotorMotorIdentificationLab() {
               )}
               {item.warnings.map((warning) => <p className="small-hint quad-id-warning" key={warning}>{warning}</p>)}
             </div>
-          ))}
+          )))}
+          {validationHistory.length === 0 && <div className="empty-result"><p>尚无独立验证记录。</p><span>每导入一份独立批次 CSV 并运行验证，结果会累积在这里，便于横向比较工况。</span></div>}
           <p className="small-hint">RMSE 是冻结参考模型在独立数据上的预测误差；参数漂移是该工况重新辨识值相对参考参数的变化。10% 等阈值只用于工程筛查，不能单独证明模型有效或可飞。</p>
         </section>
+      )}
+      {result && dataSource === "synthetic" && (
+        <p className="small-hint quad-id-validation-note">当前参考模型来自合成数据，仅用于算法链路测试。要开展真实独立验证，请先导入校准台架 CSV 并完成辨识，再导入另一轮独立采集的验证 CSV。</p>
       )}
 
       {dataset && result && (
