@@ -19,7 +19,8 @@
 - ARX(1,1) least-squares estimation with fitted output and residual sequences.
 - Parameter uncertainty approximation, regressor condition number, and residual autocorrelation.
 - Linked input/output/prediction/residual charts, local run history, and CSV export.
-- Next increments: Chirp, spectral analysis, validation split, WLS/RLS, and state-space estimation.
+- Physical propulsion identification: estimate `kf`, `km`, and `τm` from four-motor transient, RPM, thrust-stand, and torque-stand data; return uncertainty and residual diagnostics.
+- Next increments: Chirp, spectral analysis, validation split, WLS/RLS, state-space estimation, inertia/drag identification, and instrumental-variable or errors-in-variables methods for noisy RPM.
 
 ## Phase 2 — Interactive discretization laboratory (implemented)
 - Editable continuous-time A/B matrices and sample time.
@@ -51,7 +52,7 @@
 - X-layout four-motor thrust/reaction-torque mapping and first-order motor response.
 - Exact-time motor command step changes and constant NED external-force disturbance injection.
 - Quaternion attitude integration, RK4 simulation, hover-feasibility diagnostics, and interactive 3D trajectory/state plots.
-- Next increments: aerodynamic identification, rotor gyroscopic effects, actuator saturation/delay, ground effect, and independent model validation.
+- Next increments: connect identified propulsion parameters to the physics simulator, then estimate mass/inertia/drag from flight logs; add rotor gyroscopic effects, actuator delay, ground effect, and independent model validation.
 - FMS reference trajectory vs MPC local reference.
 - Prediction horizon, sample rate, control rate, sensor delay, and compute budget.
 - Host → SIL → target RTOS → hardware-in-the-loop → controlled flight validation.
