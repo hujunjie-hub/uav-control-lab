@@ -36,7 +36,8 @@
 - Constraint activity, infeasibility explanation, bounded solve time, and safe fallback behavior.
 
 ## Phase 4 — Models, experiments, and learning records
-- Browser-local experiment history first; migrate to Supabase only after project provisioning.
+- Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
+- Browser-local model version save, search, pairwise parameter comparison, and JSON export.
 - Immutable raw datasets and versioned derived datasets.
 - Model registry with operating conditions, sample time, provenance, estimator, and validation metrics.
 - Searchable experiment records, comparison, CSV/JSON export, and linked knowledge cards.
