@@ -368,7 +368,7 @@ export function NmpcSqpWorkbench() {
             : analysis.alpha === 0 ? <p className="small-hint">当前点已没有找到能降低教学 merit 的步长；这不等同于真实 NMPC 的全局最优证明。</p>
               : <p className="small-hint">活动边界：{analysis.qp.activeConstraints.length
                 ? analysis.qp.activeConstraints.map((index) => activeConstraintNames[index]).join("、")
-                : "无"}；等式乘子 λ = [{analysis.qp.equalityMultipliers.map((value) => fmt(value, 4)).join(", ")}]。</p>}
+                : "无"}；等式乘子 λ = [{analysis.qp.equalityMultipliers.map((value) => fmt(value, 4)).join(", ")}]；活动不等式乘子 μ = [{analysis.qp.inequalityMultipliers.map((value) => fmt(value, 4)).join(", ")}]。</p>}
         </div>
       </div>
 
@@ -414,6 +414,7 @@ export function NmpcSqpWorkbench() {
             <div className="nmpc-sqp-equation">min<sub>d</sub> ∇J(zʲ)ᵀd + ½dᵀBʲd</div>
             <div className="nmpc-sqp-equation">J<sub>g</sub>(zʲ)d = −g(zʲ)</div>
             <div className="nmpc-sqp-equation">C d ≤ b(zʲ)</div>
+            <div className="nmpc-sqp-equation">Bʲ = diag(4，8，0.5，0.5)</div>
           </div>
           <div>
             <p className="small-hint">对当前活动集，QP 的 KKT 线性系统为：</p>
