@@ -95,32 +95,51 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
             detail="initial state violates velocity, body-rate or tilt constraints",
         )
 
+    initial_position = np.asarray(request.initial_position_ned_m, dtype=float)
+    target_position = np.asarray(request.target_position_ned_m, dtype=float)
+    target_attitude = np.radians(np.asarray(request.target_euler_deg, dtype=float))
+    position_delta = target_position - initial_position
+
     warm_start_used = request.warm_start_motor_commands is not None
     if warm_start_used:
         controls_guess = np.asarray(request.warm_start_motor_commands, dtype=float)
     else:
-        controls_guess = np.full((horizon, CONTROL_DIMENSION), hover_command, dtype=float)
+        pitch_delta = float(np.clip(
+            0.8 * position_delta[0] - 0.15 * initial_state[3],
+            -0.12,
+            0.12,
+        ))
+        roll_delta = float(np.clip(
+            0.8 * position_delta[1] - 0.15 * initial_state[4],
+            -0.12,
+            0.12,
+        ))
+        collective_delta = float(np.clip(
+            -0.8 * position_delta[2] - 0.15 * initial_state[5],
+            -0.12,
+            0.12,
+        ))
+        first_guess = np.clip(
+            hover_command + collective_delta
+            + np.array([
+                -pitch_delta - roll_delta,
+                pitch_delta - roll_delta,
+                pitch_delta + roll_delta,
+                -pitch_delta + roll_delta,
+            ]),
+            0.0,
+            1.0,
+        )
+        controls_guess = np.asarray([
+            hover_command + (first_guess - hover_command) * math.exp(-index / (horizon * 0.7))
+            for index in range(horizon)
+        ])
 
     states_guess = np.zeros((horizon, STATE_DIMENSION), dtype=float)
     previous_state = initial_state
     for index in range(horizon):
         previous_state = _rk4_step(previous_state, controls_guess[index], physics, sample_time)
         states_guess[index] = previous_state
-
-    initial_position = np.asarray(request.initial_position_ned_m, dtype=float)
-    target_position = np.asarray(request.target_position_ned_m, dtype=float)
-    target_attitude = np.radians(np.asarray(request.target_euler_deg, dtype=float))
-    position_delta = target_position - initial_position
-
-    target_quaternion = _quaternion_from_euler(*target_attitude)
-    target_conjugate = target_quaternion.copy()
-    target_conjugate[1:] *= -1.0
-    quaternion_error_matrix = np.array([
-        [target_conjugate[0], -target_conjugate[1], -target_conjugate[2], -target_conjugate[3]],
-        [target_conjugate[1], target_conjugate[0], -target_conjugate[3], target_conjugate[2]],
-        [target_conjugate[2], target_conjugate[3], target_conjugate[0], -target_conjugate[1]],
-        [target_conjugate[3], -target_conjugate[2], target_conjugate[1], target_conjugate[0]],
-    ])
 
     def objective(decision: np.ndarray) -> float:
         states, controls = _unpack(decision, horizon)
