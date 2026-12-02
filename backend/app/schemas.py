@@ -1,3 +1,5 @@
+import math
+
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -125,7 +127,7 @@ class QuadrotorSimulationRequest(BaseModel):
             self.sample_time_s,
             self.duration_s,
         ]
-        if not all(np.isfinite(value) for value in scalars):
+        if not all(math.isfinite(value) for value in scalars):
             raise ValueError("all physical parameters must be finite")
         if any(not np.isfinite(value) for vector in vectors for value in vector):
             raise ValueError("all vector values must be finite")
