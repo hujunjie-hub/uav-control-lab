@@ -18,13 +18,7 @@ export default function MpcPage() {
         title="约束优化、MPC 与 NMPC"
         description="先从有约束的最优化问题建立数学基础，再进入有限时域预测控制，最后将四旋翼非线性动力学放入 NMPC。"
       />
-      <LearningContext
-        position="阶段 06–08 · 优化与预测控制"
-        prerequisite="离散状态空间模型、微积分、线性代数与优化基本语言"
-        outcome="理解 KKT/QP、线性 MPC、NMPC 的预测结构和求解诊断"
-        nextLabel="综合闭环仿真实验"
-        nextHref="/workspace"
-      />
+      <LearningContext stageIds={["06", "07", "08"]} />
 
       <section className="panel" id="optimization-foundations">
         <div className="panel-heading">

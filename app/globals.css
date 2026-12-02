@@ -617,3 +617,15 @@
 .quad-nmpc-model-comparison .quad-nmpc-benchmark-grid{margin-top:10px}
 .quad-nmpc-model-comparison .quad-nmpc-benchmark-card{background:#0e1d20;border-color:#31534d}
 .quad-nmpc-model-comparison .quad-nmpc-benchmark-card .eyebrow{color:#9acfc2}
+
+
+.learning-context-handoff{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;border-top:1px solid #2b484a;padding-top:10px;margin-top:10px}
+.learning-context-handoff>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.learning-context-handoff>div>span{font:8px var(--mono);color:#6fa99f;letter-spacing:.5px}
+.learning-context-handoff p{margin:0;color:#9eafbd;font-size:9px;line-height:1.65}
+.learning-context-handoff>a{flex:0 0 auto;font-size:9px;color:#9de1d5;white-space:nowrap}
+@media(max-width:640px){
+  .learning-context-grid{grid-template-columns:1fr}
+  .learning-context-handoff{align-items:flex-start;flex-direction:column}
+  .learning-context-handoff>a{white-space:normal}
+}

@@ -116,6 +116,12 @@ P_k&=\lambda^{-1}(P_{k-1}-K_k\phi_k^TP_{k-1})
 
 The teaching experiment uses a fixed forgetting factor and Savitzky–Golay filtered derivatives. The UI plots convergence and compares estimates with the known SIL plant truth. Applying estimates updates only the controller model; absolute plant parameters remain frozen. The paired before/after benchmark also resets the plant to the same physical hover speed, so a change in controller mass does not silently change the plant's initial motor speed.
 
+## Page-level learning continuity
+
+Page learning context is derived from `lib/learning-curriculum.ts`, not duplicated in route components. Each route binds one or more ordered stage IDs. The shared component derives the prerequisite from the first stage, outcomes from all selected stages, and the handoff/next destination from the final stage. The learning roadmap reads the same stage records.
+
+This removes a common source of curriculum drift: a page title or next-step link changing while the roadmap still describes the previous dependency.
+
 ## Equation trace contract
 
 A major equation should expose:

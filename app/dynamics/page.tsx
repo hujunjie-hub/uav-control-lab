@@ -12,13 +12,7 @@ export default function DynamicsPage() {
         title="系统响应与局部线性化"
         description="在建立四旋翼物理模型之后，先研究系统如何随时间响应，再理解如何在指定工作点附近得到线性状态空间模型。这是系统辨识和线性 MPC 之间的重要桥梁。"
       />
-      <LearningContext
-        position="阶段 03 · 物理建模之后"
-        prerequisite="四旋翼连续时间模型、导数与微分方程"
-        outcome="能够解释系统动态响应，并得到指定工作点附近的局部线性模型"
-        nextLabel="系统辨识与统计验证"
-        nextHref="/identification"
-      />
+      <LearningContext stageIds={["03"]} />
 
       <section className="panel">
         <div className="panel-heading"><div><div className="eyebrow">01 / FIRST-ORDER RESPONSE</div><h2>一、一阶系统与时间常数</h2></div><Activity size={19} /></div>

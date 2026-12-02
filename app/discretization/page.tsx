@@ -8,13 +8,7 @@ import { Rk4DerivationLesson, ZohDerivationLesson } from "@/components/derivatio
 
 export default function DiscretizationPage() {
   return <><PageHeading eyebrow="CONTINUOUS TO DISCRETE / NUMERICAL METHODS" title="连续系统离散化" description="把连续时间动力学转换为按采样周期更新的离散模型。重点区分 ZOH 的输入保持假设与 RK4 的数值积分任务，并检查离散化误差。" />
-    <LearningContext
-      position="阶段 05 · 数字模型"
-      prerequisite="连续时间模型、采样数据与输入保持假设"
-      outcome="具有明确采样假设、离散状态方程和误差评估的预测模型"
-      nextLabel="约束优化与数值求解"
-      nextHref="/mpc#optimization-foundations"
-    />
+    <LearningContext stageIds={["05"]} />
     <ZohDerivationLesson />
     <div className="two-col-grid"><section className="panel"><div className="panel-heading"><div><div className="eyebrow">ZERO-ORDER HOLD</div><h2>ZOH：零阶保持</h2></div><Clock3 size={19} /></div><p className="panel-intro">假设一个采样周期内控制输入保持不变，连续线性系统可以得到精确的采样点状态转移。</p><MathBlock label="连续时间模型" formula={String.raw`\dot{x}(t)=Ax(t)+Bu(t)`} note="x：连续状态向量；u：输入向量；A：状态矩阵；B：输入矩阵。这里假设 A、B 在该模型区间内不随时间变化。" /><MathBlock label="离散状态转移" formula={String.raw`A_d=e^{AT_s},\qquad B_d=\int_0^{T_s}e^{A\tau}B\,d\tau`} note="Ts：采样周期；Ad：一个采样周期内的状态转移矩阵；Bd：输入到下一采样状态的映射。输入在每个采样周期内保持常值时，该式给出线性连续模型的精确采样点转移。" /><MathBlock label="增广矩阵指数" formula={String.raw`\exp\!\left(\begin{bmatrix}A&B\\0&0\end{bmatrix}T_s\right)=\begin{bmatrix}A_d&B_d\\0&I\end{bmatrix}`} /><div className="assumption-note"><strong>关键假设</strong><span>采样周期 Tₛ 内输入 u(t) 不变；若执行器输入在周期内快速变化，需评估 ZOH 假设带来的建模偏差。</span></div></section>
     <section className="panel"><div className="panel-heading"><div><div className="eyebrow">RUNGE-KUTTA 4</div><h2>RK4：四阶 Runge–Kutta</h2></div><Atom size={19} /></div><p className="panel-intro">RK4 用多个中间预测点重新计算原微分方程的斜率，再按满足四阶精度条件的权重组合。它适用于一般非线性状态方程，不会把非线性模型变成线性模型。</p><MathBlock label="显式 Runge–Kutta 的通用更新" formula={"\\mathbf{x}_{k+1}=\\mathbf{x}_k+h\\sum_{i=1}^{s}b_i k_i"} note="s 是阶段数；kᵢ 是阶段斜率；bᵢ 是 Butcher 加权系数。经典 RK4 取 s=4，完整的阶段位置、权重推导和误差分析见下方专题。" /><div className="assumption-note"><strong>继续深入</strong><span>查看 <Link href="#rk4-derivation">RK4 从泰勒展开、Butcher 四阶条件到四阶段交互实验的完整推导</Link>。</span></div></section></div>

@@ -11,13 +11,7 @@ export default function WorkspacePage() {
         description="把辨识得到的模型参数、控制器名义模型、六自由度被控模型、测量噪声和外部扰动连接起来，观察滚动优化在闭环中的实际表现。"
         action={<span className="build-status"><span className="status-dot" /> 软件仿真实验</span>}
       />
-      <LearningContext
-        position="阶段 09 · 综合实验"
-        prerequisite="物理模型、系统辨识、离散化、约束优化与 MPC/NMPC"
-        outcome="可复现、可回放、可比较，并能解释误差来源的闭环仿真实验"
-        nextLabel="沉淀问题、推导与实验结论"
-        nextHref="/records"
-      />
+      <LearningContext stageIds={["09"]} />
       <section className="panel">
         <div className="panel-heading"><div><div className="eyebrow">REFERENCE HIERARCHY</div><h2>全局目标如何变成 MPC 的局部参考</h2></div></div>
         <p className="panel-intro">完整控制链路中，任务目标不会直接变成 MPC 的单个目标点。通常先形成全局路径，再由轨迹生成层产生带时间信息的局部参考，MPC 只在当前预测窗口内优化跟踪行为。</p>

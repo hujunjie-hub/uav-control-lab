@@ -8,13 +8,7 @@ import { StatisticsDerivationLesson } from "@/components/derivation-lessons";
 
 export default function IdentificationPage() {
   return <><PageHeading eyebrow="SYSTEM IDENTIFICATION / DATA TO MODEL" title="系统辨识实验室" description="在模型结构已经明确的前提下，通过输入激励和输出数据估计未知参数，并使用残差、不确定度和独立数据判断模型是否可信。" />
-    <LearningContext
-      position="阶段 04 · 数据建模"
-      prerequisite="系统边界、物理模型、动态响应与基本统计概念"
-      outcome="带数据来源、工况、参数不确定度和独立验证指标的模型版本"
-      nextLabel="采样与数值离散化"
-      nextHref="/discretization"
-    />
+    <LearningContext stageIds={["04"]} />
     <StatisticsDerivationLesson />
     <div className="info-strip"><Info size={16} /><span>ARX(1,1) 教学实验使用可复现合成数据；四旋翼推进系统辨识支持合成数据和同步测量 CSV 导入。导入数据必须保留单位、时间同步、工况和数据来源，并使用独立数据验证。质量、惯量和气动参数的扩展辨识属于后续高级建模专题。</span></div>
     <div className="assumption-note"><strong>辨识与离散化不是一回事</strong><span>ARX 可以直接用采样输入/输出数据估计离散模型参数；推进模型也可以从采样响应估计物理参数。后面的 ZOH/RK4 则是把已知连续模型转换成离散状态更新关系。数据采样是辨识的条件之一，但不等于完成了连续模型离散化。</span></div>

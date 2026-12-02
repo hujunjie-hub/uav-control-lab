@@ -11,6 +11,7 @@ export type CurriculumStage = {
   topics: CurriculumTopic[];
   output: string;
   nextStep: string;
+  continuation?: { label: string; href: string };
 };
 
 export const curriculumStages: CurriculumStage[] = [
@@ -302,7 +303,11 @@ export const curriculumStages: CurriculumStage[] = [
       }
     ],
     "output": "可复现、可回放、可比较，并能解释误差来源的闭环仿真实验。",
-    "nextStep": "将实验结论沉淀为模型版本、知识卡片和下一轮待验证问题。"
+    "nextStep": "将实验结论沉淀为模型版本、知识卡片和下一轮待验证问题。",
+    "continuation": {
+      "label": "实验记录与知识沉淀",
+      "href": "/records"
+    }
   }
 ];
 

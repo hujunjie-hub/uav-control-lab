@@ -146,6 +146,17 @@
 - [x] Add regression coverage for warm-start sequence shifting without mutating the previous solution.
 - [x] Add formula links to the decision vector, dynamics defect, transition Jacobians, finite-difference steps, SQP step/Hessian/multipliers, and warm-start sequence.
 
+## Phase 5.4 — One source of truth for page learning context (implemented)
+
+- [x] Make `lib/learning-curriculum.ts` the single source for stage prerequisites, purpose, topics, outcomes, handoff, and destination.
+- [x] Replace manually duplicated learning-context text on foundations, physical modelling, dynamics, identification, discretization, MPC/NMPC, and closed-loop pages with stage-ID bindings.
+- [x] Derive page range, prerequisites, stage outputs, next concept, and destination from the selected curriculum stages.
+- [x] Support multi-stage pages (00–01 and 06–08) without maintaining a second summary by hand.
+- [x] Define the final stage's continuation to experiment records in the curriculum data.
+- [x] Fail visibly during rendering if a page references an unknown or empty stage selection.
+
+**Result:** editing the curriculum stage metadata now updates both the learning roadmap and the corresponding page-level learning context. The next audit will verify that lesson sections and formula definitions follow the same dependency order, not only the page headers.
+
 ## Remaining Phase 5 audit
 
 - [ ] Continue chapter-by-chapter equation coverage beyond the five priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.

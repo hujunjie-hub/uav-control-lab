@@ -12,13 +12,7 @@ export default function FoundationsPage() {
         title="基础理论：数学工具与系统描述"
         description="先建立统一的数学语言和系统抽象方法，再进入四旋翼动力学、系统辨识、离散化与预测控制。这里讲清后续所有章节反复使用的基础概念。"
       />
-      <LearningContext
-        position="阶段 00–01 · 系统基础"
-        prerequisite="无；数学内容可按需补齐和回看"
-        outcome="能明确系统边界，并正确解释状态、输入、输出、扰动、参数和坐标系"
-        nextLabel="四旋翼物理建模"
-        nextHref="/models"
-      />
+      <LearningContext stageIds={["00", "01"]} />
       <section className="panel" id="mathematical-tools">
         <div className="panel-heading"><div><div className="eyebrow">00 / MATHEMATICAL LANGUAGE</div><h2>一、后续课程需要哪些数学工具</h2></div><Sigma size={19} /></div>
         <p className="panel-intro">不要求先学完所有高等数学。只需要在遇到对应模型时，知道数学工具表达什么、为什么需要它，以及它在算法中承担什么作用。</p>
