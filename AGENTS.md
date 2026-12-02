@@ -20,3 +20,16 @@
 - Distinguish Host, SIL, HIL, and real-flight evidence.
 - Add tests for numerical algorithms and edge cases before marking them complete.
 - Never expose secrets or service-role keys in client code or source control.
+
+
+## Interaction-first product requirements
+
+- Treat every engineering module as an interactive workbench, not a static article with decorative controls.
+- Every visible control must perform a real action; do not ship dead, disabled, or placeholder buttons as completed features.
+- Parameter changes must be traceable to the numerical result, plotted signals, equations, and engineering interpretation.
+- Every experiment must expose assumptions, units, sample time, data provenance, reproducibility settings, solver status, and failure behavior where applicable.
+- Provide loading, empty, validation, and error states for every asynchronous workflow.
+- Keep controls keyboard-accessible, labelled, responsive, and usable on narrow screens.
+- Clearly distinguish synthetic/demo data, browser-local data, cloud-persisted data, SIL/HIL evidence, and real-flight evidence.
+- Never imply browser-local data is backed up or synchronized to the cloud.
+- Prefer interactive plots, editable parameters, searchable registries, comparisons, and exportable results over static screenshots or fixed example tables.
