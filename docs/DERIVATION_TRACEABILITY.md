@@ -14,7 +14,7 @@ The platform remains a teaching and software-simulation environment. Hardware de
 - Angular velocity and torque are expressed in FRD. The rigid-body equation is **I ω̇ + ω × (Iω) = τ**.
 - Continuous-time models use t; sampled quantities use k; the sample interval is Tₛ.
 - Process noise enters state evolution; measurement noise enters sensor observations.
-- For condensed MPC, the objective uses the explicit convention **J = ½ UᵀHU + qᵀU**. Under this convention, **H = B̄ᵀQ̄B̄ + R̄** and **q = B̄ᵀQ̄(Āx₀ − Xᵣ)**.
+- For condensed MPC, the objective uses the explicit convention **J = ½ UᵀHU + qᵀU**. Under this convention, **H = B̄ᵀQ̄B̄ + R̄** and **q = B̄ᵀQ̄(Āx₀ − Xᵣ)**. The backend's OSQP input is scaled as P=2H and q_OSQP=2q to represent the corresponding unhalved quadratic cost; scaling both terms by the same positive constant leaves the optimizer unchanged.
 
 ## Priority derivations
 
@@ -51,5 +51,5 @@ The first implementation covers the four highest-priority derivation chains and 
 - The Newton–Euler workbench is a local numeric teaching calculation, not a substitute for the full 17-state simulator. It omits translational drag by holding the displayed velocity at zero and includes the simulator's simplified angular damping coefficient.
 - The ARX workbench uses synthetic, seeded data. Its covariance expression is shown with its classical assumptions; measured output in the regressor can violate exogeneity and introduce errors-in-variables bias.
 - The ZOH example is exact for the displayed LTI double integrator under a constant input during each sample interval. It is not a claim that all sampled physical systems are exact under arbitrary intra-sample input variation.
-- The QP workbench uses a two-step double-integrator example and an explicit ½ objective convention. It demonstrates coefficient construction, not a replacement for the backend OSQP solve.
+- The QP workbench uses a two-step double-integrator example, equal stage weights, and an explicit ½ objective convention. The current backend additionally weights the terminal state by 5; the workbench shows the coefficient construction rather than claiming identical numeric coefficients. It also displays the corresponding OSQP P=2H and q=2q scaling.
 - All synthetic and numerical outputs remain teaching evidence; they are not measured aircraft data or hardware acceptance results.

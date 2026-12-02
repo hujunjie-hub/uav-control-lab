@@ -416,7 +416,9 @@ export function QpMatrixWorkbench() {
     );
     const constant = 0.5 * error.reduce((sum, value, index) => sum + weights[index] * value * value, 0);
     const determinant = h[0][0] * h[1][1] - h[0][1] * h[1][0];
-    return { abar, bbar, error, h, q, constant, determinant };
+    const osqpP = h.map((row) => row.map((value) => 2 * value));
+    const osqpQ = q.map((value) => 2 * value);
+    return { abar, bbar, error, h, q, osqpP, osqpQ, constant, determinant };
   }, [config]);
 
   return (
@@ -448,11 +450,13 @@ export function QpMatrixWorkbench() {
           <MatrixDisplay label="H = B̄ᵀ Q̄ B̄ + R̄" values={result.h} digits={5} />
           <MatrixDisplay label="q = B̄ᵀ Q̄ e₀" values={[[result.q[0]], [result.q[1]]]} digits={5} />
           <div className="derivation-equation-output">J(U) = ½ Uᵀ H U + qᵀ U + 常数项（{result.constant.toFixed(5)}）</div>
+          <MatrixDisplay label="OSQP P = 2H" values={result.osqpP} digits={5} />
+          <MatrixDisplay label="OSQP q = 2q" values={[[result.osqpQ[0]], [result.osqpQ[1]]]} digits={5} />
           <div className="derivation-metric-grid">
             <Metric label="det(H)" value={result.determinant.toFixed(7)} />
             <Metric label="H₁₂ 与 H₂₁" value={Math.abs(result.h[0][1] - result.h[1][0]) < 1e-10 ? "对称" : "需检查"} />
           </div>
-          <div className="assumption-note"><strong>观察矩阵依赖关系</strong><span>在线性时不变模型、固定时域和固定权重下，H 由 B̄、Q̄、R̄ 决定，不直接依赖当前状态 x₀ 和参考 Xref；q 则通过 e₀ = Āx₀ − Xref 随当前状态与参考变化。提高 R 会增大 H 的控制惩罚部分；改变 Q 或 Tₛ 会同时改变预测代价映射。</span></div>
+          <div className="assumption-note"><strong>观察矩阵依赖关系</strong><span>在线性时不变模型、固定时域和固定权重下，H 由 B̄、Q̄、R̄ 决定，不直接依赖当前状态 x₀ 和参考 Xref；q 则通过 e₀ = Āx₀ − Xref 随当前状态与参考变化。提高 R 会增大 H 的控制惩罚部分；改变 Q 或 Tₛ 会同时改变预测代价映射。本工作台采用等权两步状态代价，不含后端求解器对终端状态的 5 倍加权。
         </div>
       </div>
     </section>
