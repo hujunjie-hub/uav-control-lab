@@ -9,7 +9,7 @@ import { PageHeading } from "@/components/page-heading";
 import { curriculumLayers, curriculumStages } from "@/lib/learning-curriculum";
 
 const modules = [
-  { title: "基础理论与系统描述", desc: "补齐数学语言、系统边界、状态变量、坐标系与动态响应。", href: "/foundations", icon: BookOpen, tag: "知识起点" },
+  { title: "基础理论与系统描述", desc: "补齐数学语言、系统边界、状态变量与坐标约定。", href: "/foundations", icon: BookOpen, tag: "知识起点" },
   { title: "四旋翼物理模型", desc: "从平动、转动和推进关系建立连续时间动力学模型。", href: "/models", icon: Atom, tag: "物理建模" },
   { title: "系统响应与线性化", desc: "理解时间常数、阻尼、状态空间和工作点附近的线性模型。", href: "/dynamics", icon: Activity, tag: "动态分析" },
   { title: "系统辨识实验室", desc: "设计激励、区分噪声、估计参数并检查模型可信度。", href: "/identification", icon: Activity, tag: "数据建模" },
