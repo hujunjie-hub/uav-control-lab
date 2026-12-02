@@ -50,8 +50,11 @@ export function DynamicResponseWorkbench() {
     const steadyState = gain * input;
     const duration = mode === "first"
       ? Math.max(1, 5 * timeConstant)
-      : Math.max(2, Math.min(18, 8 / Math.max(0.15, dampingRatio * naturalFrequency)));
-    const time = Array.from({ length: 181 }, (_, index) => duration * index / 180);
+      : Math.max(2, Math.min(120, 8 / Math.max(0.05, dampingRatio * naturalFrequency)));
+    const sampleCount = mode === "first"
+      ? 181
+      : Math.max(181, Math.min(1201, Math.ceil(duration * naturalFrequency * 10 / Math.PI)));
+    const time = Array.from({ length: sampleCount }, (_, index) => duration * index / (sampleCount - 1));
     const response = time.map((t) => {
       if (mode === "first") return steadyState * (1 - Math.exp(-t / timeConstant));
       if (Math.abs(dampingRatio - 1) < 1e-4) {
