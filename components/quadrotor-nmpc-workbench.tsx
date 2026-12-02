@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Data, Layout } from "plotly.js";
 import { Download, Play, RotateCcw, StepForward } from "lucide-react";
+import { recordWorkflowArtifact } from "@/lib/engineering-workflow";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
   ssr: false,
@@ -181,6 +182,7 @@ export function QuadrotorNMPCWorkbench() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [loadedModelVersionId, setLoadedModelVersionId] = useState<string | null>(null);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
@@ -225,6 +227,14 @@ export function QuadrotorNMPCWorkbench() {
         motorTimeConstant: parameters.motorTimeConstant as number,
       };
       setConfig(next);
+      setLoadedModelVersionId(draft.id ?? null);
+      if (draft.id) {
+        try {
+          recordWorkflowArtifact("model", `LOAD-${draft.id}-${Date.now()}`, "推进模型载入四旋翼 NMPC", draft.validationStatus ?? "unknown", {}, draft.id);
+        } catch {
+          // Model loading must remain available even if local activity logging fails.
+        }
+      }
       setCurrentState(createInitialState(next));
       setWarmStart(null);
       setResult(null);
@@ -286,7 +296,21 @@ export function QuadrotorNMPCWorkbench() {
       if (!response.ok) {
         throw new Error(typeof body?.detail === "string" ? body.detail : "NMPC API 返回 " + response.status);
       }
-      setResult(body as NMPCResponse);
+      const solved = body as NMPCResponse;
+      setResult(solved);
+      try {
+        recordWorkflowArtifact("nmpc", `NMPC-${Date.now()}`, "四旋翼 NMPC 求解", solved.feasible ? "feasible" : solved.status, {
+          solverName: solved.solver_name,
+          solverTimeMs: solved.solver_time_ms,
+          iterations: solved.iterations,
+          objective: solved.objective,
+          dynamicsMaxResidual: solved.dynamics_max_residual,
+          activeConstraintCount: solved.active_constraints.length,
+          horizon: config.horizon,
+        }, loadedModelVersionId);
+      } catch {
+        // The optimizer result remains visible if local activity logging is unavailable.
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "四旋翼 NMPC 求解失败");
     } finally {
@@ -321,6 +345,7 @@ export function QuadrotorNMPCWorkbench() {
 
   function reset() {
     setConfig(DEFAULT_CONFIG);
+    setLoadedModelVersionId(null);
     setCurrentState(createInitialState(DEFAULT_CONFIG));
     setWarmStart(null);
     setResult(null);
