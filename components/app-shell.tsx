@@ -17,6 +17,7 @@ const groups: { title: string; items: { label: string; href: string; icon: Lucid
     { label: "公式与变量索引", href: "/reference", icon: Library },
   ] },
   { title: "工程实验", items: [
+    { label: "闭环实验工作台", href: "/workbench", icon: RadioTower },
     { label: "仿真实验记录", href: "/experiments", icon: FlaskConical },
     { label: "模型库", href: "/models", icon: Boxes },
     { label: "学习与复习记录", href: "/records", icon: ClipboardList },
