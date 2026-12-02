@@ -436,3 +436,34 @@
 .sil-experiment-table td{vertical-align:middle}
 .experiment-registry-group .model-row-actions{display:flex;align-items:center;gap:6px}
 .experiment-registry-group .model-row-actions .ghost-button{white-space:nowrap}
+
+
+
+/* Immutable dataset registry and provenance */
+.dataset-registry{display:grid;gap:16px;min-width:0}
+.dataset-table{min-width:1040px}
+.dataset-row-selected td{background:rgba(69,126,168,.09)}
+.dataset-select-button{padding:0;border:0;background:none;color:var(--accent,#8fc4e8);font:600 12px ui-monospace,SFMono-Regular,monospace;text-align:left;cursor:pointer}
+.dataset-select-button:hover{text-decoration:underline}
+.dataset-detail-panel{min-width:0}
+.dataset-metadata-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.dataset-metadata-grid>div{display:grid;gap:5px;padding:12px;border:1px solid var(--line,#26364a);border-radius:10px;background:rgba(255,255,255,.018);min-width:0}
+.dataset-metadata-grid span,.dataset-hash-block>span{font-size:10px;color:var(--muted,#91a1b4)}
+.dataset-metadata-grid b{font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.dataset-hash-block{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 14px;padding:12px;border:1px solid var(--line,#26364a);border-radius:10px;margin:12px 0}
+.dataset-hash-block code{font-size:10px;line-height:1.5;overflow-wrap:anywhere;color:var(--text,#dbe5f0)}
+.dataset-preview-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 8px}
+.dataset-preview-table{min-width:780px}
+.dataset-actions{margin:14px 0;flex-wrap:wrap}
+.dataset-transform-panel{border-top:1px solid var(--line,#26364a);margin-top:18px;padding-top:18px}
+.dataset-transform-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.dataset-transform-controls .lab-field{min-width:0}
+@media(max-width:800px){
+  .dataset-metadata-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dataset-transform-controls{grid-template-columns:1fr 1fr}
+  .dataset-hash-block{grid-template-columns:1fr}
+  .dataset-preview-heading{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:520px){
+  .dataset-metadata-grid,.dataset-transform-controls{grid-template-columns:1fr}
+}
