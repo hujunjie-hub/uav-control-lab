@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   Activity, ArrowUpRight, Atom, BookOpen, BookOpenCheck, BrainCircuit,
-  ChartNoAxesCombined, Clock3, Database, FlaskConical, Layers3, MoveRight,
+  ChartNoAxesCombined, Clock3, Database, FlaskConical, Library, MoveRight,
   Sigma, Waypoints, Workflow,
 } from "lucide-react";
 import { MetricCard } from "@/components/metric-card";
@@ -11,11 +11,12 @@ import { curriculumLayers, curriculumStages } from "@/lib/learning-curriculum";
 const modules = [
   { title: "基础理论与系统描述", desc: "补齐数学语言、系统边界、状态变量、坐标系与动态响应。", href: "/foundations", icon: BookOpen, tag: "知识起点" },
   { title: "四旋翼物理模型", desc: "从平动、转动和推进关系建立连续时间动力学模型。", href: "/models", icon: Atom, tag: "物理建模" },
+  { title: "系统响应与线性化", desc: "理解时间常数、阻尼、状态空间和工作点附近的线性模型。", href: "/dynamics", icon: Activity, tag: "动态分析" },
   { title: "系统辨识实验室", desc: "设计激励、区分噪声、估计参数并检查模型可信度。", href: "/identification", icon: Activity, tag: "数据建模" },
   { title: "连续系统离散化", desc: "理解采样、ZOH 矩阵指数、RK4 和数值误差。", href: "/discretization", icon: Sigma, tag: "数字模型" },
   { title: "优化与预测控制", desc: "从约束优化、KKT、QP 逐步进入线性 MPC 与 NMPC。", href: "/mpc", icon: BrainCircuit, tag: "控制算法" },
   { title: "综合闭环仿真", desc: "连接参考、控制器、被控模型、噪声、扰动和结果分析。", href: "/workspace", icon: Workflow, tag: "综合实验" },
-  { title: "模型版本库", desc: "追踪模型来源、参数、工况和独立验证结果。", href: "/models", icon: Layers3, tag: "模型管理" },
+  { title: "公式与变量索引", desc: "统一符号、单位、坐标系和连续/离散时间域。", href: "/reference", icon: Library, tag: "知识索引" },
   { title: "实验运行记录", desc: "检索、回放、比较和导出可复现实验。", href: "/experiments", icon: FlaskConical, tag: "实验管理" },
   { title: "学习与复习记录", desc: "沉淀推导过程、未解问题、实验结论和掌握状态。", href: "/records", icon: BookOpenCheck, tag: "知识沉淀" },
 ];
