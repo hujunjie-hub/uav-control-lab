@@ -38,7 +38,7 @@ type RunRecord = {
 };
 
 const STORAGE_KEY = "uav-control-lab:identification-runs:v1";
-const PLANT = { a: 0.91, b: 0.16, c: 0.01 };
+const CONTINUOUS_PLANT = { decayRate: 9.43, inputGain: 16.7467, biasRate: 1.0467 };
 
 function createRandom(seed: number) {
   let state = Math.max(1, Math.floor(seed)) % 2147483647;
@@ -78,16 +78,23 @@ function createExcitation(config: Config) {
 function makeSyntheticDataset(config: Config) {
   const random = createRandom(config.seed);
   const input = createExcitation(config);
+  const a = Math.exp(-CONTINUOUS_PLANT.decayRate * config.sampleTime);
+  const inputScale = (1 - a) / CONTINUOUS_PLANT.decayRate;
+  const truth = {
+    a,
+    b: CONTINUOUS_PLANT.inputGain * inputScale,
+    c: CONTINUOUS_PLANT.biasRate * inputScale,
+  };
   const state = [0];
   const output = [random.normal() * config.measurementNoise];
 
   for (let index = 0; index < input.length; index += 1) {
-    const next = PLANT.a * state[index] + PLANT.b * input[index] + PLANT.c
+    const next = truth.a * state[index] + truth.b * input[index] + truth.c
       + random.normal() * config.processNoise;
     state.push(next);
     output.push(next + random.normal() * config.measurementNoise);
   }
-  return { input, output };
+  return { input, output, truth };
 }
 
 function downloadCsv(run: RunRecord) {
@@ -184,7 +191,7 @@ export function IdentificationLab() {
         config: { ...config },
         input: dataset.input,
         output: dataset.output,
-        truth: { ...PLANT },
+        truth: dataset.truth,
         result,
       };
       setCurrent(record);
@@ -195,6 +202,13 @@ export function IdentificationLab() {
       setBusy(false);
     }
   }
+
+  const residualMean = current
+    ? current.result.residual.reduce((sum, value) => sum + value, 0) / current.result.residual.length
+    : 0;
+  const residualStd = current
+    ? Math.sqrt(current.result.residual.reduce((sum, value) => sum + (value - residualMean) ** 2, 0) / current.result.residual.length)
+    : 0;
 
   function resetControls() {
     setConfig({
@@ -224,7 +238,7 @@ export function IdentificationLab() {
 
           <div className="field-inline">
             <label className="field-label" htmlFor="random-seed">随机种子（保证复现）</label>
-            <input id="random-seed" className="field-number" type="number" min={1} max={999999} value={config.seed} onChange={(event) => updateConfig("seed", Math.max(1, Number(event.target.value) || 1))} />
+            <input id="random-seed" className="field-number" type="number" min={1} max={999999} value={config.seed} onChange={(event) => updateConfig("seed", Math.min(999999, Math.max(1, Number(event.target.value) || 1)))} />
           </div>
           <div className="button-row">
             <button className="primary-button" onClick={runExperiment} disabled={busy}><Play size={15} />{busy ? "计算中…" : "运行辨识实验"}</button>
@@ -274,8 +288,8 @@ export function IdentificationLab() {
             sampleTime={current.config.sampleTime}
           />
           <section className="residual-summary">
-            <div><span>残差均值</span><b>{(current.result.residual.reduce((sum, value) => sum + value, 0) / current.result.residual.length).toFixed(6)}</b></div>
-            <div><span>残差标准差</span><b>{Math.sqrt(current.result.residual.reduce((sum, value) => sum + value * value, 0) / current.result.residual.length).toFixed(6)}</b></div>
+            <div><span>残差均值</span><b>{residualMean.toFixed(6)}</b></div>
+            <div><span>残差标准差</span><b>{residualStd.toFixed(6)}</b></div>
             <div><span>残差 lag-1 自相关</span><b>{(current.result.residual_autocorrelation[0] ?? 0).toFixed(4)}</b></div>
             <div><span>回归条件数</span><b>{current.result.condition_number.toFixed(2)}</b></div>
           </section>
