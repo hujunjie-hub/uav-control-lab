@@ -79,3 +79,22 @@ def test_quadrotor_nmpc_rejects_wrong_warm_start_horizon():
     response = client.post("/api/v1/nmpc/quadrotor-position", json=payload)
 
     assert response.status_code == 422
+
+
+def test_quadrotor_nmpc_tracks_a_small_north_position_reference():
+    payload = default_nmpc_payload()
+    payload["sample_time_s"] = 0.02
+    payload["horizon"] = 8
+    payload["target_position_ned_m"] = [0.01, 0.0, 0.0]
+    payload["time_limit_s"] = 5.0
+    payload["max_iterations"] = 60
+
+    response = client.post("/api/v1/nmpc/quadrotor-position", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["feasible"] is True
+    assert body["first_motor_commands"] is not None
+    assert body["predicted_positions_ned_m"][-1][0] > 0.0
+    assert body["dynamics_max_residual"] < 1e-3
+    assert body["peak_tilt_deg"] <= payload["max_tilt_deg"] + 1e-2
