@@ -47,13 +47,23 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         for record in feasible
         if record["dynamics_max_residual"] is not None
     ]
+    wall_times = [float(record["wall_time_ms"]) for record in records]
+    deadline_misses = [record for record in records if record.get("deadline_missed", False)]
+    authorized_after_deadline = [
+        record for record in deadline_misses if record["control_authorized"]
+    ]
     return {
         "runs": len(records),
         "feasible_runs": len(feasible),
         "feasible_rate": len(feasible) / len(records) if records else 0.0,
         "timeout_runs": sum(bool(record["solver_deadline_reached"]) for record in records),
+        "deadline_miss_runs": len(deadline_misses),
+        "deadline_miss_rate": len(deadline_misses) / len(records) if records else 0.0,
+        "authorized_after_deadline_runs": len(authorized_after_deadline),
         "median_solver_time_ms": statistics.median(elapsed) if elapsed else None,
         "p95_solver_time_ms": float(np.percentile(elapsed, 95)) if elapsed else None,
+        "median_wall_time_ms": statistics.median(wall_times) if wall_times else None,
+        "p95_wall_time_ms": float(np.percentile(wall_times, 95)) if wall_times else None,
         "median_iterations": statistics.median(iterations) if iterations else None,
         "max_feasible_dynamics_residual": max(residuals) if residuals else None,
     }
@@ -90,6 +100,8 @@ def run_case(
                 "target_distance_m": target_distance_m,
                 "mode": "warm_same_problem" if use_warm_start else "cold",
                 "repeat": repeat + 1,
+                "control_period_ms": sample_time_s * 1000.0,
+                "time_budget_ms": time_limit_s * 1000.0,
                 "status": response.status,
                 "control_authorized": response.control_authorized,
                 "solver_deadline_reached": response.solver_deadline_reached,
@@ -111,6 +123,8 @@ def run_case(
                 "target_distance_m": target_distance_m,
                 "mode": "warm_same_problem" if use_warm_start else "cold",
                 "repeat": repeat + 1,
+                "control_period_ms": sample_time_s * 1000.0,
+                "time_budget_ms": time_limit_s * 1000.0,
                 "status": "request_or_solver_error",
                 "control_authorized": False,
                 "solver_deadline_reached": False,
@@ -122,6 +136,8 @@ def run_case(
                 "decision_bound_max_violation": None,
                 "active_constraints": [],
                 "solver_message": str(error),
+                "deadline_missed": wall_time_ms > sample_time_s * 1000.0,
+                "authorized_after_deadline": False,
             }
         records.append(record)
 
@@ -135,6 +151,11 @@ def main() -> None:
     parser.add_argument("--targets", type=str, default="0.5,1.0")
     parser.add_argument("--sample-time", type=float, default=0.01)
     parser.add_argument("--time-limit", type=float, default=1.0)
+    parser.add_argument(
+        "--enforce-sample-deadline",
+        action="store_true",
+        help="set the solver's soft deadline to the control sample period",
+    )
     parser.add_argument("--max-iterations", type=int, default=20)
     parser.add_argument("--output-dir", type=Path, default=REPOSITORY_ROOT / "artifacts" / "nmpc-benchmarks")
     args = parser.parse_args()
@@ -143,8 +164,8 @@ def main() -> None:
         parser.error("--repeats must be between 1 and 20")
     if not 0.0 < args.sample_time <= 0.02:
         parser.error("--sample-time must be in (0, 0.02]")
-    if not 0.05 < args.time_limit <= 5.0:
-        parser.error("--time-limit must be in (0.05, 5]")
+    if not 0.001 < args.time_limit <= 5.0:
+        parser.error("--time-limit must be in (0.001, 5]")
     if not 5 <= args.max_iterations <= 150:
         parser.error("--max-iterations must be between 5 and 150")
 
@@ -155,6 +176,11 @@ def main() -> None:
     if not targets or any(not np.isfinite(target) or not 0.0 < target <= 5.0 for target in targets):
         parser.error("--targets must be comma-separated distances in (0, 5] metres")
 
+    effective_time_limit_s = (
+        min(args.time_limit, args.sample_time)
+        if args.enforce_sample_deadline
+        else args.time_limit
+    )
     all_records: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []
     for horizon in args.horizons:
@@ -165,7 +191,7 @@ def main() -> None:
                     target_distance_m=target,
                     repeats=args.repeats,
                     sample_time_s=args.sample_time,
-                    time_limit_s=args.time_limit,
+                    time_limit_s=effective_time_limit_s,
                     max_iterations=args.max_iterations,
                     use_warm_start=warm_start,
                 )
@@ -190,7 +216,9 @@ def main() -> None:
             "horizons": args.horizons,
             "targets_m": targets,
             "sample_time_s": args.sample_time,
-            "time_limit_s": args.time_limit,
+            "requested_time_limit_s": args.time_limit,
+            "effective_time_limit_s": effective_time_limit_s,
+            "enforce_sample_deadline": args.enforce_sample_deadline,
             "max_iterations": args.max_iterations,
         },
         "summary": summaries,
