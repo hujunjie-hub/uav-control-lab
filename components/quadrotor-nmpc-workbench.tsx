@@ -510,7 +510,7 @@ export function QuadrotorNMPCWorkbench() {
             <span>严格控制周期软截止（求解预算不超过 Ts）</span>
             <strong>{(Math.min(config.timeLimit, config.sampleTime) * 1000).toFixed(0)} ms</strong>
           </label>
-          <p className="small-hint">严格模式：本次求解预算 = min(离线时间上限, Ts)。关闭时使用离线时间上限；即使结果可行，也可能错过真实控制周期。</p>
+          <p className="small-hint">严格模式：本次仿真求解预算 = min(离线时间上限, Ts)。关闭时使用离线时间上限；即使结果数值可行，也可能错过设定的模拟采样周期。该指标用于教学和算法对比，不代表硬实时能力。</p>
           <RangeControl id="nmpc-iterations" label="SQP 最大迭代次数" value={config.maxIterations} min={5} max={150} step={5} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("maxIterations", value)} />
 
           <div className="lab-section-label quad-divider">COST WEIGHTS</div>
