@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity, Atom, BookOpen, Boxes, BrainCircuit, ClipboardList,
+  Activity, Atom, BookOpen, BrainCircuit, ClipboardList,
   FlaskConical, Gauge, GraduationCap, Home, Library, RadioTower,
   Sigma, Workflow,
 } from "lucide-react";
@@ -17,6 +17,7 @@ const groups: { title: string; items: { label: string; href: string; icon: Lucid
   { title: "理论与模型", items: [
     { label: "基础理论", href: "/foundations", icon: BookOpen },
     { label: "四旋翼物理模型", href: "/models", icon: Atom },
+    { label: "系统响应与线性化", href: "/dynamics", icon: Activity },
     { label: "系统辨识", href: "/identification", icon: Activity },
     { label: "连续系统离散化", href: "/discretization", icon: Sigma },
     { label: "优化与 MPC/NMPC", href: "/mpc", icon: BrainCircuit },
@@ -25,7 +26,6 @@ const groups: { title: string; items: { label: string; href: string; icon: Lucid
   { title: "实验与沉淀", items: [
     { label: "综合闭环仿真", href: "/workspace", icon: Workflow },
     { label: "实验运行记录", href: "/experiments", icon: FlaskConical },
-    { label: "模型版本库", href: "/models", icon: Boxes },
     { label: "学习与复习记录", href: "/records", icon: ClipboardList },
   ] },
 ];
