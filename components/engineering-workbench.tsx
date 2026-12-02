@@ -28,8 +28,10 @@ const EMPTY_SNAPSHOT: WorkflowSnapshot = {
   activeModelVersionId: null,
 };
 
+type WorkflowStageType = Exclude<WorkflowArtifactType, "model">;
+
 const STAGE_DEFINITIONS: {
-  type: WorkflowArtifactType;
+  type: WorkflowStageType;
   title: string;
   description: string;
   href: string;
