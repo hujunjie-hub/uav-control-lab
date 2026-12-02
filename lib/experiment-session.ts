@@ -76,6 +76,11 @@ export type ClosedLoopSession = {
     title?: string;
     sourceRunId?: string;
     createdAt?: string;
+    estimator?: string;
+    dataSource?: string;
+    operatingConditions?: Record<string, string | number | null>;
+    parameterStd?: Record<string, number>;
+    metrics?: Record<string, number>;
     parentModelIds?: string[];
   };
   controllerModel: ClosedLoopPhysicsModel;
