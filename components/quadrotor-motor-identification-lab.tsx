@@ -437,11 +437,17 @@ export function QuadrotorMotorIdentificationLab() {
           <RangeControl id="quad-id-kf" label="仿真真实推力系数 kf" value={config.thrustCoefficient} min={4e-6} max={14e-6} step={0.25e-6} format={(value) => value.toExponential(3)} onChange={(value) => updateConfig("thrustCoefficient", value)} />
           <RangeControl id="quad-id-km" label="仿真真实反扭矩系数 km" value={config.torqueCoefficient} min={0.8e-7} max={3e-7} step={0.1e-7} format={(value) => value.toExponential(3)} onChange={(value) => updateConfig("torqueCoefficient", value)} />
           <RangeControl id="quad-id-tau" label="仿真真实电机时间常数 τm" value={config.motorTimeConstant} min={0.02} max={0.12} step={0.002} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("motorTimeConstant", value)} />
-          <RangeControl id="quad-id-max-speed" label="最大电机角速度 Ωmax" value={config.maxMotorSpeed} min={700} max={1100} step={25} format={(value) => value.toFixed(0) + " rad/s"} onChange={(value) => updateConfig("maxMotorSpeed", value)} />
+          <RangeControl id="quad-id-max-speed" label="最大电机角速度 Ωmax" value={config.maxMotorSpeed} min={100} max={3000} step={10} format={(value) => value.toFixed(0) + " rad/s"} onChange={(value) => updateConfig("maxMotorSpeed", value)} />
 
           <div className="lab-section-label quad-divider">EXCITATION & SAMPLING</div>
-          <RangeControl id="quad-id-samples" label="辨识样本数" value={config.samples} min={100} max={2000} step={50} format={(value) => value.toFixed(0) + " 个间隔"} onChange={(value) => updateConfig("samples", value)} />
-          <RangeControl id="quad-id-dt" label="采样周期 Ts" value={config.sampleTime} min={0.005} max={0.1} step={0.005} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("sampleTime", value)} />
+          <div className="lab-field">
+            <div className="control-row"><label htmlFor="quad-id-samples">辨识样本数</label><strong>{config.samples} 个间隔</strong></div>
+            <input id="quad-id-samples" className="field-number" type="number" min={100} max={2000} step={1} value={config.samples} onChange={(event) => updateConfig("samples", Math.min(2000, Math.max(100, Number(event.target.value) || 100)))} />
+          </div>
+          <div className="lab-field">
+            <div className="control-row"><label htmlFor="quad-id-dt">采样周期 Ts</label><strong>{config.sampleTime.toFixed(4)} s</strong></div>
+            <input id="quad-id-dt" className="field-number" type="number" min={0.0001} max={0.1} step="any" value={config.sampleTime} onChange={(event) => updateConfig("sampleTime", Math.min(0.1, Math.max(0.0001, Number(event.target.value) || 0.0001)))} />
+          </div>
           <RangeControl id="quad-id-process-noise" label="过程噪声标准差" value={config.processNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% Ωmax"} onChange={(value) => updateConfig("processNoiseRatio", value)} />
           <RangeControl id="quad-id-measurement-noise" label="测量噪声标准差" value={config.measurementNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% 满量程"} onChange={(value) => updateConfig("measurementNoiseRatio", value)} />
           <div className="lab-field">
