@@ -186,6 +186,9 @@ export function QuadrotorNMPCWorkbench() {
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
+    if (["thrustCoefficient", "torqueCoefficient", "motorTimeConstant", "maxMotorSpeed"].includes(String(key))) {
+      setLoadedModelVersionId(null);
+    }
     setWarmStart(null);
     setResult(null);
     setError("");
@@ -392,7 +395,7 @@ export function QuadrotorNMPCWorkbench() {
       </div>
       <p className="panel-intro">直接使用六自由度物理模型作为非线性预测约束。每个预测节点包含位置、速度、四元数、机体系角速度和四电机转速；优化变量同时包含预测状态与电机指令。求解后可在 SIL 预测模型中推进一步，再用新状态和移位控制序列重新求解。</p>
       <div className="quad-nmpc-import-row">
-        <button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入推进系统辨识参数</button>
+        <button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入当前推进系统模型</button>
         <span>{warmStart ? "Warm Start 已就绪" : "首次求解使用悬停电机指令作为初值"}</span>
       </div>
       {notice && <p className="small-hint quad-nmpc-notice">{notice}</p>}
