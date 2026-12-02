@@ -51,6 +51,10 @@ type CurrentState = {
 type NMPCResponse = {
   status: string;
   feasible: boolean;
+  control_authorized: boolean;
+  fallback_action: string;
+  solver_deadline_reached: boolean;
+  solver_message: string;
   solver_name: string;
   solver_time_ms: number;
   iterations: number;
@@ -432,6 +436,9 @@ export function QuadrotorNMPCWorkbench() {
                   ))}
                 </div>
               )}
+              <div className="small-hint">控制授权：{result.control_authorized ? "通过本次 SIL 约束检查（不等于真实飞行授权）" : "禁止执行 NMPC 输出；" + result.fallback_action}</div>
+              {result.solver_deadline_reached && <div className="error-message">求解时间预算已触发，当前结果没有控制授权。</div>}
+              <div className="small-hint">求解器：{result.solver_message}</div>
               <div className="small-hint">Warm Start：{result.warm_start_used ? "已使用上一轮移位控制序列" : "未使用，采用悬停初值"}</div>
               <div className="small-hint">活跃约束：{result.active_constraints.length ? result.active_constraints.join(" · ") : "无"}</div>
               <p className="small-hint">{result.message}</p>
