@@ -30,6 +30,7 @@
 - Every visible control must perform a real action; do not ship dead, disabled, or placeholder buttons as completed features.
 - Quadrotor dynamics must state frame conventions explicitly. This project baseline uses NED world / FRD body, body-to-NED quaternion attitude, and documented rotor numbering/signs.
 - Propulsion identification must preserve synchronized command/RPM/thrust/torque samples, check persistent excitation, report residuals and uncertainty, and distinguish synthetic data from imported bench measurements. Compare OLS with command-instrumented 2SLS for noisy RPM; report first-stage F and instrument assumptions. Never treat F ≥ 10 as proof of instrument validity or IV as safe for closed-loop endogenous commands.
+- Independent propulsion validation must use separately collected run IDs; score the frozen reference model before re-estimating each holdout condition. Record voltage, temperature, payload, propeller ID, estimator, and prediction residuals. Never describe a relabelled copy of calibration data as independent validation.
 - Parameter changes must be traceable to the numerical result, plotted signals, equations, and engineering interpretation.
 - Every experiment must expose assumptions, units, sample time, data provenance, reproducibility settings, solver status, and failure behavior where applicable.
 - Provide loading, empty, validation, and error states for every asynchronous workflow.
