@@ -708,8 +708,8 @@ export function ClosedLoopWorkbench() {
     configuration.targetEast - currentState.position[1],
     configuration.targetDown - currentState.position[2],
   );
-  const latestTime = samples[samples.length - 1]?.time_s ?? 0;
   const selectedSample = samples[selectedSampleIndex] ?? null;
+  const latestTime = selectedSample?.time_s ?? 0;
 
   function selectTimelineSample(index: number) {
     const boundedIndex = Math.max(0, Math.min(samples.length - 1, index));
