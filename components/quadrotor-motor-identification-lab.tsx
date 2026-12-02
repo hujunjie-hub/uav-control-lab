@@ -442,6 +442,9 @@ export function QuadrotorMotorIdentificationLab() {
 
   async function importValidationCsv(file: File) {
     setValidationError("");
+    setValidationDataset(null);
+    setValidationDatasetVersionId("");
+    setValidationFileName("");
     try {
       const rawCsvText = await file.text();
       const parsed = parseBenchCsv(rawCsvText, validationMaxMotorSpeed);
@@ -991,6 +994,7 @@ export function QuadrotorMotorIdentificationLab() {
                 </span>
               </div>
               <div className="small-hint">参考校准批次：{batch.reference_run_id} · 漂移筛查阈值：{batch.max_parameter_drift_percent.toFixed(1)}%</div>
+              {(batch.referenceDatasetVersionId || batch.validationDatasetVersionId) && <div className="small-hint">数据集版本：{batch.referenceDatasetVersionId && <a href={"/datasets?dataset=" + encodeURIComponent(batch.referenceDatasetVersionId)}>校准 {batch.referenceDatasetVersionId}</a>}{batch.referenceDatasetVersionId && batch.validationDatasetVersionId ? " · " : ""}{batch.validationDatasetVersionId && <a href={"/datasets?dataset=" + encodeURIComponent(batch.validationDatasetVersionId)}>独立验证 {batch.validationDatasetVersionId}</a>}</div>}
               <div className="small-hint">电池 {item.condition.battery_voltage_v ?? "—"} V · 电机温度 {item.condition.motor_temperature_c ?? "—"} °C · 载荷 {item.condition.payload_mass_kg ?? "—"} kg · 桨叶 {item.condition.propeller_id ?? "未记录"} · {item.estimator.toUpperCase()}</div>
               <div className="quad-id-validation-metrics">
                 <div><span>电机转速 RMSE</span><b>{item.reference_prediction_metrics.motor_speed.rmse.toFixed(3)} rad/s</b></div>
