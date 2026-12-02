@@ -8,7 +8,7 @@ export default function ExperimentsPage() {
     <PageHeading
       eyebrow="EXPERIMENT REGISTRY / REPRODUCIBILITY"
       title="仿真实验与记录"
-      description="统一登记实验目的、模型版本、输入激励、噪声假设、算法配置、结果指标和结论。当前已接入浏览器本地的系统辨识运行记录。"
+      description="统一查看 ARX 系统辨识与 NMPC 闭环 SIL 实验，按模型版本、运行状态和结果指标检索；支持原始记录导出与一键跳转逐采样回放。"
       action={<Link href="/identification" className="primary-button"><Plus size={15} />新建辨识实验</Link>}
     />
     <div className="metric-grid compact-metrics">

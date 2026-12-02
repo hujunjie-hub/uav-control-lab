@@ -88,3 +88,37 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Session records preserve source model/version, exact controller and plant parameters, noise seed, constraints, weights, sample time, horizon, per-cycle actual/measured states, motor commands, solver diagnostics, and final tracking error.
 - Browser-local session history supports replay and CSV/JSON export. It is not cloud-synchronized.
 - SIL shares the current RK4 model implementation between controller and plant with parameter mismatch; it is not independent validation of the model structure or of physical flight performance.
+
+## Unified model library and experiment timeline
+
+- `lib/model-registry.ts` is the browser-local version registry for ARX identification models, quadrotor propulsion snapshots, and full six-degree-of-freedom physics models.
+- Each version records sample time and operating conditions, source/data provenance, estimator, parameters, uncertainty where available, validation status and metrics, plus parent-model lineage.
+- The registry imports legacy `model-versions:v1` and `quadrotor-identified-parameters:v1` records on read, preserving original IDs and source metadata. Deletions are tracked so legacy records are not silently restored.
+- Identification and propulsion workflows write new model versions to the shared registry. The closed-loop workspace can load propulsion parameters or a complete six-degree-of-freedom model and save the current controller model as a child version.
+- Each closed-loop session snapshots the active model identity and lineage; later model changes do not rewrite past experiment sessions.
+- The experiment timeline selects a stored sample index and synchronizes displayed state, solver diagnostics, selected point in the 3D path, and selected time markers in response charts. It replays recorded samples and does not rerun the solver.
+- Model versions and SIL sessions remain browser-local. Cross-device synchronization and multi-user concurrency require a separately provisioned persistence service.
+
+## Cross-session SIL comparison
+
+- The closed-loop workspace compares two saved sessions by elapsed time from each run's own start, not by sample index.
+- Actual N/E/D position, measured-minus-actual position error, four motor-command channels, NMPC solver latency, dynamics residual, and decision-bound violation are overlaid on elapsed-time axes. Sessions with different sample periods retain their original sample timestamps; the comparison does not invent interpolated measurements.
+- The metric table compares final target error, mean and P95 solver latency, solver failures, maximum dynamics residual, and maximum decision-bound violation. Target coordinates and reached-target status remain visible so different goals are not mistaken for directly equivalent trials.
+- This is a comparison of recorded SIL runs, not a statistical validation report or evidence of real-flight performance.
+## Unified experiment registry
+
+- The /experiments route reads ARX identification runs and closed-loop SIL sessions from their existing browser-local stores; it does not duplicate or rewrite raw session records.
+- The registry supports type and excitation filters, shared text search, ARX CSV export, and full SIL JSON export.
+- Saving an ARX run or SIL session dispatches a same-tab registry event. Cross-tab changes are observed through the browser storage event.
+- A SIL record links directly to `/workspace?session=<id>`; the workspace loads that exact stored session and removes the query parameter after restoring the replay state.
+- The registry remains local-only. Cloud persistence and cross-device access require the separately provisioned Supabase schema and policies.
+
+## Dataset version registry and model provenance
+
+- `lib/dataset-registry.ts` stores immutable browser-local dataset versions. A version records normalized numeric arrays, source kind, role (calibration / validation / derived), sample period, original time origin, maximum motor speed, creation time, and SHA-256 content identity.
+- Imported bench CSV versions retain the exact original file text and a separate source-file SHA-256. Synthetic versions retain the generation configuration and random seed. Storage quota failures are surfaced instead of silently dropping the source data.
+- A crop operation creates a new derived version with its parent dataset ID and half-open control-interval range `[start, end)`. It preserves N command intervals and the corresponding N+1 measurement endpoints; the parent is never edited.
+- Calibration and holdout datasets have distinct roles. The registry rejects identical normalized data content across these roles, so a renamed or reformatted copy cannot be passed off as independent validation.
+- Propulsion model versions carry `datasetVersionIds`. Independent validation creates a child model version linked to both the frozen reference model and holdout dataset; the original model parameters remain immutable.
+- The `/datasets` route provides search, checksum inspection, preview, raw/normalized CSV and JSON export, derived crop creation, and deep links back to calibration or holdout loading in the identification lab.
+- Persistence remains browser-local. Supabase schema, authorization and cross-device synchronization remain a separate future step.

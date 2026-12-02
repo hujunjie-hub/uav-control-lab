@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Database, Download, Play, RotateCcw, Trash2 } from "lucide-react";
 import { IdentificationCharts } from "@/components/identification-charts";
+import { saveModelVersion } from "@/lib/model-registry";
+import { EXPERIMENT_REGISTRY_CHANGED_EVENT } from "@/lib/experiment-session";
 
 type Excitation = "prbs" | "step" | "multisine";
 type Config = {
@@ -174,7 +176,10 @@ export function IdentificationLab() {
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
-    if (historyLoaded) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+    if (historyLoaded) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      window.dispatchEvent(new Event(EXPERIMENT_REGISTRY_CHANGED_EVENT));
+    }
   }, [history, historyLoaded]);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
@@ -250,7 +255,37 @@ export function IdentificationLab() {
           conditionNumber: current.result.condition_number,
         },
       };
-      window.localStorage.setItem(MODEL_STORAGE_KEY, JSON.stringify([model, ...models].slice(0, 50)));
+      saveModelVersion({
+        schemaVersion: 1,
+        id: model.id,
+        kind: "arx-identification",
+        title: model.modelType,
+        sourceRunId: model.sourceRunId,
+        createdAt: model.createdAt,
+        source: "系统辨识实验",
+        dataSource: model.dataKind,
+        estimator: "least-squares ARX(1,1)",
+        validationStatus: model.validationStatus,
+        operatingConditions: {
+          excitation: model.config.excitation,
+          samples: model.config.samples,
+          sampleTime: model.config.sampleTime,
+          amplitude: model.config.amplitude,
+          processNoise: model.config.processNoise,
+          measurementNoise: model.config.measurementNoise,
+          seed: model.config.seed,
+        },
+        parameters: model.coefficients,
+        parameterStd: model.parameterStd,
+        metrics: model.metrics,
+      });
+      try {
+        window.localStorage.setItem(MODEL_STORAGE_KEY, JSON.stringify([model, ...models].slice(0, 50)));
+      } catch {
+        setSavedModelRunIds((previous) => [...previous, current.id]);
+        setModelNotice("模型版本已保存到统一模型库，但旧版兼容记录写入失败。");
+        return;
+      }
       setSavedModelRunIds((previous) => [...previous, current.id]);
       setModelNotice("已保存为本地模型版本；该合成数据模型仍需独立验证。");
     } catch {

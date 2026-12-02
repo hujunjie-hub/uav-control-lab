@@ -1,4 +1,5 @@
 export const CLOSED_LOOP_SESSION_STORAGE_KEY = "uav-control-lab:closed-loop-sessions:v1";
+export const EXPERIMENT_REGISTRY_CHANGED_EVENT = "uav-control-lab:experiment-registry-changed";
 
 export type ClosedLoopSample = {
   step: number;
@@ -72,6 +73,16 @@ export type ClosedLoopSession = {
     id: string;
     source: string;
     validationStatus: string;
+    kind?: "arx-identification" | "quadrotor-propulsion" | "quadrotor-physics";
+    title?: string;
+    sourceRunId?: string;
+    createdAt?: string;
+    estimator?: string;
+    dataSource?: string;
+    operatingConditions?: Record<string, string | number | null>;
+    parameterStd?: Record<string, number>;
+    metrics?: Record<string, number>;
+    parentModelIds?: string[];
   };
   controllerModel: ClosedLoopPhysicsModel;
   plantModel: {
@@ -114,5 +125,6 @@ export function saveClosedLoopSession(session: ClosedLoopSession): ClosedLoopSes
   const sessions = readClosedLoopSessions();
   const next = [session, ...sessions.filter((item) => item.id !== session.id)].slice(0, 20);
   window.localStorage.setItem(CLOSED_LOOP_SESSION_STORAGE_KEY, JSON.stringify(next));
+  window.dispatchEvent(new Event(EXPERIMENT_REGISTRY_CHANGED_EVENT));
   return next;
 }

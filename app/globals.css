@@ -421,3 +421,98 @@
   .learning-context-heading{align-items:flex-start;flex-direction:column}
   .dashboard-learning-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Unified model library and sample-by-sample experiment timeline */
+.closed-loop-model-current{min-width:180px;flex:1}
+.closed-loop-model-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;min-width:0}
+.closed-loop-model-actions .field-select{min-width:190px;max-width:260px;font-size:9px}
+.closed-loop-model-actions .ghost-button{white-space:nowrap}
+.closed-loop-timeline{margin-top:18px;padding:15px;background:#101c2a;border:1px solid #2b3e53;border-radius:8px}
+.closed-loop-timeline .panel-heading{margin-bottom:12px}
+.closed-loop-timeline .panel-heading h3{margin:2px 0 0;font-size:14px}
+.closed-loop-timeline-empty{padding:18px 12px;border:1px dashed #34485e;border-radius:6px;color:#8297aa;font-size:9px;line-height:1.7}
+.closed-loop-timeline-range{display:grid;grid-template-columns:auto minmax(100px,1fr) auto;align-items:center;gap:12px;margin:10px 0 13px}
+.closed-loop-timeline-range span{font:8px var(--mono);color:#90a5b9;white-space:nowrap}
+.closed-loop-timeline-range input{width:100%;accent-color:#71c9b4;cursor:pointer}
+.closed-loop-timeline-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}
+.closed-loop-timeline-step{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:9px 9px 10px;background:#0d1724;border:1px solid #2b3e53;border-radius:5px;color:#a7b9ca;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.closed-loop-timeline-step:hover{border-color:#64869b}
+.closed-loop-timeline-step.selected{background:#193044;border-color:#76c8b4;box-shadow:inset 0 0 0 1px rgba(118,200,180,.18)}
+.closed-loop-timeline-step strong{font:10px var(--mono);color:#d8e6ed}
+.closed-loop-timeline-step small{font:8px var(--mono);color:#8197aa}
+.timeline-status{position:absolute;right:8px;top:9px;width:6px;height:6px;border-radius:50%;background:#d79b65}
+.timeline-status.authorized{background:#72c9b1}
+.closed-loop-timeline-detail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #293c50}
+.closed-loop-timeline-detail>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.closed-loop-timeline-detail span{font-size:8px;color:#8197aa}
+.closed-loop-timeline-detail strong{font:9px var(--mono);line-height:1.5;color:#cbdbe4;overflow-wrap:anywhere}
+.unified-model-table{min-width:1050px}
+.unified-model-table td{vertical-align:top}
+.model-value-list{display:flex;flex-direction:column;gap:4px;min-width:105px}
+.model-value-list span{font:8px var(--mono);color:#a8bac8;white-space:nowrap}
+.model-value-list b{font-family:inherit;color:#7f9db1;font-weight:600}
+@media(max-width:1050px){.closed-loop-model-actions{justify-content:flex-start}.closed-loop-timeline-detail{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.closed-loop-model-bar{align-items:stretch}.closed-loop-model-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}.closed-loop-model-actions .field-select{max-width:none;min-width:0;grid-column:1/-1}.closed-loop-timeline-range{gap:7px}.closed-loop-timeline-steps{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:480px){.closed-loop-timeline-detail{grid-template-columns:1fr 1fr}.closed-loop-timeline-steps{grid-template-columns:repeat(3,minmax(0,1fr))}.closed-loop-model-actions{grid-template-columns:1fr}.closed-loop-model-actions .field-select{grid-column:auto}}
+
+.closed-loop-model-empty{margin:-4px 0 12px;padding:9px 12px;border:1px dashed #34485e;border-radius:5px;color:#91a7bb;font-size:9px;line-height:1.6}
+.closed-loop-model-empty a{color:#9bd5c8;text-decoration:underline;text-underline-offset:2px}
+
+
+
+/* Cross-session SIL comparison */
+.closed-loop-comparison{margin-top:18px;padding:16px;background:#101c2a;border:1px solid #2b3e53;border-radius:8px}
+.closed-loop-comparison .panel-heading{margin-bottom:14px}
+.closed-loop-comparison .panel-heading h3{margin:2px 0 0;font-size:14px}
+.closed-loop-comparison-selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.closed-loop-comparison-selectors label{display:flex;flex-direction:column;gap:6px;min-width:0}
+.closed-loop-comparison-selectors label>span{font-size:9px;color:#91a7bb}
+.closed-loop-comparison-selectors .field-select{width:100%;min-width:0}
+.closed-loop-comparison-meta{display:flex;flex-wrap:wrap;gap:7px 16px;padding:10px 12px;margin-bottom:12px;background:#0d1724;border:1px solid #26394d;border-radius:5px}
+.closed-loop-comparison-meta span{font-size:8px;line-height:1.6;color:#9db0c1}
+.closed-loop-comparison-meta span:last-child{flex-basis:100%;color:#7f9db1}
+.closed-loop-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.closed-loop-comparison-grid .chart-card{min-width:0}
+.closed-loop-comparison-grid .chart-card:last-child{grid-column:1/-1}
+.closed-loop-comparison-table{margin-top:12px}
+.closed-loop-comparison-empty{padding:18px 12px;border:1px dashed #34485e;border-radius:6px;color:#8297aa;font-size:9px;line-height:1.7}
+@media(max-width:760px){.closed-loop-comparison-grid{grid-template-columns:1fr}.closed-loop-comparison-grid .chart-card:last-child{grid-column:auto}}
+@media(max-width:520px){.closed-loop-comparison-selectors{grid-template-columns:1fr}.closed-loop-comparison{padding:12px}}
+
+/* Unified ARX and closed-loop SIL experiment registry */
+.experiment-registry-group{margin-top:16px;min-width:0}
+.experiment-registry-group+.experiment-registry-group{padding-top:16px;border-top:1px solid #2a3c50}
+.experiment-registry-group .workbench-section-heading{margin-bottom:10px}
+.sil-experiment-table{min-width:980px}
+.sil-experiment-table td{vertical-align:middle}
+.experiment-registry-group .model-row-actions{display:flex;align-items:center;gap:6px}
+.experiment-registry-group .model-row-actions .ghost-button{white-space:nowrap}
+
+/* Immutable dataset registry and provenance */
+.dataset-registry{display:grid;gap:16px;min-width:0}
+.dataset-table{min-width:1040px}
+.dataset-row-selected td{background:rgba(69,126,168,.09)}
+.dataset-select-button{padding:0;border:0;background:none;color:var(--accent,#8fc4e8);font:600 12px ui-monospace,SFMono-Regular,monospace;text-align:left;cursor:pointer}
+.dataset-select-button:hover{text-decoration:underline}
+.dataset-detail-panel{min-width:0}
+.dataset-metadata-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.dataset-metadata-grid>div{display:grid;gap:5px;padding:12px;border:1px solid var(--line,#26364a);border-radius:10px;background:rgba(255,255,255,.018);min-width:0}
+.dataset-metadata-grid span,.dataset-hash-block>span{font-size:10px;color:var(--muted,#91a1b4)}
+.dataset-metadata-grid b{font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.dataset-hash-block{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 14px;padding:12px;border:1px solid var(--line,#26364a);border-radius:10px;margin:12px 0}
+.dataset-hash-block code{font-size:10px;line-height:1.5;overflow-wrap:anywhere;color:var(--text,#dbe5f0)}
+.dataset-preview-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 0 8px}
+.dataset-preview-table{min-width:780px}
+.dataset-actions{margin:14px 0;flex-wrap:wrap}
+.dataset-transform-panel{border-top:1px solid var(--line,#26364a);margin-top:18px;padding-top:18px}
+.dataset-transform-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}
+.dataset-transform-controls .lab-field{min-width:0}
+@media(max-width:800px){
+  .dataset-metadata-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dataset-transform-controls{grid-template-columns:1fr 1fr}
+  .dataset-hash-block{grid-template-columns:1fr}
+  .dataset-preview-heading{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:520px){
+  .dataset-metadata-grid,.dataset-transform-controls{grid-template-columns:1fr}
+}

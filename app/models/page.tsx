@@ -9,7 +9,7 @@ export default function ModelsPage() {
       <PageHeading
         eyebrow="PHYSICAL MODELLING / MODEL REGISTRY"
         title="四旋翼物理模型与模型库"
-        description="从坐标约定、六自由度刚体动力学、电机响应和推力/力矩关系建立连续时间模型，并将模型假设与参数版本清晰记录。"
+        description="从坐标约定、六自由度刚体动力学、电机响应和推力/力矩关系建立连续时间模型，并将模型假设、参数版本及来源数据集清晰关联。"
       />
       <LearningContext
         position="阶段 02 · 物理建模"

@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Data, Layout } from "plotly.js";
-import { Download, History, Play, RotateCcw, Save, UploadCloud } from "lucide-react";
+import { Download, History, Play, RefreshCw, RotateCcw, Save, UploadCloud } from "lucide-react";
 import {
   readClosedLoopSessions,
   saveClosedLoopSession,
@@ -12,6 +12,12 @@ import {
   type ClosedLoopSample,
   type ClosedLoopSession,
 } from "@/lib/experiment-session";
+import {
+  readModelVersions,
+  saveModelVersion,
+  type ModelKind,
+  type ModelVersion,
+} from "@/lib/model-registry";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
   ssr: false,
@@ -26,22 +32,20 @@ type FlightState = {
   motorSpeeds: number[];
 };
 
-type IdentifiedSnapshot = {
-  id?: string;
-  source?: string;
-  dataSource?: string;
-  validationStatus?: string;
-  parameters?: {
-    thrustCoefficient?: number;
-    torqueCoefficient?: number;
-    motorTimeConstant?: number;
-  };
-};
-
 type ActiveModel = {
   id: string;
   source: string;
   validationStatus: string;
+  kind?: ModelKind;
+  title?: string;
+  sourceRunId?: string;
+  createdAt?: string;
+  estimator?: string;
+  dataSource?: string;
+  operatingConditions?: Record<string, string | number | null>;
+  parameterStd?: Record<string, number>;
+  metrics?: Record<string, number>;
+  parentModelIds?: string[];
 };
 
 type SILRolloutSample = {
@@ -75,8 +79,6 @@ type SILRolloutResponse = {
   trace: SILRolloutSample[];
   message: string;
 };
-
-const IDENTIFIED_PARAMETERS_STORAGE_KEY = "uav-control-lab:quadrotor-identified-parameters:v1";
 
 const DEFAULT_PHYSICS: ClosedLoopPhysicsModel = {
   mass: 1.5,
@@ -197,6 +199,13 @@ function exportSessionCsv(session: ClosedLoopSession) {
   downloadFile(session.id + ".csv", [header.join(","), ...rows].join("\n"), "text/csv;charset=utf-8");
 }
 
+function percentile(values: number[], quantile: number) {
+  const sorted = values.filter(Number.isFinite).sort((first, second) => first - second);
+  if (sorted.length === 0) return 0;
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(quantile * sorted.length) - 1));
+  return sorted[index];
+}
+
 function NumberControl({
   id, label, value, min, max, step, unit, onChange,
 }: {
@@ -246,9 +255,13 @@ export function ClosedLoopWorkbench() {
   const [physics, setPhysics] = useState<ClosedLoopPhysicsModel>(DEFAULT_PHYSICS);
   const [configuration, setConfiguration] = useState<ClosedLoopConfiguration>(DEFAULT_CONFIGURATION);
   const [activeModel, setActiveModel] = useState<ActiveModel>(EMPTY_MODEL);
-  const [identifiedSnapshot, setIdentifiedSnapshot] = useState<IdentifiedSnapshot | null>(null);
+  const [modelVersions, setModelVersions] = useState<ModelVersion[]>([]);
+  const [selectedModelId, setSelectedModelId] = useState("");
   const [samples, setSamples] = useState<ClosedLoopSample[]>([]);
+  const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
   const [sessions, setSessions] = useState<ClosedLoopSession[]>([]);
+  const [comparisonSessionIds, setComparisonSessionIds] = useState<[string, string]>(["", ""]);
+  const [requestedSessionId, setRequestedSessionId] = useState("");
   const [lastSession, setLastSession] = useState<ClosedLoopSession | null>(null);
   const [currentState, setCurrentState] = useState<FlightState>(() => createInitialState(DEFAULT_PHYSICS));
   const [latestSolver, setLatestSolver] = useState<ClosedLoopSample | null>(null);
@@ -260,14 +273,16 @@ export function ClosedLoopWorkbench() {
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(IDENTIFIED_PARAMETERS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as IdentifiedSnapshot;
-        if (parsed.parameters) setIdentifiedSnapshot(parsed);
-      }
-      setSessions(readClosedLoopSessions());
+      const versions = readModelVersions();
+      const controllerModels = versions.filter((model) => model.kind !== "arx-identification");
+      setModelVersions(versions);
+      setSelectedModelId(controllerModels[0]?.id ?? "");
+      const storedSessions = readClosedLoopSessions();
+      setSessions(storedSessions);
+      setComparisonSessionIds([storedSessions[1]?.id ?? "", storedSessions[0]?.id ?? ""]);
+      setRequestedSessionId(new URLSearchParams(window.location.search).get("session") ?? "");
     } catch {
-      setNotice("读取浏览器本地实验数据失败；可以继续运行新实验。");
+      setNotice("读取本地模型库或实验数据失败；可以继续运行新实验。");
     }
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -275,57 +290,149 @@ export function ClosedLoopWorkbench() {
   function updatePhysics<K extends keyof ClosedLoopPhysicsModel>(key: K, value: ClosedLoopPhysicsModel[K]) {
     setPhysics((previous) => ({ ...previous, [key]: value }));
     setSamples([]);
+    setSelectedSampleIndex(0);
+    setLatestSolver(null);
     setLastSession(null);
   }
 
   function updateConfiguration<K extends keyof ClosedLoopConfiguration>(key: K, value: ClosedLoopConfiguration[K]) {
     setConfiguration((previous) => ({ ...previous, [key]: value }));
     setSamples([]);
+    setSelectedSampleIndex(0);
+    setLatestSolver(null);
     setLastSession(null);
   }
 
-  function loadIdentifiedParameters() {
-    if (!identifiedSnapshot?.parameters) {
-      setNotice("当前浏览器没有可用的推进系统辨识参数。请先运行推进系统辨识并保存参数。");
+  function refreshModelVersions() {
+    const versions = readModelVersions();
+    setModelVersions(versions);
+    const controllerModels = versions.filter((model) => model.kind !== "arx-identification");
+    if (!controllerModels.some((model) => model.id === selectedModelId)) {
+      setSelectedModelId(controllerModels[0]?.id ?? "");
+    }
+    setNotice("模型库已刷新，共 " + controllerModels.length + " 个可用于控制器的模型版本。");
+  }
+
+  function loadSelectedModel() {
+    const selected = modelVersions.find((model) => model.id === selectedModelId);
+    if (!selected || selected.kind === "arx-identification") {
+      setNotice("请选择推进模型或六自由度物理模型版本。");
       return;
     }
-    const parameters = identifiedSnapshot.parameters;
-    if (
-      !Number.isFinite(parameters.thrustCoefficient)
-      || !Number.isFinite(parameters.torqueCoefficient)
-      || !Number.isFinite(parameters.motorTimeConstant)
-      || (parameters.thrustCoefficient ?? 0) <= 0
-      || (parameters.torqueCoefficient ?? 0) <= 0
-      || (parameters.motorTimeConstant ?? 0) <= 0
-    ) {
-      setError("推进系统辨识参数格式无效，未载入模型。");
+    const requiredParameters = selected.kind === "quadrotor-physics"
+      ? ["mass", "armLength", "inertiaX", "inertiaY", "inertiaZ", "thrustCoefficient", "torqueCoefficient", "maxMotorSpeed", "motorTimeConstant", "linearDrag", "angularDamping"]
+      : ["thrustCoefficient", "torqueCoefficient", "motorTimeConstant"];
+    if (requiredParameters.some((key) => !Number.isFinite(selected.parameters[key]) || selected.parameters[key] <= 0)) {
+      setError("模型 " + selected.id + " 的必要参数缺失或不合法，未载入控制器。");
       return;
     }
-    setPhysics((previous) => ({
-      ...previous,
-      thrustCoefficient: parameters.thrustCoefficient as number,
-      torqueCoefficient: parameters.torqueCoefficient as number,
-      motorTimeConstant: parameters.motorTimeConstant as number,
-    }));
+
+    const nextPhysics: ClosedLoopPhysicsModel = selected.kind === "quadrotor-physics"
+      ? {
+          mass: selected.parameters.mass,
+          armLength: selected.parameters.armLength,
+          inertiaX: selected.parameters.inertiaX,
+          inertiaY: selected.parameters.inertiaY,
+          inertiaZ: selected.parameters.inertiaZ,
+          thrustCoefficient: selected.parameters.thrustCoefficient,
+          torqueCoefficient: selected.parameters.torqueCoefficient,
+          maxMotorSpeed: selected.parameters.maxMotorSpeed,
+          motorTimeConstant: selected.parameters.motorTimeConstant,
+          linearDrag: selected.parameters.linearDrag,
+          angularDamping: selected.parameters.angularDamping,
+        }
+      : {
+          ...physics,
+          thrustCoefficient: selected.parameters.thrustCoefficient,
+          torqueCoefficient: selected.parameters.torqueCoefficient,
+          motorTimeConstant: selected.parameters.motorTimeConstant,
+        };
+
+    setPhysics(nextPhysics);
     setActiveModel({
-      id: identifiedSnapshot.id || "identified-propulsion-model",
-      source: identifiedSnapshot.dataSource === "csv" ? "同步台架 CSV 辨识" : "合成数据辨识",
-      validationStatus: identifiedSnapshot.validationStatus || "待独立验证",
+      id: selected.id,
+      source: selected.source,
+      validationStatus: selected.validationStatus,
+      kind: selected.kind,
+      title: selected.title,
+      sourceRunId: selected.sourceRunId,
+      createdAt: selected.createdAt,
+      estimator: selected.estimator,
+      dataSource: selected.dataSource,
+      operatingConditions: selected.operatingConditions,
+      parameterStd: selected.parameterStd,
+      metrics: selected.metrics,
+      parentModelIds: selected.parentModelIds,
     });
-    setCurrentState(createInitialState({
-      ...physics,
-      thrustCoefficient: parameters.thrustCoefficient as number,
-    }));
+    setCurrentState(createInitialState(nextPhysics));
     setSamples([]);
+    setSelectedSampleIndex(0);
     setLastSession(null);
+    setLatestSolver(null);
     setError("");
-    setNotice("已将 kf、km、τm 载入控制器模型。模型来源和验证状态会随本次实验一并保存。");
+    setNotice("已载入模型版本 " + selected.id + "（" + selected.title + "）。模型来源、工况和父版本关系会随实验保存。");
+  }
+
+  function saveCurrentPhysicsModel() {
+    const id = "QPHYS-" + Date.now();
+    const model: ModelVersion = {
+      schemaVersion: 1,
+      id,
+      kind: "quadrotor-physics",
+      title: "四旋翼六自由度物理模型",
+      sourceRunId: activeModel.sourceRunId ?? (activeModel.id === EMPTY_MODEL.id ? lastSession?.id ?? activeModel.id : activeModel.id),
+      parentModelIds: activeModel.id === EMPTY_MODEL.id ? [] : [activeModel.id],
+      createdAt: new Date().toISOString(),
+      source: "闭环实验工作台",
+      dataSource: "user-configured-physics",
+      estimator: "manual-parameter-configuration",
+      validationStatus: lastSession ? "SIL 结果已记录 / 非独立验证" : "未验证 / 待独立验证",
+      operatingConditions: {
+        coordinateFrame: "NED / FRD",
+        sampleTime: configuration.sampleTime,
+        horizon: configuration.horizon,
+      },
+      parameters: { ...physics },
+      parameterStd: activeModel.parameterStd,
+      metrics: {
+        validationSampleCount: lastSession?.summary.steps ?? 0,
+        ...(lastSession ? {
+          lastRunFinalDistanceM: lastSession.summary.finalDistance,
+          lastRunMaxDynamicsResidual: lastSession.summary.maxDynamicsResidual,
+          lastRunSolverTimeMs: lastSession.summary.totalSolverTimeMs,
+        } : {}),
+      },
+    };
+    try {
+      const versions = saveModelVersion(model);
+      setModelVersions(versions);
+      setSelectedModelId(id);
+      setActiveModel({
+        id,
+        source: model.source,
+        validationStatus: model.validationStatus,
+        kind: model.kind,
+        title: model.title,
+        sourceRunId: model.sourceRunId,
+        createdAt: model.createdAt,
+        estimator: model.estimator,
+        dataSource: model.dataSource,
+        operatingConditions: model.operatingConditions,
+        parameterStd: model.parameterStd,
+        metrics: model.metrics,
+        parentModelIds: model.parentModelIds,
+      });
+      setNotice("已将当前六自由度物理参数保存为模型版本 " + id + "。旧版本保持不变。");
+    } catch {
+      setError("模型版本保存失败，请检查浏览器本地存储空间。");
+    }
   }
 
   async function runClosedLoop() {
     setBusy(true);
     setProgress(0);
     setSamples([]);
+    setSelectedSampleIndex(0);
     setLastSession(null);
     setLatestSolver(null);
     setError("");
@@ -463,6 +570,7 @@ export function ClosedLoopWorkbench() {
       };
 
       setSamples(runSamples);
+      setSelectedSampleIndex(Math.max(0, runSamples.length - 1));
       setProgress(result.steps_completed);
       setLatestSolver(lastSample);
       setCurrentState(lastSample ? {
@@ -477,7 +585,13 @@ export function ClosedLoopWorkbench() {
         setError(result.message + " 未授权的控制量没有施加到被控模型。");
       }
       try {
-        setSessions(saveClosedLoopSession(session));
+        const savedSessions = saveClosedLoopSession(session);
+        setSessions(savedSessions);
+        setComparisonSessionIds((previous) => (
+          previous[0] && previous[1]
+            ? previous
+            : [savedSessions[1]?.id ?? "", savedSessions[0]?.id ?? ""]
+        ));
         setNotice(
           "实验 " + session.id + " 已保存到当前浏览器。完成 " + result.steps_completed
           + " / " + result.steps_requested + " 个控制周期，最终距离目标 "
@@ -511,8 +625,17 @@ export function ClosedLoopWorkbench() {
         },
       };
       setLastSession(failedSession);
+      setSamples([]);
+      setSelectedSampleIndex(0);
+      setLatestSolver(null);
       try {
-        setSessions(saveClosedLoopSession(failedSession));
+        const savedSessions = saveClosedLoopSession(failedSession);
+        setSessions(savedSessions);
+        setComparisonSessionIds((previous) => (
+          previous[0] && previous[1]
+            ? previous
+            : [savedSessions[1]?.id ?? "", savedSessions[0]?.id ?? ""]
+        ));
         setNotice("异常终止的实验 " + failedSession.id + " 已保存。");
       } catch {
         setNotice("实验异常终止，且本地存储不可用；请检查浏览器存储空间。");
@@ -528,6 +651,7 @@ export function ClosedLoopWorkbench() {
     setActiveModel(EMPTY_MODEL);
     setCurrentState(createInitialState(DEFAULT_PHYSICS));
     setSamples([]);
+    setSelectedSampleIndex(0);
     setLastSession(null);
     setLatestSolver(null);
     setProgress(0);
@@ -535,8 +659,9 @@ export function ClosedLoopWorkbench() {
     setNotice("");
   }
 
-  function loadSession(session: ClosedLoopSession) {
+  const loadSession = useCallback((session: ClosedLoopSession) => {
     setLastSession(session);
+    setSelectedSampleIndex(Math.max(0, session.samples.length - 1));
     setLatestSolver(session.samples[session.samples.length - 1] ?? null);
     setPhysics({ ...session.controllerModel });
     setConfiguration({ ...session.configuration });
@@ -556,7 +681,109 @@ export function ClosedLoopWorkbench() {
     }
     setNotice("已载入 " + session.id + " 的本地回放。回放数据不会重新运行求解器。");
     setError("");
+  }, []);
+
+  useEffect(() => {
+    if (!requestedSessionId) return;
+    const requestedSession = sessions.find((session) => session.id === requestedSessionId);
+    if (!requestedSession) return;
+    const frameId = window.requestAnimationFrame(() => {
+      loadSession(requestedSession);
+      setRequestedSessionId("");
+      const url = new URL(window.location.href);
+      url.searchParams.delete("session");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [requestedSessionId, sessions, loadSession]);
+
+  function updateComparisonSession(slot: 0 | 1, sessionId: string) {
+    setComparisonSessionIds((previous) => {
+      const next: [string, string] = [...previous];
+      next[slot] = sessionId;
+      if (sessionId && next[1 - slot] === sessionId) next[1 - slot] = "";
+      return next;
+    });
   }
+
+  const comparisonSessions = comparisonSessionIds
+    .map((id) => sessions.find((session) => session.id === id))
+    .filter((session): session is ClosedLoopSession => Boolean(session));
+  const comparisonFirst = comparisonSessions[0] ?? null;
+  const comparisonSecond = comparisonSessions[1] ?? null;
+  const comparisonPositionData: Data[] = comparisonSessions.flatMap((session, index) => {
+    const label = (index === 0 ? "A" : "B") + " · " + session.id;
+    const dash = index === 0 ? "solid" : "dash";
+    return [
+      { type: "scatter", mode: "lines", name: label + " / N", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.position_ned_m[0]), line: { dash } },
+      { type: "scatter", mode: "lines", name: label + " / E", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.position_ned_m[1]), line: { dash } },
+      { type: "scatter", mode: "lines", name: label + " / D", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.position_ned_m[2]), line: { dash } },
+    ];
+  });
+  const comparisonMeasurementErrorData: Data[] = comparisonSessions.flatMap((session, index) =>
+    ["N", "E", "D"].map((axis, axisIndex) => ({
+      type: "scatter" as const,
+      mode: "lines" as const,
+      name: (index === 0 ? "A" : "B") + " · " + axis,
+      x: session.samples.map((sample) => sample.time_s),
+      y: session.samples.map((sample) => sample.measured_position_ned_m[axisIndex] - sample.position_ned_m[axisIndex]),
+      line: { dash: index === 0 ? "solid" as const : "dash" as const },
+    })),
+  );
+  const comparisonMotorData: Data[] = comparisonSessions.flatMap((session, index) =>
+    [0, 1, 2, 3].map((motor) => ({
+      type: "scatter" as const,
+      mode: "lines" as const,
+      name: (index === 0 ? "A" : "B") + " · M" + (motor + 1),
+      x: session.samples.map((sample) => sample.time_s),
+      y: session.samples.map((sample) => sample.motor_commands?.[motor] ?? NaN),
+      line: { dash: index === 0 ? "solid" as const : "dash" as const },
+    })),
+  );
+  const comparisonSolverData: Data[] = comparisonSessions.map((session, index) => ({
+    type: "scatter",
+    mode: "lines+markers",
+    name: (index === 0 ? "A" : "B") + " · " + session.id,
+    x: session.samples.map((sample) => sample.time_s),
+    y: session.samples.map((sample) => sample.solver_time_ms),
+    line: { dash: index === 0 ? "solid" : "dash" },
+  }));
+  const comparisonResidualData: Data[] = comparisonSessions.flatMap((session, index) => {
+    const label = index === 0 ? "A" : "B";
+    const dash = index === 0 ? "solid" : "dash";
+    return [
+      { type: "scatter", mode: "lines", name: label + " · 动力学残差", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.dynamics_max_residual), line: { dash } },
+      { type: "scatter", mode: "lines", name: label + " · 决策边界违反", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.decision_bound_max_violation), line: { dash, shape: "hv" } },
+    ];
+  });
+  const comparisonMetricRows = comparisonFirst && comparisonSecond ? [
+    { label: "终点目标误差", first: comparisonFirst.summary.finalDistance, second: comparisonSecond.summary.finalDistance, unit: "m" },
+    {
+      label: "平均求解耗时",
+      first: comparisonFirst.samples.length ? comparisonFirst.samples.reduce((sum, sample) => sum + sample.solver_time_ms, 0) / comparisonFirst.samples.length : 0,
+      second: comparisonSecond.samples.length ? comparisonSecond.samples.reduce((sum, sample) => sum + sample.solver_time_ms, 0) / comparisonSecond.samples.length : 0,
+      unit: "ms",
+    },
+    {
+      label: "P95 求解耗时",
+      first: percentile(comparisonFirst.samples.map((sample) => sample.solver_time_ms), 0.95),
+      second: percentile(comparisonSecond.samples.map((sample) => sample.solver_time_ms), 0.95),
+      unit: "ms",
+    },
+    { label: "求解失败次数", first: comparisonFirst.summary.solverFailures, second: comparisonSecond.summary.solverFailures, unit: "次" },
+    {
+      label: "最大动力学残差",
+      first: comparisonFirst.summary.maxDynamicsResidual,
+      second: comparisonSecond.summary.maxDynamicsResidual,
+      unit: "",
+    },
+    {
+      label: "最大决策边界违反",
+      first: comparisonFirst.samples.reduce((maximum, sample) => Math.max(maximum, sample.decision_bound_max_violation), 0),
+      second: comparisonSecond.samples.reduce((maximum, sample) => Math.max(maximum, sample.decision_bound_max_violation), 0),
+      unit: "",
+    },
+  ] : [];
 
   const trajectoryData: Data[] = samples.length > 0 ? [
     {
@@ -578,26 +805,76 @@ export function ClosedLoopWorkbench() {
       z: [configuration.targetDown],
       marker: { size: 6, symbol: "diamond" },
     },
+    ...(samples[selectedSampleIndex] ? [{
+      type: "scatter3d" as const,
+      mode: "markers" as const,
+      name: "选中采样点",
+      x: [samples[selectedSampleIndex].position_ned_m[0]],
+      y: [samples[selectedSampleIndex].position_ned_m[1]],
+      z: [samples[selectedSampleIndex].position_ned_m[2]],
+      marker: { size: 8, symbol: "circle-open" as const },
+    }] : []),
   ] : [];
   const positionData: Data[] = [
     { type: "scatter", mode: "lines", name: "北向 N", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.position_ned_m[0])] },
     { type: "scatter", mode: "lines", name: "东向 E", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.position_ned_m[1])] },
     { type: "scatter", mode: "lines", name: "地向 D", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.position_ned_m[2])] },
     { type: "scatter", mode: "lines", name: "测量北向 N（含噪声）", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.measured_position_ned_m[0])], line: { dash: "dot" } },
+    { type: "scatter", mode: "lines", name: "测量东向 E（含噪声）", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.measured_position_ned_m[1])], line: { dash: "dot" } },
+    { type: "scatter", mode: "lines", name: "测量地向 D（含噪声）", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.measured_position_ned_m[2])], line: { dash: "dot" } },
+    ...(samples[selectedSampleIndex] ? [{
+      type: "scatter" as const,
+      mode: "markers" as const,
+      name: "当前选中周期",
+      x: [samples[selectedSampleIndex].time_s],
+      y: [samples[selectedSampleIndex].position_ned_m[0]],
+      marker: { size: 10, symbol: "circle-open" as const },
+    }] : []),
   ];
-  const motorData: Data[] = [0, 1, 2, 3].map((motor) => ({
-    type: "scatter",
-    mode: "lines",
-    name: "M" + (motor + 1),
-    x: [0, ...samples.map((sample) => sample.time_s)],
-    y: [samples[0]?.motor_commands?.[motor] ?? NaN, ...samples.map((sample) => sample.motor_commands?.[motor] ?? NaN)],
-  }));
+  const motorData: Data[] = [0, 1, 2, 3].flatMap((motor) => {
+    const series: Data[] = [{
+      type: "scatter",
+      mode: "lines",
+      name: "M" + (motor + 1),
+      x: [0, ...samples.map((sample) => sample.time_s)],
+      y: [samples[0]?.motor_commands?.[motor] ?? NaN, ...samples.map((sample) => sample.motor_commands?.[motor] ?? NaN)],
+    }];
+    const selected = samples[selectedSampleIndex];
+    if (selected?.motor_commands) {
+      series.push({
+        type: "scatter",
+        mode: "markers",
+        name: "M" + (motor + 1) + " 选中点",
+        showlegend: false,
+        x: [selected.time_s],
+        y: [selected.motor_commands[motor]],
+        marker: { size: 9, symbol: "circle-open" },
+      });
+    }
+    return series;
+  });
   const finalDistance = Math.hypot(
     configuration.targetNorth - currentState.position[0],
     configuration.targetEast - currentState.position[1],
     configuration.targetDown - currentState.position[2],
   );
-  const latestTime = samples[samples.length - 1]?.time_s ?? 0;
+  const selectedSample = samples[selectedSampleIndex] ?? null;
+  const latestTime = selectedSample?.time_s ?? 0;
+
+  function selectTimelineSample(index: number) {
+    const boundedIndex = Math.max(0, Math.min(samples.length - 1, index));
+    const sample = samples[boundedIndex];
+    if (!sample) return;
+    setSelectedSampleIndex(boundedIndex);
+    setLatestSolver(sample);
+    setCurrentState({
+      position: [...sample.position_ned_m],
+      velocity: [...sample.velocity_ned_m_s],
+      attitude: [...sample.attitude_euler_deg],
+      bodyRates: [...sample.body_rates_rad_s],
+      motorSpeeds: [...sample.motor_speed_rad_s],
+    });
+  }
 
   return (
     <section className="panel closed-loop-workbench">
@@ -606,11 +883,25 @@ export function ClosedLoopWorkbench() {
         <span className="tiny-tag">{busy ? "SIL RUNNING" : lastSession ? "最近 " + lastSession.id : "LOCAL SESSION"}</span>
       </div>
       <div className="closed-loop-model-bar">
-        <div><span>控制器模型版本</span><strong>{activeModel.id}</strong><small>{activeModel.source} · {activeModel.validationStatus}</small></div>
-        <button className="ghost-button" onClick={loadIdentifiedParameters} disabled={busy || !identifiedSnapshot?.parameters}>
-          <UploadCloud size={14} />载入推进辨识参数
-        </button>
+        <div className="closed-loop-model-current"><span>当前控制器模型</span><strong>{activeModel.id}</strong><small>{activeModel.title || activeModel.source} · {activeModel.validationStatus}</small></div>
+        <div className="closed-loop-model-actions">
+          <select className="field-select" aria-label="选择控制器模型版本" value={selectedModelId} onChange={(event) => setSelectedModelId(event.target.value)} disabled={busy}>
+            <option value="">选择模型库版本</option>
+            {modelVersions.filter((model) => model.kind !== "arx-identification").map((model) => (
+              <option key={model.id} value={model.id}>{model.id} · {model.kind === "quadrotor-physics" ? "六自由度" : "推进模型"}</option>
+            ))}
+          </select>
+          <button className="ghost-button" onClick={refreshModelVersions} disabled={busy}><RefreshCw size={13} />刷新模型库</button>
+          <button className="ghost-button" onClick={loadSelectedModel} disabled={busy || !selectedModelId}><UploadCloud size={14} />载入模型</button>
+          <button className="ghost-button" onClick={saveCurrentPhysicsModel} disabled={busy}><Save size={13} />保存当前物理模型</button>
+        </div>
       </div>
+
+      {modelVersions.every((model) => model.kind === "arx-identification") && (
+        <div className="closed-loop-model-empty">
+          模型库暂无可供 NMPC 使用的推进或六自由度模型。请先到 <a href="/models">模型中心</a> 完成推进辨识并保存版本。
+        </div>
+      )}
 
       <div className="closed-loop-controls">
         <div className="lab-controls">
@@ -713,6 +1004,55 @@ export function ClosedLoopWorkbench() {
         </div>
       </div>
 
+      <section className="closed-loop-timeline">
+        <div className="panel-heading">
+          <div><div className="eyebrow">SAMPLE-BY-SAMPLE REPLAY</div><h3>实验时间轴</h3></div>
+          <span className="tiny-tag">{selectedSample ? "k=" + selectedSample.step + " · " + selectedSample.time_s.toFixed(3) + " s" : "等待实验数据"}</span>
+        </div>
+        {samples.length === 0 ? (
+          <div className="closed-loop-timeline-empty">运行闭环实验或从历史记录载入会话后，可逐采样点检查状态、控制量与求解诊断。</div>
+        ) : (
+          <>
+            <div className="closed-loop-timeline-range">
+              <span>起点 k{samples[0].step}</span>
+              <input
+                type="range"
+                aria-label="选择实验采样周期"
+                min={0}
+                max={samples.length - 1}
+                step={1}
+                value={selectedSampleIndex}
+                onChange={(event) => selectTimelineSample(Number(event.target.value))}
+              />
+              <span>终点 k{samples[samples.length - 1].step}</span>
+            </div>
+            <div className="closed-loop-timeline-steps" role="group" aria-label="实验采样点">
+              {samples.map((sample, index) => (
+                <button
+                  key={sample.step + "-" + index}
+                  type="button"
+                  className={selectedSampleIndex === index ? "closed-loop-timeline-step selected" : "closed-loop-timeline-step"}
+                  aria-pressed={selectedSampleIndex === index}
+                  onClick={() => selectTimelineSample(index)}
+                >
+                  <strong>k{sample.step}</strong>
+                  <small>{sample.time_s.toFixed(3)} s</small>
+                  <i className={sample.control_authorized ? "timeline-status authorized" : "timeline-status rejected"} />
+                </button>
+              ))}
+            </div>
+            {selectedSample && (
+              <div className="closed-loop-timeline-detail">
+                <div><span>实际位置 N / E / D</span><strong>{selectedSample.position_ned_m.map((value) => value.toFixed(3)).join(" / ")} m</strong></div>
+                <div><span>测量位置 N / E / D</span><strong>{selectedSample.measured_position_ned_m.map((value) => value.toFixed(3)).join(" / ")} m</strong></div>
+                <div><span>速度模长</span><strong>{Math.hypot(...selectedSample.velocity_ned_m_s).toFixed(3)} m/s</strong></div>
+                <div><span>求解 / 授权</span><strong>{selectedSample.solver_status} · {selectedSample.control_authorized ? "已授权" : "未授权"}</strong></div>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
       <div className="closed-loop-evidence-note">
         <strong>验证边界</strong>
         <span>后端在每个采样点加入可复现的传感器噪声，再运行 NMPC；只有获得控制授权的首个电机指令才会施加到独立参数配置的六自由度 SIL 被控模型。外力只施加到被控模型，控制器不知道该扰动。两侧共用当前 RK4 物理方程实现，但可设置质量、惯量、推力系数和电机滞后失配。该工作台只运行软件仿真，不连接真实飞控硬件；结果用于理解闭环控制、模型失配、噪声与扰动的影响。</span>
@@ -762,6 +1102,82 @@ export function ClosedLoopWorkbench() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+      </section>
+
+      <section className="closed-loop-comparison">
+        <div className="panel-heading">
+          <div><div className="eyebrow">CROSS-SESSION ANALYSIS</div><h3>跨实验对比</h3></div>
+          <span className="tiny-tag">{comparisonFirst && comparisonSecond ? "A / B 已选定" : "选择两次实验"}</span>
+        </div>
+        <div className="closed-loop-comparison-selectors">
+          <label>
+            <span>实验 A · 基准</span>
+            <select className="field-select" aria-label="选择对比实验 A" value={comparisonSessionIds[0]} onChange={(event) => updateComparisonSession(0, event.target.value)}>
+              <option value="">选择基准实验</option>
+              {sessions.map((session) => <option key={session.id} value={session.id}>{session.id} · {session.modelVersion.id}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>实验 B · 对照</span>
+            <select className="field-select" aria-label="选择对比实验 B" value={comparisonSessionIds[1]} onChange={(event) => updateComparisonSession(1, event.target.value)}>
+              <option value="">选择对照实验</option>
+              {sessions.map((session) => <option key={session.id} value={session.id}>{session.id} · {session.modelVersion.id}</option>)}
+            </select>
+          </label>
+        </div>
+        {comparisonFirst && comparisonSecond ? (
+          <>
+            <div className="closed-loop-comparison-meta">
+              <span>A：{comparisonFirst.modelVersion.id} · Ts {comparisonFirst.configuration.sampleTime} s · N {comparisonFirst.configuration.horizon} · 目标 ({comparisonFirst.configuration.targetNorth}, {comparisonFirst.configuration.targetEast}, {comparisonFirst.configuration.targetDown}) m</span>
+              <span>B：{comparisonSecond.modelVersion.id} · Ts {comparisonSecond.configuration.sampleTime} s · N {comparisonSecond.configuration.horizon} · 目标 ({comparisonSecond.configuration.targetNorth}, {comparisonSecond.configuration.targetEast}, {comparisonSecond.configuration.targetDown}) m</span>
+              <span>A：{comparisonFirst.status} / {comparisonFirst.summary.reachedTarget ? "达到目标判据" : "未达到目标判据"} · B：{comparisonSecond.status} / {comparisonSecond.summary.reachedTarget ? "达到目标判据" : "未达到目标判据"}</span>
+              <span>横轴统一使用各实验从启动时刻起算的真实 elapsed time；不同采样周期保留原始采样点，不做插值伪造。</span>
+            </div>
+            <div className="closed-loop-comparison-grid">
+              <section className="chart-card">
+                <div className="chart-card-heading"><strong>位置响应对比</strong><span>N / E / D · m</span></div>
+                <Plot data={comparisonPositionData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "位置 (m)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+              <section className="chart-card">
+                <div className="chart-card-heading"><strong>传感器位置测量误差</strong><span>测量值 − 实际值 · m</span></div>
+                <Plot data={comparisonMeasurementErrorData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "测量误差 (m)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+              <section className="chart-card">
+                <div className="chart-card-heading"><strong>四电机指令对比</strong><span>归一化 · 0–1</span></div>
+                <Plot data={comparisonMotorData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "电机指令" }, range: [0, 1] } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+              <section className="chart-card">
+                <div className="chart-card-heading"><strong>NMPC 求解耗时对比</strong><span>ms / sample</span></div>
+                <Plot data={comparisonSolverData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "求解耗时 (ms)" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+              <section className="chart-card">
+                <div className="chart-card-heading"><strong>动力学与约束残差</strong><span>每个控制周期</span></div>
+                <Plot data={comparisonResidualData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "残差" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+            </div>
+            <div className="table-wrap closed-loop-comparison-table">
+              <table className="comparison-table">
+                <thead><tr><th>指标</th><th>实验 A</th><th>实验 B</th><th>差值（B − A）</th></tr></thead>
+                <tbody>
+                  {comparisonMetricRows.map((row) => (
+                    <tr key={row.label}>
+                      <td>{row.label}</td>
+                      <td className="mono-cell">{row.first.toFixed(5)} {row.unit}</td>
+                      <td className="mono-cell">{row.second.toFixed(5)} {row.unit}</td>
+                      <td className="mono-cell">{(row.second - row.first).toFixed(5)} {row.unit}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <div className="closed-loop-comparison-empty">
+            {sessions.length < 2
+              ? "至少保存两次闭环实验后，才能进行跨实验对比。"
+              : "请选择两次不同的实验。系统按实际 elapsed time 叠加曲线，不会把不同采样频率的数据强行按样本序号对齐。"}
           </div>
         )}
       </section>
