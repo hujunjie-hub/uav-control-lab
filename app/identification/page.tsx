@@ -15,6 +15,7 @@ export default function IdentificationPage() {
       nextHref="/discretization"
     />
     <div className="info-strip"><Info size={16} /><span>ARX(1,1) 教学实验使用可复现合成数据；四旋翼推进系统辨识支持合成数据和同步测量 CSV 导入。导入数据必须保留单位、时间同步、工况和数据来源，并使用独立数据验证。质量、惯量和气动参数的扩展辨识属于后续高级建模专题。</span></div>
+    <div className="assumption-note"><strong>辨识与离散化不是一回事</strong><span>ARX 可以直接用采样输入/输出数据估计离散模型参数；推进模型也可以从采样响应估计物理参数。后面的 ZOH/RK4 则是把已知连续模型转换成离散状态更新关系。数据采样是辨识的条件之一，但不等于完成了连续模型离散化。</span></div>
     <section className="panel"><div className="panel-heading"><div><div className="eyebrow">INTERACTIVE EXPERIMENT 01</div><h2>带噪声的一阶模型参数辨识</h2></div><span className="tiny-tag">最小二乘 · ARX(1,1)</span></div><p className="panel-intro">分别调整激励类型、采样点数、过程噪声和测量噪声。运行后同时检查输入、测量输出、模型预测、一步残差和参数不确定度；相同随机种子可复现实验。</p>
       <MathBlock label="状态方程（过程噪声）" formula={String.raw`x_{k+1}=a x_k+b u_k+c+w_k`} note="xₖ：系统真实状态；uₖ：输入激励；a、b：待估动态参数；c：常值偏置；wₖ：过程噪声，作用于系统状态演化。" />
       <MathBlock label="测量方程（传感器噪声）" formula={String.raw`y_k=x_k+v_k`} note="yₖ：传感器测量值；vₖ：测量噪声。普通 ARX 最小二乘直接使用测量输出作为回归量，因此测量噪声可能引入误差变量偏差。" />
