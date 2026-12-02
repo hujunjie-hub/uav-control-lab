@@ -304,7 +304,7 @@ export function NmpcSqpDerivationLesson() {
             <tr><td>动力学雅可比 J_g</td><td><code>dynamics_jacobian()</code></td><td>调用有限差分求 Aᵢ、Bᵢ，再按局部块结构写入矩阵</td></tr>
             <tr><td>状态不等式 h</td><td><code>state_constraints()</code></td><td>速度范数、倾角和机体角速度边界</td></tr>
             <tr><td>状态约束雅可比</td><td><code>state_constraints_jacobian()</code></td><td>对当前三类状态约束显式写出导数</td></tr>
-            <tr><td>SQP 外层</td><td><code>minimize(method="SLSQP")</code></td><td>SciPy SLSQP 管理内部 QP 子问题与迭代；当前 API 不返回每轮 QP Hessian、活动集或完整乘子轨迹</td></tr>
+            <tr><td>SQP 外层</td><td><code>minimize(method=&quot;SLSQP&quot;)</code></td><td>SciPy SLSQP 管理内部 QP 子问题与迭代；当前 API 不返回每轮 QP Hessian、活动集或完整乘子轨迹</td></tr>
           </tbody>
         </table>
       </div>
