@@ -483,6 +483,7 @@ def test_sil_rollout_preserves_absolute_plant_parameters_after_controller_model_
         plant_motor_time_constant_s_override=0.047,
         plant_linear_drag_n_s_per_m_override=0.14,
         plant_angular_damping_nm_s_per_rad_override=0.0024,
+        sensor_noise_motor_speed_std_rad_s=0.0,
     )
 
     response = nmpc_router.run_quadrotor_sil_rollout(request)
