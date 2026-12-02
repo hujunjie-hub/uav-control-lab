@@ -1,7 +1,14 @@
 import numpy as np
 from fastapi import APIRouter, HTTPException
 
-from app.schemas import (\n    LeastSquaresRequest,\n    LeastSquaresResponse,\n    ParameterStd,\n    QuadrotorMotorIdentificationRequest,\n    QuadrotorMotorIdentificationResponse,\n    QuadrotorMotorParameterStd,\n)
+from app.schemas import (
+    LeastSquaresRequest,
+    LeastSquaresResponse,
+    ParameterStd,
+    QuadrotorMotorIdentificationRequest,
+    QuadrotorMotorIdentificationResponse,
+    QuadrotorMotorParameterStd,
+)
 
 router = APIRouter(prefix="/identification", tags=["system-identification"])
 
