@@ -570,19 +570,25 @@ def run_quadrotor_sil_rollout(
     """Run receding-horizon NMPC against a mismatched plant with sensor noise and disturbances."""
     controller = request.controller
     sample_time = controller.sample_time_s
+    plant_mass = (
+        request.plant_mass_kg_override
+        if request.plant_mass_kg_override is not None
+        else controller.mass_kg * request.plant_mass_scale
+    )
+    plant_thrust = (
+        request.plant_thrust_coefficient_n_per_rad_s2_override
+        if request.plant_thrust_coefficient_n_per_rad_s2_override is not None
+        else controller.thrust_coefficient_n_per_rad_s2
+        * request.plant_thrust_coefficient_scale
+    )
     hover_speed = math.sqrt(
-        controller.mass_kg * GRAVITY_M_S2
-        / (4.0 * controller.thrust_coefficient_n_per_rad_s2)
+        plant_mass * GRAVITY_M_S2 / (4.0 * plant_thrust)
     )
     plant_state = _initial_state(controller, hover_speed)
     nominal_physics = _make_physics_request(controller)
     disturbance = np.asarray(request.disturbance_force_ned_n, dtype=float)
     plant_physics = nominal_physics.model_copy(update={
-        "mass_kg": (
-            request.plant_mass_kg_override
-            if request.plant_mass_kg_override is not None
-            else controller.mass_kg * request.plant_mass_scale
-        ),
+        "mass_kg": plant_mass,
         "inertia_kg_m2": (
             request.plant_inertia_kg_m2_override
             if request.plant_inertia_kg_m2_override is not None
@@ -591,12 +597,7 @@ def run_quadrotor_sil_rollout(
                 for value in controller.inertia_kg_m2
             ]
         ),
-        "thrust_coefficient_n_per_rad_s2": (
-            request.plant_thrust_coefficient_n_per_rad_s2_override
-            if request.plant_thrust_coefficient_n_per_rad_s2_override is not None
-            else controller.thrust_coefficient_n_per_rad_s2
-            * request.plant_thrust_coefficient_scale
-        ),
+        "thrust_coefficient_n_per_rad_s2": plant_thrust,
         "torque_coefficient_nm_per_rad_s2": (
             request.plant_torque_coefficient_nm_per_rad_s2_override
             if request.plant_torque_coefficient_nm_per_rad_s2_override is not None

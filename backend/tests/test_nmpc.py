@@ -1,3 +1,4 @@
+import math
 from types import SimpleNamespace
 
 import numpy as np
@@ -437,8 +438,10 @@ def test_quadrotor_sil_benchmark_runs_real_paired_rollouts():
 
 def test_sil_rollout_preserves_absolute_plant_parameters_after_controller_model_update(monkeypatch):
     captured = {}
+    initial_motor_speeds = []
 
     def fake_solver(request):
+        initial_motor_speeds.append(request.initial_motor_speed_rad_s)
         return SimpleNamespace(
             control_authorized=True,
             first_motor_commands=[0.731] * 4,
@@ -485,6 +488,8 @@ def test_sil_rollout_preserves_absolute_plant_parameters_after_controller_model_
     response = nmpc_router.run_quadrotor_sil_rollout(request)
 
     assert response.steps_completed == 1
+    expected_plant_hover_speed = math.sqrt(1.63 * 9.80665 / (4.0 * 8.2e-6))
+    assert initial_motor_speeds[0] == pytest.approx([expected_plant_hover_speed] * 4)
     assert captured == {
         "mass_kg": 1.63,
         "inertia_kg_m2": [0.031, 0.032, 0.059],

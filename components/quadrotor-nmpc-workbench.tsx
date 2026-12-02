@@ -334,6 +334,8 @@ export function QuadrotorNMPCWorkbench() {
   const [silBenchmarkBusy, setSilBenchmarkBusy] = useState(false);
   const [silBenchmarkError, setSilBenchmarkError] = useState("");
   const [silBenchmarkResult, setSilBenchmarkResult] = useState<SILBenchmarkResponse | null>(null);
+  const [modelUpdateBaseline, setModelUpdateBaseline] = useState<SILBenchmarkResponse | null>(null);
+  const [modelUpdateAfter, setModelUpdateAfter] = useState<SILBenchmarkResponse | null>(null);
   const [flightIdSamples, setFlightIdSamples] = useState(400);
   const [flightIdVelocityNoise, setFlightIdVelocityNoise] = useState(0.0005);
   const [flightIdAttitudeNoise, setFlightIdAttitudeNoise] = useState(0.02);
@@ -368,6 +370,8 @@ export function QuadrotorNMPCWorkbench() {
     setSilBenchmarkResult(null);
     setFlightIdError("");
     setFlightIdResult(null);
+    setModelUpdateBaseline(null);
+    setModelUpdateAfter(null);
   }
 
   function loadIdentifiedParameters() {
@@ -414,6 +418,8 @@ export function QuadrotorNMPCWorkbench() {
       setSilBenchmarkError("");
       setFlightIdError("");
       setFlightIdResult(null);
+      setModelUpdateBaseline(null);
+      setModelUpdateAfter(null);
       setNotice(
         "已载入 " + (draft.id ?? "辨识记录")
         + (draft.validationStatus === "synthetic-only"
@@ -467,12 +473,24 @@ export function QuadrotorNMPCWorkbench() {
     setSilBenchmarkError("");
     setFlightIdResult(null);
     setFlightIdError("");
+    setModelUpdateBaseline(null);
+    setModelUpdateAfter(null);
   }
 
-  function buildSilRequest(useWarmStart: boolean, initialWarmStart: number[][] | null) {
+  function buildSilRequest(
+    useWarmStart: boolean,
+    initialWarmStart: number[][] | null,
+    freshInitialState = false,
+  ) {
+    const initialState = freshInitialState ? createInitialState(config) : currentState;
     return {
       controller: {
         ...buildControllerPayload(),
+        initial_position_ned_m: initialState.position,
+        initial_velocity_ned_m_s: initialState.velocity,
+        initial_euler_deg: initialState.attitude,
+        initial_body_rates_rad_s: initialState.bodyRates,
+        initial_motor_speed_rad_s: freshInitialState ? null : initialState.motorSpeeds,
         warm_start_motor_commands: initialWarmStart,
       },
       steps: silSteps,
@@ -603,6 +621,8 @@ export function QuadrotorNMPCWorkbench() {
       linearDrag: estimate.linear_drag_n_s_per_m,
       angularDamping: estimate.angular_damping_nm_s_per_rad,
     };
+    setModelUpdateBaseline(silBenchmarkResult);
+    setModelUpdateAfter(null);
     setPlantTruthOverride(physicalPlant);
     setPlantMassScale(Math.min(1.5, Math.max(0.5, physicalPlant.mass / nextConfig.mass)));
     setPlantInertiaScale(Math.min(1.5, Math.max(0.5, (
@@ -661,13 +681,15 @@ export function QuadrotorNMPCWorkbench() {
       const response = await fetch(base + "/nmpc/quadrotor-sil-benchmark", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildSilRequest(true, null)),
+        body: JSON.stringify(buildSilRequest(true, null, true)),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {
         throw new Error(typeof body?.detail === "string" ? body.detail : "SIL benchmark API 返回 " + response.status);
       }
-      setSilBenchmarkResult(body as SILBenchmarkResponse);
+      const benchmarkResult = body as SILBenchmarkResponse;
+      setSilBenchmarkResult(benchmarkResult);
+      if (modelUpdateBaseline) setModelUpdateAfter(benchmarkResult);
     } catch (cause) {
       setSilBenchmarkError(cause instanceof Error ? cause.message : "冷启动 / Warm Start 对比失败");
     } finally {
@@ -712,6 +734,8 @@ export function QuadrotorNMPCWorkbench() {
     setSilBenchmarkBusy(false);
     setSilBenchmarkError("");
     setSilBenchmarkResult(null);
+    setModelUpdateBaseline(null);
+    setModelUpdateAfter(null);
     setFlightIdSamples(400);
     setFlightIdVelocityNoise(0.0005);
     setFlightIdAttitudeNoise(0.02);
@@ -1158,6 +1182,9 @@ export function QuadrotorNMPCWorkbench() {
                   <div className="small-hint quad-nmpc-id-warning" key={index}>{warning}</div>
                 ))}
                 <p className="small-hint">{flightIdResult.message}</p>
+                {!silBenchmarkResult && !modelUpdateBaseline && (
+                  <p className="small-hint">建议先运行一次 Cold/Warm Start 配对实验保存更新前基线，再应用参数；这样才能定量比较模型更新前后的控制效果。</p>
+                )}
                 <button
                   className="primary-button quad-nmpc-id-apply"
                   onClick={applyFlightDynamicsIdentification}
@@ -1201,6 +1228,52 @@ export function QuadrotorNMPCWorkbench() {
             <p className="small-hint">每次采样都重新求解，并将首个控制量作用于参数不同的六自由度被控对象。配对对比使用相同初始状态、随机种子、扰动和噪声流；Cold Start 每步重新生成初值，Warm Start 从第二步开始移位上一轮控制序列。</p>
             {silError && <div className="error-message">{silError}</div>}
             {silBenchmarkError && <div className="error-message">{silBenchmarkError}</div>}
+
+            {modelUpdateBaseline && !modelUpdateAfter && (
+              <div className="quad-nmpc-model-lock">
+                <strong>更新前基线已保存</strong>
+                <span>现在运行一次配对 Cold/Warm Start 实验，即可与更新前同一被控对象的结果对比。</span>
+              </div>
+            )}
+            {modelUpdateBaseline && modelUpdateAfter && (
+              <div className="quad-nmpc-model-comparison">
+                <div className="result-title">同一被控对象 · 模型更新前后对比</div>
+                <p className="small-hint">两次实验均从该被控对象的真实悬停转速初始化，使用相同随机种子、噪声设置、目标和 Cold/Warm Start 流程。下表比较 Warm Start 结果。</p>
+                <div className="quad-nmpc-benchmark-grid">
+                  <div className="quad-nmpc-benchmark-card">
+                    <div className="eyebrow">BEFORE MODEL UPDATE</div>
+                    <strong>原控制模型</strong>
+                    <span>位置一步预测 RMSE：{modelUpdateBaseline.summary.warm_position_prediction_rmse_m?.toFixed(5) ?? "—"} m</span>
+                    <span>最终位置误差：{modelUpdateBaseline.summary.warm_final_position_error_norm_m.toFixed(5)} m</span>
+                    <span>平均求解时间：{modelUpdateBaseline.summary.warm_mean_solver_time_ms.toFixed(2)} ms</span>
+                    <span>平均 SQP 迭代：{modelUpdateBaseline.summary.warm_mean_solver_iterations.toFixed(1)}</span>
+                  </div>
+                  <div className="quad-nmpc-benchmark-card">
+                    <div className="eyebrow">AFTER MODEL UPDATE</div>
+                    <strong>RLS 更新后的控制模型</strong>
+                    <span>位置一步预测 RMSE：{modelUpdateAfter.summary.warm_position_prediction_rmse_m?.toFixed(5) ?? "—"} m</span>
+                    <span>最终位置误差：{modelUpdateAfter.summary.warm_final_position_error_norm_m.toFixed(5)} m</span>
+                    <span>平均求解时间：{modelUpdateAfter.summary.warm_mean_solver_time_ms.toFixed(2)} ms</span>
+                    <span>平均 SQP 迭代：{modelUpdateAfter.summary.warm_mean_solver_iterations.toFixed(1)}</span>
+                  </div>
+                </div>
+                <div className="quad-nmpc-benchmark-delta">
+                  <div>
+                    <span>一步预测误差变化</span>
+                    <b>{modelUpdateBaseline.summary.warm_position_prediction_rmse_m && modelUpdateAfter.summary.warm_position_prediction_rmse_m !== null
+                      ? (((modelUpdateBaseline.summary.warm_position_prediction_rmse_m - modelUpdateAfter.summary.warm_position_prediction_rmse_m) / modelUpdateBaseline.summary.warm_position_prediction_rmse_m) * 100).toFixed(1) + "%"
+                      : "—"}</b>
+                  </div>
+                  <div>
+                    <span>最终跟踪误差变化</span>
+                    <b>{modelUpdateBaseline.summary.warm_final_position_error_norm_m > 1e-12
+                      ? (((modelUpdateBaseline.summary.warm_final_position_error_norm_m - modelUpdateAfter.summary.warm_final_position_error_norm_m) / modelUpdateBaseline.summary.warm_final_position_error_norm_m) * 100).toFixed(1) + "%"
+                      : "—"}</b>
+                  </div>
+                </div>
+                <p className="small-hint">正值表示更新后误差下降，负值表示误差上升。模型更新不保证必然改善结果；应结合拟合质量、约束残差和求解状态解释。</p>
+              </div>
+            )}
             {silBenchmarkResult && (
               <div className="quad-nmpc-benchmark-result">
                 <div className="result-title">配对闭环对比 · 同一随机种子</div>

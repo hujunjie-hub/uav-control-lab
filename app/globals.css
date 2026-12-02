@@ -610,3 +610,10 @@
   .quad-nmpc-id-actions,.quad-nmpc-id-chart-grid{grid-template-columns:1fr}
   .quad-nmpc-identification-panel{padding:10px}
 }
+
+
+.quad-nmpc-model-comparison{margin:13px 0;padding:12px;border:1px solid #36564f;border-radius:7px;background:#102321}
+.quad-nmpc-model-comparison>.result-title{color:#b7e4d7;font-size:12px;font-weight:700}
+.quad-nmpc-model-comparison .quad-nmpc-benchmark-grid{margin-top:10px}
+.quad-nmpc-model-comparison .quad-nmpc-benchmark-card{background:#0e1d20;border-color:#31534d}
+.quad-nmpc-model-comparison .quad-nmpc-benchmark-card .eyebrow{color:#9acfc2}

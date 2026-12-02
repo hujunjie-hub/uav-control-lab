@@ -114,7 +114,7 @@ P_k&=\lambda^{-1}(P_{k-1}-K_k\phi_k^TP_{k-1})
 \end{aligned}
 \]
 
-The teaching experiment uses a fixed forgetting factor and Savitzky–Golay filtered derivatives. The UI plots convergence and compares estimates with the known SIL plant truth. Applying estimates updates only the controller model; absolute plant parameters remain frozen so the subsequent closed-loop comparison is controlled.
+The teaching experiment uses a fixed forgetting factor and Savitzky–Golay filtered derivatives. The UI plots convergence and compares estimates with the known SIL plant truth. Applying estimates updates only the controller model; absolute plant parameters remain frozen. The paired before/after benchmark also resets the plant to the same physical hover speed, so a change in controller mass does not silently change the plant's initial motor speed.
 
 ## Equation trace contract
 

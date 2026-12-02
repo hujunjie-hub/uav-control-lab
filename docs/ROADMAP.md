@@ -79,6 +79,16 @@
 
 **Interpretation:** translational flight data identify (k_f/m) and (d/m), not (k_f), mass, and drag independently. Mass and linear drag are separated only when (k_f) has already been calibrated. Inertia estimation similarly assumes a calibrated motor torque model. The SIL experiment is a teaching dataset generator, not a hardware or real-flight workflow.
 
+## Phase 3.8 — Same-plant model-update comparison (implemented)
+
+- [x] Capture the paired Cold/Warm Start baseline before applying identified parameters.
+- [x] Re-run the paired benchmark after model update using the same random seed, sensor-noise settings, target, and absolute plant parameters.
+- [x] Initialize each comparison from the physical plant's own hover motor speed, not the controller model's predicted hover speed.
+- [x] Compare Warm Start one-step prediction RMSE, final tracking error, solver time, and SQP iterations before/after the update.
+- [x] Keep the before/after comparison visible in the workbench and explicitly show when the update worsens performance.
+
+**Interpretation:** the plant is frozen in absolute physical units while only the controller model changes. A lower one-step prediction error is evidence of better local model agreement; it does not by itself prove global stability or flight safety.
+
 ## Phase 4 — Models, experiments, and learning records
 - Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
 - Browser-local model version save, search, pairwise parameter comparison, and JSON export.
