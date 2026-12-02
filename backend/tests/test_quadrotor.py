@@ -159,6 +159,7 @@ def test_simulator_accepts_explicit_initial_motor_speeds_for_receding_horizon_si
     body = response.json()
     assert body["integration_steps"] == 1
     assert body["trace"][0]["motor_speed_rad_s"] == [320.0, 330.0, 340.0, 350.0]
+    assert body["trace"][1]["motor_speed_rad_s"][0] > 320.0
     assert len(body["trace"]) == 2
 
 
