@@ -541,13 +541,14 @@ def run_quadrotor_sil_rollout(
             request.sensor_noise_body_rate_std_rad_s,
             size=3,
         )
-        measured_state[13:17] = np.maximum(
-            0.0,
+        measured_state[13:17] = np.clip(
             measured_state[13:17] + rng.normal(
                 0.0,
                 request.sensor_noise_motor_speed_std_rad_s,
                 size=4,
             ),
+            0.0,
+            controller.max_motor_speed_rad_s * 1.2,
         )
 
         controller_request = controller.model_copy(update={
