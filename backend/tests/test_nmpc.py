@@ -1,0 +1,81 @@
+import numpy as np
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def default_nmpc_payload():
+    return {
+        "mass_kg": 1.5,
+        "arm_length_m": 0.23,
+        "inertia_kg_m2": [0.029, 0.029, 0.055],
+        "thrust_coefficient_n_per_rad_s2": 8.5e-6,
+        "torque_coefficient_nm_per_rad_s2": 1.6e-7,
+        "max_motor_speed_rad_s": 900.0,
+        "motor_time_constant_s": 0.04,
+        "linear_drag_n_s_per_m": 0.12,
+        "angular_damping_nm_s_per_rad": 0.002,
+        "sample_time_s": 0.01,
+        "horizon": 5,
+        "initial_position_ned_m": [0.0, 0.0, 0.0],
+        "initial_velocity_ned_m_s": [0.0, 0.0, 0.0],
+        "initial_euler_deg": [0.0, 0.0, 0.0],
+        "initial_body_rates_rad_s": [0.0, 0.0, 0.0],
+        "target_position_ned_m": [0.0, 0.0, 0.0],
+        "target_euler_deg": [0.0, 0.0, 0.0],
+        "q_position": 20.0,
+        "q_velocity": 4.0,
+        "q_attitude": 12.0,
+        "q_body_rates": 1.0,
+        "r_motor": 0.5,
+        "r_motor_delta": 2.0,
+        "max_velocity_m_s": 5.0,
+        "max_tilt_deg": 25.0,
+        "max_body_rate_rad_s": 4.0,
+        "time_limit_s": 5.0,
+        "max_iterations": 20,
+    }
+
+
+def test_quadrotor_nmpc_hover_equilibrium_returns_hover_commands():
+    response = client.post("/api/v1/nmpc/quadrotor-position", json=default_nmpc_payload())
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["feasible"] is True
+    assert body["status"] in {"optimal", "feasible_suboptimal"}
+    assert len(body["first_motor_commands"]) == 4
+    assert max(abs(value - 0.731) for value in body["first_motor_commands"]) < 0.03
+    assert body["dynamics_max_residual"] < 1e-3
+    assert len(body["predicted_positions_ned_m"]) == 5
+
+
+def test_quadrotor_nmpc_accepts_shifted_warm_start_sequence():
+    payload = default_nmpc_payload()
+    payload["warm_start_motor_commands"] = [[0.731] * 4 for _ in range(payload["horizon"])]
+
+    response = client.post("/api/v1/nmpc/quadrotor-position", json=payload)
+
+    assert response.status_code == 200
+    assert response.json()["warm_start_used"] is True
+
+
+def test_quadrotor_nmpc_rejects_infeasible_hover_thrust():
+    payload = default_nmpc_payload()
+    payload["mass_kg"] = 10.0
+
+    response = client.post("/api/v1/nmpc/quadrotor-position", json=payload)
+
+    assert response.status_code == 422
+    assert "insufficient for hover" in response.json()["detail"]
+
+
+def test_quadrotor_nmpc_rejects_wrong_warm_start_horizon():
+    payload = default_nmpc_payload()
+    payload["warm_start_motor_commands"] = [[0.731] * 4 for _ in range(4)]
+
+    response = client.post("/api/v1/nmpc/quadrotor-position", json=payload)
+
+    assert response.status_code == 422
