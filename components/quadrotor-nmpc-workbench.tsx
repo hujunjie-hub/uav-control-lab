@@ -61,6 +61,7 @@ type NMPCResponse = {
   objective: number | null;
   warm_start_used: boolean;
   dynamics_max_residual: number;
+  decision_bound_max_violation: number;
   max_predicted_velocity_m_s: number;
   peak_tilt_deg: number;
   first_motor_commands: number[] | null;
@@ -426,6 +427,7 @@ export function QuadrotorNMPCWorkbench() {
               <div className="parameter-grid quad-nmpc-metrics">
                 <div><span>目标函数 J</span><b>{result.objective?.toFixed(3) ?? "—"}</b></div>
                 <div><span>动力学最大残差</span><b>{result.dynamics_max_residual.toExponential(2)}</b></div>
+                <div><span>决策变量边界最大越界</span><b>{result.decision_bound_max_violation.toExponential(2)}</b></div>
                 <div><span>峰值预测速度</span><b>{result.max_predicted_velocity_m_s.toFixed(2)} m/s</b></div>
                 <div><span>峰值倾角</span><b>{result.peak_tilt_deg.toFixed(2)}°</b></div>
               </div>
