@@ -755,6 +755,12 @@ export function ClosedLoopWorkbench() {
         </div>
       </div>
 
+      {modelVersions.every((model) => model.kind === "arx-identification") && (
+        <div className="closed-loop-model-empty">
+          模型库暂无可供 NMPC 使用的推进或六自由度模型。请先到 <a href="/models">模型中心</a> 完成推进辨识并保存版本。
+        </div>
+      )}
+
       <div className="closed-loop-controls">
         <div className="lab-controls">
           <div className="lab-section-label">01 / NOMINAL CONTROLLER MODEL</div>
