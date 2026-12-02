@@ -65,3 +65,12 @@
 ## Acceptance principle
 
 A module is complete only when the user can change its meaningful inputs, observe the numerical and visual consequences, reproduce the run, inspect diagnostics, and understand its engineering limitations. Numerical algorithms require automated tests before they are marked complete.
+
+## Phase 3.5 — Unified closed-loop SIL workbench (in progress)
+
+- One experiment session connects an identified propulsion parameter snapshot, nominal controller model, separately configurable SIL plant model, and repeated NMPC solves.
+- Each cycle solves NMPC, executes only the first motor command in the six-degree-of-freedom RK4 plant, feeds the resulting plant state into the next solve, and shifts the remaining control sequence as a warm start.
+- Plant mass, thrust coefficient, motor time constant, and external NED force can differ from the controller model to expose model mismatch and disturbance effects.
+- Save session ID, source model ID, exact controller/plant parameters, constraints, weights, sample time, horizon, per-cycle states, motor commands, solver diagnostics, and final tracking error in browser-local storage.
+- Replay and export a session as JSON/CSV. These records are local to the current browser and are not cloud-synchronized.
+- This is software-in-the-loop evidence only. The controller and plant share the current RK4 dynamics implementation; it is not independent plant validation, HIL, or real-flight evidence.
