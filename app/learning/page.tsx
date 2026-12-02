@@ -4,14 +4,26 @@ import { PageHeading } from "@/components/page-heading";
 import { LearningRoadmap } from "@/components/learning-roadmap";
 
 export default function LearningPage() {
-  return <>
-    <PageHeading
-      eyebrow="CURRICULUM / PROGRESSIVE MASTERY"
-      title="分阶段学习路线"
-      description="按数学依赖关系和飞控工程落地顺序推进。每个阶段都有明确产出，不以看完内容作为完成标准。"
-    />
-    <div className="callout"><strong>学习完成标准</strong><span>理解推导 → 独立计算数值案例 → 运行实验 → 解释工程意义 → 保存结论与适用边界。</span></div>
-    <LearningRoadmap />
-    <div className="panel bottom-note"><div><div className="eyebrow">LEARNING LOOP</div><h3>问题驱动，而不是章节驱动</h3><p>遇到不理解的公式或工程现象时，先建立问题卡片，再补齐推导、数值验证和程序映射。已掌握内容保留复习入口。</p></div><Link href="/records" className="text-link">查看学习记录 <ArrowUpRight size={14} /></Link></div>
-  </>;
+  return (
+    <>
+      <PageHeading
+        eyebrow="CURRICULUM / PROGRESSIVE MASTERY"
+        title="知识体系与学习路线"
+        description="按知识依赖关系从数学工具、系统描述和物理模型逐步进入系统辨识、离散化、优化、MPC/NMPC，最后完成闭环仿真实验。"
+      />
+      <div className="callout">
+        <strong>学习顺序为什么这样安排</strong>
+        <span>先知道研究对象和变量是什么，再建立模型；先理解模型如何变化，再从数据估计参数；先得到离散预测模型和优化工具，再构建 MPC。每一阶段都要产出下一阶段真正会用到的知识或模型。</span>
+      </div>
+      <LearningRoadmap />
+      <div className="panel bottom-note">
+        <div>
+          <div className="eyebrow">LEARNING LOOP</div>
+          <h3>从疑问出发，用推导和实验闭环</h3>
+          <p>遇到不理解的概念，记录具体问题；回到前置知识补齐推导；用数值例子和交互实验验证；最后把结论、适用条件和未解决的问题沉淀下来。</p>
+        </div>
+        <Link href="/records" className="text-link">查看学习与复习记录 <ArrowUpRight size={14} /></Link>
+      </div>
+    </>
+  );
 }
