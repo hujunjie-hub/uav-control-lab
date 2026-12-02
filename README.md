@@ -52,7 +52,7 @@ cd uav-control-lab
 nvm install
 nvm use
 
-npm install
+npm ci
 npm run dev
 ```
 
