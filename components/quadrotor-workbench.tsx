@@ -19,6 +19,10 @@ type Config = {
   angularDamping: number;
   sampleTime: number;
   duration: number;
+  commandChangeTime: number;
+  forceNorth: number;
+  forceEast: number;
+  forceDown: number;
   initialRoll: number;
   initialPitch: number;
   initialYaw: number;
@@ -32,6 +36,8 @@ type SimulationResponse = {
   integration_steps: number;
   duration_s: number;
   sample_time_s: number;
+  motor_command_change_time_s: number;
+  external_force_ned_n: number[];
   hover_motor_command: number;
   hover_feasible: boolean;
   thrust_to_weight_ratio: number;
@@ -80,6 +86,10 @@ const DEFAULT_CONFIG: Config = {
   angularDamping: 0.002,
   sampleTime: 0.01,
   duration: 4,
+  commandChangeTime: 0,
+  forceNorth: 0,
+  forceEast: 0,
+  forceDown: 0,
   initialRoll: 0,
   initialPitch: 0,
   initialYaw: 0,
@@ -182,17 +192,31 @@ export function QuadrotorWorkbench() {
   }
 
   function setHover() {
-    updateConfig("motorCommands", [hoverCommand, hoverCommand, hoverCommand, hoverCommand]);
+    setConfig((previous) => ({
+      ...previous,
+      motorCommands: [hoverCommand, hoverCommand, hoverCommand, hoverCommand],
+      commandChangeTime: 0,
+    }));
+    setResult(null);
+    setError("");
+    setSaveNotice("");
   }
 
   function applyRollDifferential() {
     const delta = 0.05;
-    updateConfig("motorCommands", [
-      Math.min(1, hoverCommand + delta),
-      Math.min(1, hoverCommand + delta),
-      Math.max(0, hoverCommand - delta),
-      Math.max(0, hoverCommand - delta),
-    ]);
+    setConfig((previous) => ({
+      ...previous,
+      commandChangeTime: Math.min(0.5, previous.duration),
+      motorCommands: [
+        Math.min(1, hoverCommand + delta),
+        Math.min(1, hoverCommand + delta),
+        Math.max(0, hoverCommand - delta),
+        Math.max(0, hoverCommand - delta),
+      ],
+    }));
+    setResult(null);
+    setError("");
+    setSaveNotice("");
   }
 
   async function runSimulation() {
@@ -217,6 +241,8 @@ export function QuadrotorWorkbench() {
           angular_damping_nm_s_per_rad: config.angularDamping,
           sample_time_s: config.sampleTime,
           duration_s: config.duration,
+          motor_command_change_time_s: config.commandChangeTime,
+          external_force_ned_n: [config.forceNorth, config.forceEast, config.forceDown],
           motor_commands: config.motorCommands,
           initial_euler_deg: [config.initialRoll, config.initialPitch, config.initialYaw],
         }),
@@ -326,12 +352,18 @@ export function QuadrotorWorkbench() {
               onChange={(value) => updateMotor(index, value)}
             />
           ))}
+          <RangeControl id="quad-command-change-time" label="目标电机指令切换时刻" value={config.commandChangeTime} min={0} max={config.duration} step={0.1} format={(value) => value === 0 ? "0 s · 立即切换" : `${value.toFixed(1)} s`} onChange={(value) => updateConfig("commandChangeTime", value)} />
+
+          <div className="lab-section-label quad-divider">EXTERNAL FORCE DISTURBANCE</div>
+          <RangeControl id="quad-force-north" label="北向外力 FN" value={config.forceNorth} min={-5} max={5} step={0.1} format={(value) => `${value.toFixed(1)} N`} onChange={(value) => updateConfig("forceNorth", value)} />
+          <RangeControl id="quad-force-east" label="东向外力 FE" value={config.forceEast} min={-5} max={5} step={0.1} format={(value) => `${value.toFixed(1)} N`} onChange={(value) => updateConfig("forceEast", value)} />
+          <RangeControl id="quad-force-down" label="地向外力 FD" value={config.forceDown} min={-5} max={5} step={0.1} format={(value) => `${value.toFixed(1)} N`} onChange={(value) => updateConfig("forceDown", value)} />
 
           <div className="button-row">
             <button className="primary-button" onClick={runSimulation} disabled={busy}><Play size={15} />{busy ? "积分计算中…" : "运行六自由度仿真"}</button>
             <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />重置</button>
           </div>
-          <p className="small-hint">电机指令表示目标转速与最大转速的比值，不等于 PWM。模型从悬停转速初始化电机状态，再按一阶惯性跟踪目标指令。</p>
+          <p className="small-hint">电机指令表示目标转速与最大转速的比值，不等于 PWM。模型从悬停转速初始化，可在指定时刻切换指令；外力以 NED 坐标系恒定力输入。</p>
 
           <details className="quad-advanced">
             <summary><SlidersHorizontal size={13} /> 电机与气动参数</summary>
@@ -360,7 +392,7 @@ export function QuadrotorWorkbench() {
           {error && <div className="error-message">{error}</div>}
           {result ? (
             <>
-              <div className="quad-status-row"><span className={result.status === "completed" ? "state-current" : "state-muted"}>{result.status}</span><span>{result.integration_steps} 步 RK4</span><span>{result.duration_s.toFixed(2)} s</span></div>
+              <div className="quad-status-row"><span className={result.status === "completed" ? "state-current" : "state-muted"}>{result.status}</span><span>{result.integration_steps} 步 RK4</span><span>{result.duration_s.toFixed(2)} s</span><span>指令切换 {result.motor_command_change_time_s.toFixed(2)} s</span></div>
               <div className="parameter-grid quad-result-grid">
                 <div><span>最大推重比</span><b>{result.thrust_to_weight_ratio.toFixed(2)} : 1</b></div>
                 <div><span>峰值速度</span><b>{result.peak_speed_m_s.toFixed(2)} m/s</b></div>
@@ -371,6 +403,7 @@ export function QuadrotorWorkbench() {
                 <div><span>末端姿态 Roll / Pitch / Yaw</span><strong>{result.final_attitude_euler_deg.map((value) => value.toFixed(2)).join(" / ")}°</strong></div>
                 <div><span>末端速度 N / E / D</span><strong>{result.final_velocity_ned_m_s.map((value) => value.toFixed(3)).join(" / ")} m/s</strong></div>
                 <div><span>末端机体系角速度 p / q / r</span><strong>{result.final_body_rates_rad_s.map((value) => value.toFixed(3)).join(" / ")} rad/s</strong></div>
+                <div><span>恒定外力 FN / FE / FD</span><strong>{result.external_force_ned_n.map((value) => value.toFixed(2)).join(" / ")} N</strong></div>
               </div>
               <p className="small-hint">{result.message}</p>
               <div className="result-actions quad-run-actions">
