@@ -18,7 +18,7 @@ export default function ModelsPage() {
         nextLabel="系统响应与局部线性化"
         nextHref="/dynamics"
       />
-      <div className="info-strip"><span>模型库用于教学推导、数值实验和软件仿真。每个模型都应记录参数来源、适用工况与验证边界；仿真结果不等同于真实飞行性能。</span></div>
+      <div className="info-strip"><span>模型库用于教学推导、数值实验和软件仿真。每个模型都应记录参数来源、适用工况与验证边界；拟合效果、模型结构正确性和仿真表现是不同层次的证据。</span></div>
       <QuadrotorWorkbench />
       <ModelRegistry />
     </>
