@@ -363,18 +363,22 @@ export function ClosedLoopWorkbench() {
       createdAt: new Date().toISOString(),
       source: "闭环实验工作台",
       dataSource: "user-configured-physics",
-      validationStatus: "参数配置 / 待独立验证",
+      estimator: "manual-parameter-configuration",
+      validationStatus: lastSession ? "SIL 结果已记录 / 非独立验证" : "未验证 / 待独立验证",
       operatingConditions: {
         coordinateFrame: "NED / FRD",
         sampleTime: configuration.sampleTime,
         horizon: configuration.horizon,
       },
       parameters: { ...physics },
-      metrics: lastSession ? {
-        lastRunFinalDistanceM: lastSession.summary.finalDistance,
-        lastRunMaxDynamicsResidual: lastSession.summary.maxDynamicsResidual,
-        lastRunSolverTimeMs: lastSession.summary.totalSolverTimeMs,
-      } : {},
+      metrics: {
+        validationSampleCount: lastSession?.summary.steps ?? 0,
+        ...(lastSession ? {
+          lastRunFinalDistanceM: lastSession.summary.finalDistance,
+          lastRunMaxDynamicsResidual: lastSession.summary.maxDynamicsResidual,
+          lastRunSolverTimeMs: lastSession.summary.totalSolverTimeMs,
+        } : {}),
+      },
     };
     try {
       const versions = saveModelVersion(model);
