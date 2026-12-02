@@ -72,6 +72,11 @@ export type ClosedLoopSession = {
     id: string;
     source: string;
     validationStatus: string;
+    kind?: "arx-identification" | "quadrotor-propulsion" | "quadrotor-physics";
+    title?: string;
+    sourceRunId?: string;
+    createdAt?: string;
+    parentModelIds?: string[];
   };
   controllerModel: ClosedLoopPhysicsModel;
   plantModel: {
