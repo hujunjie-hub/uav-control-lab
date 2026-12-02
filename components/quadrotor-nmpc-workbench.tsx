@@ -324,6 +324,10 @@ export function QuadrotorNMPCWorkbench() {
       setCurrentState(createInitialState(next));
       setWarmStart(null);
       setResult(null);
+      setSilResult(null);
+      setSilBenchmarkResult(null);
+      setSilError("");
+      setSilBenchmarkError("");
       setNotice(
         "已载入 " + (draft.id ?? "辨识记录")
         + (draft.validationStatus === "synthetic-only"
@@ -368,6 +372,13 @@ export function QuadrotorNMPCWorkbench() {
       max_iterations: config.maxIterations,
       warm_start_motor_commands: warmStart,
     };
+  }
+
+  function invalidateSilResults() {
+    setSilResult(null);
+    setSilBenchmarkResult(null);
+    setSilError("");
+    setSilBenchmarkError("");
   }
 
   function buildSilRequest(useWarmStart: boolean, initialWarmStart: number[][] | null) {
@@ -750,24 +761,24 @@ export function QuadrotorNMPCWorkbench() {
           <div className="quad-nmpc-sil-panel">
             <div className="lab-section-label">CLOSED-LOOP SIL / MODEL MISMATCH</div>
             <div className="quad-nmpc-sil-controls">
-              <NumberControl id="nmpc-sil-steps" label="闭环采样步数" value={silSteps} min={1} max={10} step={1} onChange={setSilSteps} />
-              <NumberControl id="nmpc-sil-disturbance" label="北向外部扰动力 (N)" value={silDisturbance} min={-2} max={2} step={0.05} onChange={setSilDisturbance} />
+              <NumberControl id="nmpc-sil-steps" label="闭环采样步数" value={silSteps} min={1} max={10} step={1} onChange={(value) => { setSilSteps(value); invalidateSilResults(); }} />
+              <NumberControl id="nmpc-sil-disturbance" label="北向外部扰动力 (N)" value={silDisturbance} min={-2} max={2} step={0.05} onChange={(value) => { setSilDisturbance(value); invalidateSilResults(); }} />
             </div>
             <details className="quad-nmpc-advanced quad-nmpc-sil-advanced">
               <summary>被控对象参数偏差与传感器噪声</summary>
-              <RangeControl id="nmpc-sil-mass-scale" label="质量倍率" value={plantMassScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantMassScale} />
-              <RangeControl id="nmpc-sil-inertia-scale" label="惯量倍率" value={plantInertiaScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantInertiaScale} />
-              <RangeControl id="nmpc-sil-thrust-scale" label="推力系数倍率" value={plantThrustScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantThrustScale} />
-              <RangeControl id="nmpc-sil-torque-scale" label="反扭矩系数倍率" value={plantTorqueScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantTorqueScale} />
-              <RangeControl id="nmpc-sil-motor-scale" label="电机时间常数倍率" value={plantMotorTimeScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantMotorTimeScale} />
-              <RangeControl id="nmpc-sil-drag-scale" label="线性阻尼倍率" value={plantLinearDragScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantLinearDragScale} />
-              <RangeControl id="nmpc-sil-angular-damping-scale" label="角阻尼倍率" value={plantAngularDampingScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={setPlantAngularDampingScale} />
+              <RangeControl id="nmpc-sil-mass-scale" label="质量倍率" value={plantMassScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantMassScale(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-inertia-scale" label="惯量倍率" value={plantInertiaScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantInertiaScale(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-thrust-scale" label="推力系数倍率" value={plantThrustScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantThrustScale(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-torque-scale" label="反扭矩系数倍率" value={plantTorqueScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantTorqueScale(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-motor-scale" label="电机时间常数倍率" value={plantMotorTimeScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantMotorTimeScale(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-drag-scale" label="线性阻尼倍率" value={plantLinearDragScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantLinearDragScale(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-angular-damping-scale" label="角阻尼倍率" value={plantAngularDampingScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantAngularDampingScale(value); invalidateSilResults(); }} />
               <div className="lab-section-label quad-divider">SENSOR NOISE · 1σ</div>
-              <RangeControl id="nmpc-sil-position-noise" label="位置噪声标准差" value={sensorPositionNoise} min={0} max={0.02} step={0.0005} format={(value) => value.toFixed(4) + " m"} onChange={setSensorPositionNoise} />
-              <RangeControl id="nmpc-sil-velocity-noise" label="速度噪声标准差" value={sensorVelocityNoise} min={0} max={0.1} step={0.0025} format={(value) => value.toFixed(4) + " m/s"} onChange={setSensorVelocityNoise} />
-              <RangeControl id="nmpc-sil-attitude-noise" label="姿态噪声标准差" value={sensorAttitudeNoise} min={0} max={0.5} step={0.01} format={(value) => value.toFixed(3) + "°"} onChange={setSensorAttitudeNoise} />
-              <RangeControl id="nmpc-sil-rate-noise" label="角速度噪声标准差" value={sensorBodyRateNoise} min={0} max={0.02} step={0.0005} format={(value) => value.toFixed(4) + " rad/s"} onChange={setSensorBodyRateNoise} />
-              <RangeControl id="nmpc-sil-motor-noise" label="电机转速噪声标准差" value={sensorMotorSpeedNoise} min={0} max={5} step={0.1} format={(value) => value.toFixed(2) + " rad/s"} onChange={setSensorMotorSpeedNoise} />
+              <RangeControl id="nmpc-sil-position-noise" label="位置噪声标准差" value={sensorPositionNoise} min={0} max={0.02} step={0.0005} format={(value) => value.toFixed(4) + " m"} onChange={(value) => { setSensorPositionNoise(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-velocity-noise" label="速度噪声标准差" value={sensorVelocityNoise} min={0} max={0.1} step={0.0025} format={(value) => value.toFixed(4) + " m/s"} onChange={(value) => { setSensorVelocityNoise(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-attitude-noise" label="姿态噪声标准差" value={sensorAttitudeNoise} min={0} max={0.5} step={0.01} format={(value) => value.toFixed(3) + "°"} onChange={(value) => { setSensorAttitudeNoise(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-rate-noise" label="角速度噪声标准差" value={sensorBodyRateNoise} min={0} max={0.02} step={0.0005} format={(value) => value.toFixed(4) + " rad/s"} onChange={(value) => { setSensorBodyRateNoise(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-motor-noise" label="电机转速噪声标准差" value={sensorMotorSpeedNoise} min={0} max={5} step={0.1} format={(value) => value.toFixed(2) + " rad/s"} onChange={(value) => { setSensorMotorSpeedNoise(value); invalidateSilResults(); }} />
             </details>
             <div className="quad-nmpc-sil-actions">
               <button className="ghost-button quad-nmpc-sil-button" onClick={runClosedLoopSIL} disabled={busy || silBusy || silBenchmarkBusy}>
