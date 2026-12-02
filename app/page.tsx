@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, ArrowUpRight, Atom, BookOpenCheck, BrainCircuit, ChartNoAxesCombined, CircleDot, Clock3, FlaskConical, Layers3, MoveRight, ShieldCheck, Waypoints } from "lucide-react";
+import { Activity, ArrowUpRight, Atom, BookOpenCheck, BrainCircuit, ChartNoAxesCombined, CircleDot, Clock3, FlaskConical, Layers3, MoveRight, ShieldCheck, Waypoints, Workflow } from "lucide-react";
 import { MetricCard } from "@/components/metric-card";
 import { PageHeading } from "@/components/page-heading";
 import { ResponseChart } from "@/components/response-chart";
@@ -14,6 +14,7 @@ const modules = [
   { title: "系统辨识实验室", desc: "设计激励、注入噪声、估计模型参数并分析残差。", href: "/identification", icon: Activity, tag: "数据驱动建模" },
   { title: "离散化实验室", desc: "对比 ZOH 与 RK4，观察采样周期对模型的影响。", href: "/discretization", icon: Atom, tag: "连续到离散" },
   { title: "MPC 数学中心", desc: "从约束优化推导 KKT、QP，再落到滚动时域控制。", href: "/mpc", icon: BrainCircuit, tag: "预测控制" },
+  { title: "统一闭环实验工作台", desc: "连接推进辨识、含噪测量 SIL 滚动仿真与 NMPC 运行记录。", href: "/workspace", icon: Workflow, tag: "闭环工程验证" },
   { title: "实验运行记录", desc: "检索、筛选和导出可复现实验数据。", href: "/experiments", icon: FlaskConical, tag: "实验追溯" },
   { title: "动力学模型库", desc: "保存模型版本，比较参数和验证指标。", href: "/models", icon: Layers3, tag: "模型版本" },
 ];
