@@ -948,7 +948,7 @@ export function QuadrotorMotorIdentificationLab() {
             <div><div className="eyebrow">INDEPENDENT HOLDOUT / MODEL DRIFT</div><h3>独立数据集验证与工况漂移</h3></div>
             <span className="tiny-tag">冻结参考模型</span>
           </div>
-          <p className="small-hint">参考批次 {calibrationRunId} 的参数保持冻结。请导入另一轮独立采集的 CSV；验证数据只用于计算预测误差，并单独重估参数以观察电压、温度、载荷和桨叶变化造成的漂移，不会回写参考模型。</p>
+          <p className="small-hint">参考批次 {calibrationRunId} 的参数保持冻结。请先保存参考参数为模型版本，再导入另一轮独立采集的 CSV；验证数据只用于计算预测误差，并单独重估参数以观察电压、温度、载荷和桨叶变化造成的漂移，不会回写参考模型。</p>
           <div className="quad-id-validation-grid">
             <div className="lab-field">
               <label htmlFor="quad-id-validation-file" className="ghost-button quad-id-upload-button"><Upload size={13} />导入独立验证 CSV</label>
