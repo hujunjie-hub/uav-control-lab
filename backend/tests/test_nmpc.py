@@ -173,3 +173,59 @@ def test_quadrotor_sil_rollout_re_solves_with_disturbance_and_plant_mismatch():
     assert all("objective" in sample for sample in body["trace"])
     assert np.all(np.isfinite(body["final_position_ned_m"]))
     assert np.all(np.isfinite(body["final_position_error_ned_m"]))
+
+
+def test_quadrotor_sil_rollout_does_not_apply_unauthorized_command(monkeypatch):
+    def deny_command(_request):
+        return SimpleNamespace(
+            status="time_limit_exceeded",
+            feasible=False,
+            control_authorized=False,
+            fallback_action="invoke_existing_flight_controller_failsafe",
+            solver_deadline_reached=True,
+            solver_message="time budget exceeded",
+            solver_name="SciPy SLSQP",
+            solver_time_ms=75.0,
+            iterations=2,
+            objective=None,
+            warm_start_used=False,
+            dynamics_max_residual=0.0,
+            decision_bound_max_violation=0.0,
+            max_predicted_velocity_m_s=0.0,
+            peak_tilt_deg=0.0,
+            first_motor_commands=None,
+            control_sequence=[],
+            predicted_positions_ned_m=[],
+            predicted_velocities_ned_m_s=[],
+            predicted_attitude_euler_deg=[],
+            predicted_body_rates_rad_s=[],
+            predicted_motor_speeds_rad_s=[],
+            active_constraints=[],
+            message="control is not authorized",
+        )
+
+    monkeypatch.setattr(nmpc_router, "solve_quadrotor_nmpc", deny_command)
+    payload = {
+        "controller": default_nmpc_payload(),
+        "steps": 2,
+        "disturbance_force_ned_n": [0.0, 0.0, 0.0],
+        "sensor_noise_position_std_m": 0.0,
+        "sensor_noise_velocity_std_m_s": 0.0,
+        "sensor_noise_attitude_std_deg": 0.0,
+        "sensor_noise_body_rate_std_rad_s": 0.0,
+        "sensor_noise_motor_speed_std_rad_s": 0.0,
+        "random_seed": 1,
+    }
+
+    response = client.post("/api/v1/nmpc/quadrotor-sil-rollout", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "aborted_solver"
+    assert body["steps_completed"] == 0
+    assert body["solver_failures"] == 1
+    assert len(body["trace"]) == 1
+    assert body["trace"][0]["control_authorized"] is False
+    assert body["trace"][0]["first_motor_commands"] is None
+    assert body["trace"][0]["actual_position_ned_m"] == [0.0, 0.0, 0.0]
+    assert len(body["trace"][0]["actual_body_rates_rad_s"]) == 3
