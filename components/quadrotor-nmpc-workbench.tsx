@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Data, Layout } from "plotly.js";
 import { Download, Play, RotateCcw, StepForward } from "lucide-react";
+import { recordWorkflowArtifact } from "@/lib/engineering-workflow";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
   ssr: false,
@@ -186,9 +187,13 @@ export function QuadrotorNMPCWorkbench() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [loadedModelVersionId, setLoadedModelVersionId] = useState<string | null>(null);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
+    if (["thrustCoefficient", "torqueCoefficient", "motorTimeConstant", "maxMotorSpeed"].includes(String(key))) {
+      setLoadedModelVersionId(null);
+    }
     setWarmStart(null);
     setResult(null);
     setError("");
@@ -230,6 +235,14 @@ export function QuadrotorNMPCWorkbench() {
         motorTimeConstant: parameters.motorTimeConstant as number,
       };
       setConfig(next);
+      setLoadedModelVersionId(draft.id ?? null);
+      if (draft.id) {
+        try {
+          recordWorkflowArtifact("model", `LOAD-${draft.id}-${Date.now()}`, "推进模型载入四旋翼 NMPC", draft.validationStatus ?? "unknown", {}, draft.id);
+        } catch {
+          // Model loading must remain available if local activity logging fails.
+        }
+      }
       setCurrentState(createInitialState(next));
       setWarmStart(null);
       setResult(null);
@@ -291,7 +304,31 @@ export function QuadrotorNMPCWorkbench() {
       if (!response.ok) {
         throw new Error(typeof body?.detail === "string" ? body.detail : "NMPC API 返回 " + response.status);
       }
-      setResult(body as NMPCResponse);
+      const solved = body as NMPCResponse;
+      setResult(solved);
+      try {
+        const workflowStatus = solved.control_authorized
+          ? "control-authorized-in-sil"
+          : solved.solver_deadline_reached
+            ? "deadline-no-command"
+            : solved.feasible ? "feasible-no-command" : solved.status;
+        recordWorkflowArtifact("nmpc", `NMPC-${Date.now()}`, "四旋翼 NMPC 求解", workflowStatus, {
+          solverName: solved.solver_name,
+          solverMessage: solved.solver_message,
+          solverTimeMs: solved.solver_time_ms,
+          iterations: solved.iterations,
+          objective: solved.objective,
+          dynamicsMaxResidual: solved.dynamics_max_residual,
+          decisionBoundMaxViolation: solved.decision_bound_max_violation,
+          activeConstraintCount: solved.active_constraints.length,
+          controlAuthorized: solved.control_authorized,
+          solverDeadlineReached: solved.solver_deadline_reached,
+          fallbackAction: solved.fallback_action,
+          horizon: config.horizon,
+        }, loadedModelVersionId);
+      } catch {
+        // The optimizer result remains visible if local activity logging is unavailable.
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "四旋翼 NMPC 求解失败");
     } finally {
@@ -300,7 +337,7 @@ export function QuadrotorNMPCWorkbench() {
   }
 
   function executeFirstPredictedStep() {
-    if (!result?.feasible || !result.control_sequence.length) return;
+    if (!result?.control_authorized || !result.control_sequence.length) return;
     const nextPosition = result.predicted_positions_ned_m[0];
     const nextVelocity = result.predicted_velocities_ned_m_s[0];
     const nextAttitude = result.predicted_attitude_euler_deg[0];
@@ -326,6 +363,7 @@ export function QuadrotorNMPCWorkbench() {
 
   function reset() {
     setConfig(DEFAULT_CONFIG);
+    setLoadedModelVersionId(null);
     setCurrentState(createInitialState(DEFAULT_CONFIG));
     setWarmStart(null);
     setResult(null);
@@ -372,7 +410,7 @@ export function QuadrotorNMPCWorkbench() {
       </div>
       <p className="panel-intro">直接使用六自由度物理模型作为非线性预测约束。每个预测节点包含位置、速度、四元数、机体系角速度和四电机转速；优化变量同时包含预测状态与电机指令。求解后可在 SIL 预测模型中推进一步，再用新状态和移位控制序列重新求解。</p>
       <div className="quad-nmpc-import-row">
-        <button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入推进系统辨识参数</button>
+        <button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入当前推进系统模型</button>
         <span>{warmStart ? "Warm Start 已就绪" : "首次求解使用悬停电机指令作为初值"}</span>
       </div>
       {notice && <p className="small-hint quad-nmpc-notice">{notice}</p>}
@@ -444,7 +482,7 @@ export function QuadrotorNMPCWorkbench() {
               <div className="small-hint">Warm Start：{result.warm_start_used ? "已使用上一轮移位控制序列" : "未使用，采用悬停初值"}</div>
               <div className="small-hint">活跃约束：{result.active_constraints.length ? result.active_constraints.join(" · ") : "无"}</div>
               <p className="small-hint">{result.message}</p>
-              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.feasible}><StepForward size={14} />在 SIL 预测模型中推进首个采样周期</button>
+              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.control_authorized}><StepForward size={14} />在 SIL 模型中推进首个已授权采样周期</button>
             </>
           ) : (
             <div className="empty-result"><div className="empty-glyph">NMPC</div><p>设置目标位置、预测步长和约束后运行 SQP。</p><span>优化状态、首个电机指令、预测轨迹和约束活动将在这里显示。</span></div>
