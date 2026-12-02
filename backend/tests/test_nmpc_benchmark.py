@@ -1,8 +1,10 @@
 import argparse
+from types import SimpleNamespace
 
 import pytest
 
-from scripts.benchmark_nmpc_slsqp import parse_horizons, summarize
+import scripts.benchmark_nmpc_slsqp as benchmark
+from scripts.benchmark_nmpc_slsqp import effective_time_limit, parse_horizons, summarize
 
 
 def test_parse_horizons_sorts_and_deduplicates_values():
@@ -56,3 +58,48 @@ def test_benchmark_summary_preserves_feasibility_and_tail_latency():
     assert summary["median_solver_time_ms"] == 20.0
     assert summary["median_iterations"] == 6
     assert summary["max_feasible_dynamics_residual"] == 2e-5
+
+
+
+def test_sample_deadline_can_be_enforced_without_changing_requested_budget():
+    assert effective_time_limit(1.0, 0.005, True) == 0.005
+    assert effective_time_limit(0.02, 0.01, True) == 0.01
+    assert effective_time_limit(1.0, 0.01, False) == 1.0
+
+
+def test_benchmark_marks_a_feasible_result_that_missed_the_control_period(monkeypatch):
+    response = SimpleNamespace(
+        status="optimal",
+        control_authorized=True,
+        solver_deadline_reached=False,
+        solver_time_ms=18.0,
+        iterations=12,
+        objective=1.2,
+        dynamics_max_residual=1e-5,
+        decision_bound_max_violation=0.0,
+        active_constraints=[],
+        solver_message="success",
+        control_sequence=[],
+    )
+    monkeypatch.setattr(benchmark, "solve_quadrotor_nmpc", lambda _request: response)
+    ticks = iter([100.0, 100.018])
+    monkeypatch.setattr(
+        benchmark,
+        "time",
+        SimpleNamespace(perf_counter=lambda: next(ticks)),
+    )
+
+    record = benchmark.run_case(
+        horizon=4,
+        target_distance_m=0.5,
+        repeats=1,
+        sample_time_s=0.01,
+        time_limit_s=1.0,
+        max_iterations=20,
+        use_warm_start=False,
+    )[0]
+
+    assert record["control_authorized"] is True
+    assert record["control_period_ms"] == 10.0
+    assert record["deadline_missed"] is True
+    assert record["authorized_after_deadline"] is True
