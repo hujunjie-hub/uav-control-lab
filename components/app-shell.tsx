@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity, Boxes, BrainCircuit, ClipboardList, FlaskConical, Gauge,
-  GraduationCap, Home, Library, RadioTower, Workflow,
+  Database, GraduationCap, Home, Library, RadioTower, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -19,6 +19,7 @@ const groups: { title: string; items: { label: string; href: string; icon: Lucid
   { title: "工程实验", items: [
     { label: "闭环实验工作台", href: "/workspace", icon: Workflow },
     { label: "仿真实验记录", href: "/experiments", icon: FlaskConical },
+    { label: "数据集库", href: "/datasets", icon: Database },
     { label: "模型库", href: "/models", icon: Boxes },
     { label: "学习与复习记录", href: "/records", icon: ClipboardList },
   ] },
