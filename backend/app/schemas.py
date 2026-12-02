@@ -179,3 +179,80 @@ class QuadrotorSimulationResponse(BaseModel):
     trace: list[QuadrotorSample]
     assumptions: list[str]
     message: str
+
+
+class QuadrotorMotorIdentificationRequest(BaseModel):
+    sample_time_s: float = Field(gt=0, le=0.1)
+    max_motor_speed_rad_s: float = Field(gt=100, le=3000)
+    motor_commands: list[list[float]] = Field(min_length=8, max_length=2000)
+    motor_speeds_rad_s: list[list[float]] = Field(min_length=9, max_length=2001)
+    total_thrust_n: list[float] = Field(min_length=9, max_length=2001)
+    yaw_torque_nm: list[float] = Field(min_length=9, max_length=2001)
+
+    @model_validator(mode="after")
+    def validate_measurements(self):
+        transitions = len(self.motor_commands)
+        if len(self.motor_speeds_rad_s) != transitions + 1:
+            raise ValueError("motor speed samples must equal command samples + 1")
+        if len(self.total_thrust_n) != transitions + 1:
+            raise ValueError("thrust samples must equal command samples + 1")
+        if len(self.yaw_torque_nm) != transitions + 1:
+            raise ValueError("yaw torque samples must equal command samples + 1")
+        if any(len(row) != 4 for row in self.motor_commands):
+            raise ValueError("each motor command sample must contain four motors")
+        if any(len(row) != 4 for row in self.motor_speeds_rad_s):
+            raise ValueError("each motor speed sample must contain four motors")
+
+        scalars = [
+            self.sample_time_s,
+            self.max_motor_speed_rad_s,
+            *self.total_thrust_n,
+            *self.yaw_torque_nm,
+            *(value for row in self.motor_commands for value in row),
+            *(value for row in self.motor_speeds_rad_s for value in row),
+        ]
+        if not all(math.isfinite(value) for value in scalars):
+            raise ValueError("all identification data must be finite")
+        if any(value < 0 or value > 1 for row in self.motor_commands for value in row):
+            raise ValueError("normalized motor commands must be between 0 and 1")
+        if any(
+            value < 0 or value > self.max_motor_speed_rad_s * 1.2
+            for row in self.motor_speeds_rad_s
+            for value in row
+        ):
+            raise ValueError("measured motor speeds are outside the physical range")
+        return self
+
+
+class QuadrotorMotorParameterStd(BaseModel):
+    thrust_coefficient_n_per_rad_s2: float
+    torque_coefficient_nm_per_rad_s2: float
+    motor_time_constant_s: float
+
+
+class QuadrotorMotorIdentificationResponse(BaseModel):
+    status: str
+    samples: int
+    motor_transitions: int
+    thrust_coefficient_n_per_rad_s2: float
+    torque_coefficient_nm_per_rad_s2: float
+    motor_time_constant_s: float
+    motor_decay_factor: float
+    thrust_sensor_bias_n: float
+    yaw_torque_sensor_bias_nm: float
+    parameter_std: QuadrotorMotorParameterStd
+    motor_speed_rmse_rad_s: float
+    thrust_rmse_n: float
+    thrust_r2: float
+    yaw_torque_rmse_nm: float
+    yaw_torque_r2: float
+    thrust_condition_number: float
+    yaw_torque_condition_number: float
+    motor_excitation_rms_rad_s: float
+    predicted_motor_speeds_rad_s: list[list[float]]
+    motor_speed_residuals_rad_s: list[list[float]]
+    predicted_total_thrust_n: list[float]
+    thrust_residuals_n: list[float]
+    predicted_yaw_torque_nm: list[float]
+    yaw_torque_residuals_nm: list[float]
+    message: str
