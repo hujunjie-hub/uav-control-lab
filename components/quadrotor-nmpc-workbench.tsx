@@ -1449,9 +1449,9 @@ export function QuadrotorNMPCWorkbench() {
             index={activePredictionIndex}
             maxIndex={predictionMaxIndex}
             currentTime={predictionTime}
-            endTime={result.predicted_positions_ned_m.length * config.sampleTime}
+            endTime={result.control_sequence.length * config.sampleTime}
             startLabel="预测节点 1"
-            endLabel={`预测节点 ${result.predicted_positions_ned_m.length}`}
+            endLabel={`预测节点 ${result.control_sequence.length}`}
             detail="黄色标记定位当前 x[k+1]；下方同时显示该节点状态、转速和产生它的控制输入"
             onChange={setPredictionIndex}
           />
