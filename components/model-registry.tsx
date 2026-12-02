@@ -76,6 +76,7 @@ export function ModelRegistry() {
   }
 
   function removeModel(id: string) {
+    if (!window.confirm("确定删除这个浏览器本地模型版本吗？此操作不会影响来源实验记录。")) return;
     const next = models.filter((model) => model.id !== id);
     setModels(next);
     setSelectedIds((previous) => previous.filter((value) => value !== id));
