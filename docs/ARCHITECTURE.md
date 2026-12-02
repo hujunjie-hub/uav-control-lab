@@ -7,7 +7,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 ## Runtime boundaries
 
 - **Next.js / TypeScript**: learning UI, equation rendering, experiment forms, plots, and record navigation.
-- **FastAPI / Python**: numerical algorithms, identification, discretization, constrained QP optimization, and simulation.
+- **FastAPI / Python**: numerical algorithms, identification, discretization, constrained QP optimization, and nonlinear quadrotor simulation.
 - **Browser local storage (current)**: clearly labelled local experiment history, model-version drafts, learning progress, and knowledge notes.
 - **PostgreSQL / Supabase (planned)**: durable cross-device learning progress, datasets, experiment metadata, model versions, and tuning runs.
 - **GitHub**: source of truth for code, documentation, tests, and version history.
@@ -28,6 +28,15 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `POST /api/v1/identification/least-squares`
 - `POST /api/v1/discretization/zoh`
 - `POST /api/v1/mpc/linear-double-integrator` — condensed constrained QP solved by OSQP
+- `POST /api/v1/quadrotor/simulate` — six-degree-of-freedom rigid-body dynamics, X-layout motor allocation, first-order motor lag, quaternion attitude integration, and RK4
+
+## Quadrotor physics conventions
+
+- World frame: NED (north, east, down); body frame: FRD (forward, right, down).
+- Attitude: body-to-NED unit quaternion internally; ZYX Euler angles are display outputs only.
+- Motor order: front-right, rear-right, rear-left, front-left; commands are normalized target rotor-speed ratios, not PWM.
+- Model scope: rigid body, quadratic thrust/drag, first-order motor speed, linear translational drag, and angular damping. Rotor gyroscopic effects, ground effect, blade flapping, collision, and propeller aerodynamic coupling are not modeled.
+- This simulation is a learning/SIL foundation and is not validated for real flight.
 
 ## Planned data entities
 
