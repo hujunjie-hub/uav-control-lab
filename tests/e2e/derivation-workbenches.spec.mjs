@@ -67,15 +67,23 @@ test("force changes update the RK4 state increment", async ({ page }) => {
   await expect(output).not.toHaveText(before);
 });
 
-test("SQP model changes recompute the local objective and reset iteration state", async ({ page }) => {
+test("SQP advances one iteration and resets the sequence after a model change", async ({ page }) => {
   await page.goto("/mpc#nmpc-sqp-workbench");
   const workbench = page.locator("#nmpc-sqp-workbench");
   await expect(workbench).toBeVisible();
+  const iterationTitle = workbench.locator(".result-panel .result-title").first();
   const objective = workbench.locator(".nmpc-sqp-metrics > div").first().locator("b");
+  await expect(iterationTitle).toContainText("j = 0");
+
+  const nextIteration = workbench.getByRole("button", { name: "下一次 SQP 迭代" });
+  await expect(nextIteration).toBeEnabled();
+  await nextIteration.click();
+  await expect(iterationTitle).toContainText("j = 1");
+
   const before = await objective.innerText();
   await incrementSlider(page, "#nmpc-sqp-workbench .lab-controls input[type=range]");
   await expect(objective).not.toHaveText(before);
-  await expect(workbench.locator(".result-title").first()).toContainText("j = 0");
+  await expect(iterationTitle).toContainText("j = 0");
 });
 
 test("a stage checkpoint gives a correct-answer explanation", async ({ page }) => {
