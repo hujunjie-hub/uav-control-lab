@@ -460,3 +460,86 @@ class QuadrotorSILRolloutResponse(BaseModel):
     final_position_error_ned_m: list[float]
     trace: list[QuadrotorSILSample]
     message: str
+
+
+class QuadrotorMotorReferenceParameters(BaseModel):
+    thrust_coefficient_n_per_rad_s2: float = Field(gt=0)
+    torque_coefficient_nm_per_rad_s2: float = Field(gt=0)
+    motor_time_constant_s: float = Field(gt=0, le=2.0)
+    thrust_sensor_bias_n: float = 0.0
+    yaw_torque_sensor_bias_nm: float = 0.0
+
+
+class QuadrotorMotorOperatingCondition(BaseModel):
+    label: str = Field(min_length=1, max_length=80)
+    battery_voltage_v: float | None = Field(default=None, gt=0, le=100)
+    motor_temperature_c: float | None = Field(default=None, ge=-50, le=200)
+    payload_mass_kg: float | None = Field(default=None, ge=0, le=100)
+    propeller_id: str | None = Field(default=None, max_length=100)
+    notes: str | None = Field(default=None, max_length=500)
+
+
+class QuadrotorMotorValidationDataset(BaseModel):
+    run_id: str = Field(min_length=1, max_length=128)
+    condition: QuadrotorMotorOperatingCondition
+    data: QuadrotorMotorIdentificationRequest
+
+
+class QuadrotorMotorValidationRequest(BaseModel):
+    reference_run_id: str = Field(min_length=1, max_length=128)
+    reference_parameters: QuadrotorMotorReferenceParameters
+    datasets: list[QuadrotorMotorValidationDataset] = Field(min_length=1, max_length=8)
+    max_parameter_drift_percent: float = Field(default=10.0, gt=0, le=100)
+
+    @model_validator(mode="after")
+    def validate_independent_runs(self):
+        run_ids = [dataset.run_id for dataset in self.datasets]
+        if self.reference_run_id in run_ids:
+            raise ValueError("validation run IDs must be independent of the reference calibration run")
+        if len(set(run_ids)) != len(run_ids):
+            raise ValueError("each validation dataset must have a unique run ID")
+        return self
+
+
+class QuadrotorMotorMetricSummary(BaseModel):
+    rmse: float
+    mae: float
+    mean_error: float
+    r2: float
+    samples: int
+
+
+class QuadrotorMotorValidationMetrics(BaseModel):
+    motor_speed: QuadrotorMotorMetricSummary
+    thrust: QuadrotorMotorMetricSummary
+    yaw_torque: QuadrotorMotorMetricSummary
+
+
+class QuadrotorMotorParameterDrift(BaseModel):
+    thrust_coefficient_percent: float
+    torque_coefficient_percent: float
+    motor_time_constant_percent: float
+
+
+class QuadrotorMotorValidationDatasetResult(BaseModel):
+    run_id: str
+    condition: QuadrotorMotorOperatingCondition
+    estimator: Literal["ols", "iv"]
+    assessment: Literal[
+        "parameter_drift_within_limit",
+        "parameter_drift_exceeds_limit",
+        "parameter_estimate_unavailable",
+    ]
+    reference_prediction_metrics: QuadrotorMotorValidationMetrics
+    estimated_parameters: QuadrotorMotorParameterEstimate | None
+    parameter_drift_percent: QuadrotorMotorParameterDrift | None
+    warnings: list[str]
+    estimation_error: str | None
+
+
+class QuadrotorMotorValidationResponse(BaseModel):
+    status: str
+    reference_run_id: str
+    max_parameter_drift_percent: float
+    results: list[QuadrotorMotorValidationDatasetResult]
+    message: str
