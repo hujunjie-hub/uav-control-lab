@@ -92,7 +92,7 @@ function createRandom(seed: number) {
 
 
 function parseBenchCsv(csvText: string, maxMotorSpeed: number): { dataset: Dataset; sampleTime: number } {
-  const lines = csvText.replace(/^\\uFEFF/, "").split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+  const lines = csvText.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   if (lines.length < 10 || lines.length > 2002) {
     throw new Error("CSV 需要包含表头和 9 至 2001 行等间隔测量数据。");
   }
@@ -447,6 +447,16 @@ export function QuadrotorMotorIdentificationLab() {
             <div className="control-row"><label htmlFor="quad-id-seed">随机种子</label><strong>{config.seed}</strong></div>
             <input id="quad-id-seed" className="field-number" type="number" min={1} max={999999} value={config.seed} onChange={(event) => updateConfig("seed", Math.min(999999, Math.max(1, Number(event.target.value) || 1)))} />
           </div>
+          <div className="quad-id-import-row">
+            <label className="ghost-button quad-id-upload-button" htmlFor="quad-id-csv-file"><Upload size={13} />导入台架 CSV</label>
+            <input id="quad-id-csv-file" type="file" accept=".csv,text/csv" className="quad-id-file-input" disabled={busy} onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              if (file) void importBenchCsv(file);
+              event.currentTarget.value = "";
+            }} />
+            <span>{dataSource === "csv" ? "当前数据源：CSV 台架记录" : "当前数据源：可复现合成数据"}</span>
+          </div>
+          <p className="small-hint">CSV 表头要求：time_s、command_m1…m4、speed_m1_rad_s…m4、total_thrust_n、yaw_torque_nm。每行对应一个采样时刻；末行电机指令可留空。必须近似等间隔采样。</p>
           <div className="button-row">
             <button className="primary-button" onClick={runIdentification} disabled={busy}><Play size={15} />{busy ? "生成数据并辨识…" : "运行推进系统辨识"}</button>
             <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />恢复默认参数</button>
