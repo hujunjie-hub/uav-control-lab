@@ -87,3 +87,14 @@
 .experiment-table{min-width:780px}
 .experiment-table td{vertical-align:middle}
 @media(max-width:700px){.experiment-toolbar{grid-template-columns:1fr}.registry-heading-actions{justify-content:flex-end}}
+
+/* Interactive local model registry */
+.model-compare-hint{display:flex;align-items:center;justify-content:flex-end;gap:7px;color:#8298ad;font-size:9px}
+.model-compare-hint svg{color:#79bdb1;flex:none}
+.model-table{min-width:950px}
+.model-row-actions{display:flex;align-items:center;gap:5px}
+.model-row-actions .ghost-button{padding:6px 8px;font-size:8px;white-space:nowrap}
+.selected-action{border-color:#5c9a8e;background:#1b3b3c;color:#a9e7da}
+.model-comparison{margin-top:20px;padding-top:16px;border-top:1px solid #293c50}
+.comparison-table{min-width:580px}
+@media(max-width:700px){.model-compare-hint{justify-content:flex-start}.model-row-actions{flex-wrap:wrap}}
