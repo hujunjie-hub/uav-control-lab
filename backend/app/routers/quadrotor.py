@@ -90,6 +90,7 @@ def _state_derivative(
         np.array([0.0, 0.0, GRAVITY_M_S2])
         - (total_thrust / request.mass_kg) * rotation[:, 2]
         - (request.linear_drag_n_s_per_m / request.mass_kg) * velocity_ned
+        + np.asarray(request.external_force_ned_n, dtype=float) / request.mass_kg
     )
 
     p, q, r = body_rates
@@ -178,8 +179,10 @@ def simulate_quadrotor(
     state[10:13] = request.initial_body_rates_rad_s
     state[13:17] = initial_motor_speed
 
-    commands = np.asarray(request.motor_commands, dtype=float)
-    steps = math.ceil(request.duration_s / request.sample_time_s)
+    target_commands = np.asarray(request.motor_commands, dtype=float)
+    hover_commands = np.full(4, min(hover_command, 1.0), dtype=float)
+    change_time = request.motor_command_change_time_s
+    current_commands = target_commands if change_time <= 1e-12 else hover_commands
     trace = [_sample(state, 0.0, request)]
     peak_speed = float(np.linalg.norm(state[3:6]))
     peak_tilt = 0.0
@@ -187,12 +190,19 @@ def simulate_quadrotor(
     completed_steps = 0
     status = "completed"
 
-    for _ in range(steps):
-        step = min(request.sample_time_s, request.duration_s - elapsed)
+    while elapsed < request.duration_s - 1e-12:
+        if elapsed >= change_time - 1e-12:
+            current_commands = target_commands
+            next_boundary = request.duration_s
+        else:
+            next_boundary = min(request.duration_s, change_time)
+
+        step = min(request.sample_time_s, next_boundary - elapsed)
         if step <= 1e-12:
-            break
+            current_commands = target_commands
+            continue
         try:
-            state = _rk4_step(state, commands, request, step)
+            state = _rk4_step(state, current_commands, request, step)
         except (FloatingPointError, ValueError, OverflowError):
             status = "numerical_divergence"
             break
@@ -217,11 +227,12 @@ def simulate_quadrotor(
         "四电机采用 X 型布局，顺序为前右、后右、后左、前左；推力与转速平方成正比。",
         "旋翼自转符号为 [+,-,+,-]，反扭矩符号为 [-,+,-,+]。",
         "电机转速采用一阶惯性模型；电机指令是 0 到 1 的归一化目标转速，不是 PWM 或真实 ESC 协议。",
+        "电机指令从理论悬停转速开始，可在指定时刻切换到目标指令；环境外力以恒定 NED 力向量施加。",
         "刚体惯量恒定；包含简化线性平动阻尼与角速度阻尼，不包含旋翼陀螺力矩、地面效应、桨叶挥舞、气动耦合和碰撞。",
         "这是工程学习与算法验证模型，不是经过实机辨识和安全认证的飞行控制模型。",
     ]
     message = (
-        "RK4 仿真完成。电机命令保持恒定；修改任一电机命令可观察推力差如何产生机体力矩与姿态变化。"
+        "RK4 仿真完成。电机先保持理论悬停指令，再于设定时刻切换到目标指令；可观察电机滞后、力矩响应与外力扰动。"
         if status == "completed"
         else "数值积分出现发散，已返回发散前最后一个有效状态；请降低姿态/角速度或收敛电机差动幅度。"
     )
@@ -233,6 +244,8 @@ def simulate_quadrotor(
         integration_steps=completed_steps,
         duration_s=float(final.time_s),
         sample_time_s=request.sample_time_s,
+        motor_command_change_time_s=request.motor_command_change_time_s,
+        external_force_ned_n=request.external_force_ned_n,
         hover_motor_command=hover_command,
         hover_feasible=hover_command <= 1.0,
         thrust_to_weight_ratio=thrust_to_weight,
