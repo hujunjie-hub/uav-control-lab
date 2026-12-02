@@ -429,7 +429,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         status=status,
         feasible=feasible,
         control_authorized=feasible,
-        fallback_action="none" if feasible else "do_not_apply_nmpc; invoke_existing_flight_controller_failsafe",
+        fallback_action="none" if feasible else "stop_simulation_step; do_not_apply_invalid_control",
         solver_deadline_reached=deadline_reached,
         solver_message=str(getattr(solution, "message", "")),
         solver_name="SciPy SLSQP (SQP) / RK4 multiple shooting",
@@ -454,7 +454,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
             if status == "optimal"
             else "已找到满足约束的可行解，但尚未达到最优收敛标准。"
             if status == "feasible_suboptimal"
-            else "求解超过时间预算或未找到满足约束的可行解；control_authorized=false，不返回电机指令。调用方必须转交已有飞控 failsafe，不能将未验证的 NMPC 解用于执行器。"
+            else "求解超过时间预算或未找到满足约束的可行解；control_authorized=false，不返回电机指令，当前仿真步停止且不应用无效控制量。"
         ),
     )
 
@@ -657,7 +657,7 @@ def run_quadrotor_sil_rollout(
         message=(
             "闭环 SIL 滚动仿真完成：每个采样点使用带噪声的测量状态重新求解，"
             "将首个控制量施加到存在参数偏差和外部扰动的被控对象。结果仅用于软件在环分析，"
-            "不代表 HIL 或真实飞行验证。"
+            "该结果仅用于教学仿真与算法对比，不代表实际系统性能。"
             if completed
             else "闭环 SIL 已中止：NMPC 求解失败、超时或请求被拒绝；失败步没有施加未经授权的电机指令。"
         ),

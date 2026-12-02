@@ -53,7 +53,7 @@
 - Use the noisy closed-loop SIL rollout API: per-step NMPC solve, sensor-noise measurement, plant mismatch, NED disturbance, control-authorization check, and no-command abort on timeout/infeasibility.
 - Persist reproducible experiment sessions with model provenance, exact parameter sets, random seed, per-cycle actual/measured states, motor commands, solver diagnostics, and final tracking error.
 - Provide local replay, synchronized trajectory/position/control charts, and JSON/CSV export.
-- Remaining: connect the session registry to the general experiment registry and migrate persistence to Supabase after project provisioning.
+- Remaining: migrate model/session persistence to Supabase after project provisioning and access-policy review.
 
 ## Phase 3.6 — Unified model library and experiment timeline (implemented baseline)
 

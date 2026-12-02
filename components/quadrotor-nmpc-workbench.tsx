@@ -271,7 +271,7 @@ export function QuadrotorNMPCWorkbench() {
         "已载入 " + (draft.id ?? "辨识记录")
         + (draft.validationStatus === "synthetic-only"
           ? "。参数来自合成数据，仅用于算法演示。"
-          : "。参数来自 CSV 台架数据，独立验证前不可用于真实飞行。"),
+          : "。参数来自导入测量数据，独立验证前仅用于教学仿真。"),
       );
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : "读取辨识参数失败。");
@@ -510,7 +510,7 @@ export function QuadrotorNMPCWorkbench() {
             <span>严格控制周期软截止（求解预算不超过 Ts）</span>
             <strong>{(Math.min(config.timeLimit, config.sampleTime) * 1000).toFixed(0)} ms</strong>
           </label>
-          <p className="small-hint">严格模式：本次求解预算 = min(离线时间上限, Ts)。关闭时使用离线时间上限；即使结果可行，也可能错过真实控制周期。</p>
+          <p className="small-hint">严格模式：本次仿真求解预算 = min(离线时间上限, Ts)。关闭时使用离线时间上限；即使结果数值可行，也可能错过设定的模拟采样周期。该指标用于教学和算法对比，不代表硬实时能力。</p>
           <RangeControl id="nmpc-iterations" label="SQP 最大迭代次数" value={config.maxIterations} min={5} max={150} step={5} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("maxIterations", value)} />
 
           <div className="lab-section-label quad-divider">COST WEIGHTS</div>
@@ -580,7 +580,7 @@ export function QuadrotorNMPCWorkbench() {
                   ))}
                 </div>
               )}
-              <div className="small-hint">控制授权：{result.control_authorized ? "通过本次 SIL 约束检查（不等于真实飞行授权）" : "禁止执行 NMPC 输出；" + result.fallback_action}</div>
+              <div className="small-hint">仿真步执行许可：{result.control_authorized ? "通过本次 SIL 动力学与边界检查" : "当前步停止，不应用 NMPC 输出；" + result.fallback_action}</div>
               {result.solver_deadline_reached && <div className="error-message">求解时间预算已触发，当前结果没有控制授权。</div>}
               <div className="small-hint">求解器：{result.solver_message}</div>
               <div className="small-hint">Warm Start：{result.warm_start_used ? "已使用上一轮移位控制序列" : "未使用，采用悬停初值"}</div>
