@@ -97,3 +97,23 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Each derivation separates static mathematical reasoning from a client-side workbench. The workbench must recompute all displayed intermediate values from the current controls.
 - Synthetic data and local numeric examples must be labelled; a derivation workbench is not evidence of measured aircraft behaviour.
 - See [DERIVATION_TRACEABILITY.md](DERIVATION_TRACEABILITY.md) for the trace contract, shared conventions, coverage, and remaining audit work.
+
+
+## Live-linked simulation presentation
+
+- The shared workbench presentation uses a split control/visualization surface with consistent range-slider styling, readable live values, dark chart surfaces, and a responsive single-column fallback.
+- Lightweight deterministic previews are derived directly from current React state: the first/second-order response curves, ZOH/RK4 comparison, ARX least-squares preview, propulsion-bench raw signal generation, Lagrange geometry, and quadrotor instantaneous force/torque preview.
+- The linear MPC preview debounces parameter changes before requesting a new QP solution. The full quadrotor RK4, nonlinear SQP, and closed-loop SIL solvers remain explicit actions; their live geometry previews are not presented as solver output.
+- NMPC and closed-loop target plots update as the reference coordinates move. Their displayed trajectories and solver diagnostics are only populated by actual solver/SIL runs.
+- Detailed interaction rules and acceptance checks live in [INTERACTIVE_SIMULATION_DESIGN.md](INTERACTIVE_SIMULATION_DESIGN.md).
+
+
+## Expanded causal-visualization coverage
+
+- Newton–Euler now exposes NED force balance and FRD moment balance as separate vector diagrams, including thrust, gravity, external force, gyroscopic reaction, net force/moment and the corresponding accelerations.
+- The noisy OLS workbench plots the prediction residual sequence separately from the measured state; the ±2σ̂ band is described as a residual-based reference band, not a formal confidence interval.
+- ZOH shows the continuous double-integrator analytic response and the exact discrete sample points. In this teaching case, the same constant acceleration is held over every interval, so the sampled points coincide with the continuous solution.
+- The condensed QP workbench adds candidate-control sliders and a convex quadratic contour view with the unconstrained optimum and objective-gradient direction. It is deliberately distinguished from a constrained solver result.
+- The RK4 workbench plots k₁–k₄ intermediate state estimates and local slope directions in the position–velocity phase plane. The SQP teaching workbench records merit and maximum dynamics defect after each explicit iteration.
+- Closed-loop and NMPC controls update analytical vehicle-capability previews immediately; physical mismatch, hover response and target geometry are not confused with the actual SIL trajectory.
+- Continuous controls use range sliders, with logarithmic mapping for Q/R weights. Random seeds and batch IDs remain direct numeric/text fields.

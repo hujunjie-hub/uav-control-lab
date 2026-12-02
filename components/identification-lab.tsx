@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Database, Download, Play, RotateCcw, Trash2 } from "lucide-react";
 import { IdentificationCharts } from "@/components/identification-charts";
 
@@ -98,6 +98,57 @@ function makeSyntheticDataset(config: Config) {
   return { input, output, truth };
 }
 
+
+function solveThreeByThree(matrix: number[][], vector: number[]) {
+  const augmented = matrix.map((row, index) => [...row, vector[index]]);
+  for (let column = 0; column < 3; column += 1) {
+    let pivot = column;
+    for (let row = column + 1; row < 3; row += 1) {
+      if (Math.abs(augmented[row][column]) > Math.abs(augmented[pivot][column])) pivot = row;
+    }
+    if (Math.abs(augmented[pivot][column]) < 1e-12) return null;
+    [augmented[column], augmented[pivot]] = [augmented[pivot], augmented[column]];
+    const divisor = augmented[column][column];
+    for (let index = column; index < 4; index += 1) augmented[column][index] /= divisor;
+    for (let row = 0; row < 3; row += 1) {
+      if (row === column) continue;
+      const factor = augmented[row][column];
+      for (let index = column; index < 4; index += 1) augmented[row][index] -= factor * augmented[column][index];
+    }
+  }
+  return augmented.map((row) => row[3]);
+}
+
+function createLivePreview(config: Config) {
+  const dataset = makeSyntheticDataset(config);
+  const target = dataset.output.slice(1);
+  const regressors = dataset.input.map((input, index) => [dataset.output[index], input, 1]);
+  const gram = Array.from({ length: 3 }, (_, row) =>
+    Array.from({ length: 3 }, (_, column) =>
+      regressors.reduce((sum, values) => sum + values[row] * values[column], 0),
+    ),
+  );
+  const rhs = Array.from({ length: 3 }, (_, column) =>
+    regressors.reduce((sum, values, index) => sum + values[column] * target[index], 0),
+  );
+  const estimate = solveThreeByThree(gram, rhs);
+  const predicted = estimate
+    ? regressors.map((values) => values.reduce((sum, value, index) => sum + value * estimate[index], 0))
+    : target.map(() => 0);
+  const residual = target.map((value, index) => value - predicted[index]);
+  const mean = target.reduce((sum, value) => sum + value, 0) / Math.max(1, target.length);
+  const rss = residual.reduce((sum, value) => sum + value * value, 0);
+  const tss = target.reduce((sum, value) => sum + (value - mean) ** 2, 0);
+  return {
+    dataset,
+    estimate,
+    predicted,
+    residual,
+    rmse: Math.sqrt(rss / Math.max(1, residual.length)),
+    r2: tss > 1e-12 ? 1 - rss / tss : 0,
+  };
+}
+
 function downloadCsv(run: RunRecord) {
   const rows = [
     ["k", "time_s", "input_u", "measured_y", "predicted_y", "residual"],
@@ -145,6 +196,7 @@ export function IdentificationLab() {
   const [modelNotice, setModelNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const preview = useMemo(() => createLivePreview(config), [config]);
 
   // Browser-local history is restored after hydration to avoid server/client markup mismatch.
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -217,12 +269,10 @@ export function IdentificationLab() {
     }
   }
 
-  const residualMean = current
-    ? current.result.residual.reduce((sum, value) => sum + value, 0) / current.result.residual.length
-    : 0;
-  const residualStd = current
-    ? Math.sqrt(current.result.residual.reduce((sum, value) => sum + (value - residualMean) ** 2, 0) / current.result.residual.length)
-    : 0;
+  const residualMean = preview.residual.reduce((sum, value) => sum + value, 0) / Math.max(1, preview.residual.length);
+  const residualStd = Math.sqrt(
+    preview.residual.reduce((sum, value) => sum + (value - residualMean) ** 2, 0) / Math.max(1, preview.residual.length),
+  );
 
   function saveCurrentAsModel() {
     if (!current) return;
@@ -296,56 +346,53 @@ export function IdentificationLab() {
         </div>
 
         <div className="result-panel">
-          <div className="result-title">辨识结果与参数诊断</div>
-          {error ? <div className="error-message">{error}</div> : current ? (
+          <div className="result-title">参数与模型预测 · 实时预览</div>
+          <span className="tiny-tag">前端本地计算 · 不写入实验历史</span>
+          {preview.estimate ? (
             <>
               <div className="parameter-grid">
-                <div><span>估计 a</span><b>{current.result.a.toFixed(5)}</b><small>仿真真值 {current.truth.a.toFixed(3)}</small></div>
-                <div><span>估计 b</span><b>{current.result.b.toFixed(5)}</b><small>仿真真值 {current.truth.b.toFixed(3)}</small></div>
-                <div><span>估计 c</span><b>{current.result.c.toFixed(5)}</b><small>仿真真值 {current.truth.c.toFixed(3)}</small></div>
-              </div>
-              <div className="parameter-uncertainty">
-                <div><span>a 的近似 95% 区间</span><b>±{(1.96 * current.result.parameter_std.a).toFixed(5)}</b></div>
-                <div><span>b 的近似 95% 区间</span><b>±{(1.96 * current.result.parameter_std.b).toFixed(5)}</b></div>
-                <div><span>回归矩阵条件数</span><b>{current.result.condition_number.toFixed(2)}</b></div>
+                <div><span>实时估计 a</span><b>{preview.estimate[0].toFixed(5)}</b><small>当前模型真值 {preview.dataset.truth.a.toFixed(3)}</small></div>
+                <div><span>实时估计 b</span><b>{preview.estimate[1].toFixed(5)}</b><small>当前模型真值 {preview.dataset.truth.b.toFixed(3)}</small></div>
+                <div><span>实时估计 c</span><b>{preview.estimate[2].toFixed(5)}</b><small>当前模型真值 {preview.dataset.truth.c.toFixed(3)}</small></div>
               </div>
               <div className="result-foot">
-                <span>RMSE <b>{current.result.rmse.toFixed(5)}</b></span>
-                <span>R² <b>{current.result.r2.toFixed(4)}</b></span>
-                <span>样本 <b>{current.result.samples}</b></span>
+                <span>实时 RMSE <b>{preview.rmse.toFixed(5)}</b></span>
+                <span>实时 R² <b>{preview.r2.toFixed(4)}</b></span>
+                <span>样本 <b>{config.samples}</b></span>
               </div>
+            </>
+          ) : <div className="error-message">当前激励条件下回归矩阵奇异，参数不可辨识；请调整激励或增加样本。</div>}
+          {error && <div className="error-message">{error}</div>}
+          {current && (
+            <div className="identification-backend-confirmation">
+              <strong>最近一次后端辨识结果</strong>
+              <span>a = {current.result.a.toFixed(5)} · b = {current.result.b.toFixed(5)} · c = {current.result.c.toFixed(5)}</span>
+              <span>RMSE = {current.result.rmse.toFixed(5)} · R² = {current.result.r2.toFixed(4)} · {current.result.samples} samples</span>
               <div className="result-actions">
-                <span className="tiny-tag">合成数据 · 本地实验</span>
                 <button className="ghost-button" onClick={saveCurrentAsModel} disabled={savedModelRunIds.includes(current.id)}><Database size={13} />{savedModelRunIds.includes(current.id) ? "已登记模型" : "保存为模型版本"}</button>
-                <button className="ghost-button" onClick={() => downloadCsv(current)}><Download size={13} />导出 CSV</button>
+                <button className="ghost-button" onClick={() => downloadCsv(current)}><Download size={13} />导出后端结果 CSV</button>
               </div>
               {modelNotice && <p className="small-hint">{modelNotice}</p>}
-            </>
-          ) : (
-            <div className="empty-result"><div className="empty-glyph">Σ</div><p>先配置激励与噪声，再运行辨识。</p><span>结果、置信度和拟合曲线将在这里显示</span></div>
+            </div>
           )}
         </div>
       </div>
 
-      {current && (
-        <>
-          <div className="workbench-section-heading"><div><div className="eyebrow">SIGNAL INSPECTION</div><h3>信号与残差分析</h3></div><span className="tiny-tag">Ts = {current.config.sampleTime.toFixed(3)} s</span></div>
-          <IdentificationCharts
-            input={current.input}
-            measured={current.output.slice(1)}
-            predicted={current.result.predicted}
-            residual={current.result.residual}
-            sampleTime={current.config.sampleTime}
-          />
-          <section className="residual-summary">
-            <div><span>残差均值</span><b>{residualMean.toFixed(6)}</b></div>
-            <div><span>残差标准差</span><b>{residualStd.toFixed(6)}</b></div>
-            <div><span>残差 lag-1 自相关</span><b>{(current.result.residual_autocorrelation[0] ?? 0).toFixed(4)}</b></div>
-            <div><span>回归条件数</span><b>{current.result.condition_number.toFixed(2)}</b></div>
-          </section>
-          <p className="small-hint">注意：当前是 ARX 最小二乘教学实验。测量噪声同时进入回归量 y[k] 时，普通最小二乘可能产生误差变量偏差；参数标准差为基于回归残差的近似估计，不等同于完整统计置信保证。</p>
-        </>
-      )}
+      <div className="workbench-section-heading"><div><div className="eyebrow">LIVE SIGNAL INSPECTION</div><h3>信号、模型预测与残差实时联动</h3></div><span className="tiny-tag">Ts = {config.sampleTime.toFixed(3)} s · {config.samples} samples</span></div>
+      <IdentificationCharts
+        input={preview.dataset.input}
+        measured={preview.dataset.output.slice(1)}
+        predicted={preview.predicted}
+        residual={preview.residual}
+        sampleTime={config.sampleTime}
+      />
+      <section className="residual-summary">
+        <div><span>实时残差均值</span><b>{residualMean.toFixed(6)}</b></div>
+        <div><span>实时残差标准差</span><b>{residualStd.toFixed(6)}</b></div>
+        <div><span>实时 RMSE</span><b>{preview.rmse.toFixed(6)}</b></div>
+        <div><span>当前随机种子</span><b>{config.seed}</b></div>
+      </section>
+      <p className="small-hint">拖动激励幅值、采样数、过程噪声或测量噪声，信号与本地最小二乘预览会立即重算。点击“运行辨识实验”才会调用 FastAPI 后端并生成可保存的正式实验记录。测量噪声进入回归量 y[k] 时，普通最小二乘可能产生误差变量偏差。</p>
 
       <section className="history-panel">
         <div className="workbench-section-heading"><div><div className="eyebrow">LOCAL RUN HISTORY</div><h3>本浏览器实验历史</h3></div><div className="history-actions"><span className="tiny-tag">{history.length} 条记录</span><button className="ghost-button" onClick={() => { setHistory([]); setCurrent(null); }} disabled={history.length === 0}><Trash2 size={13} />清空历史</button></div></div>
