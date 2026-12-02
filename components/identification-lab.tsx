@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Play, RotateCcw, Trash2 } from "lucide-react";
+import { Database, Download, Play, RotateCcw, Trash2 } from "lucide-react";
 import { IdentificationCharts } from "@/components/identification-charts";
 
 type Excitation = "prbs" | "step" | "multisine";
@@ -38,6 +38,7 @@ type RunRecord = {
 };
 
 const STORAGE_KEY = "uav-control-lab:identification-runs:v1";
+const MODEL_STORAGE_KEY = "uav-control-lab:model-versions:v1";
 const CONTINUOUS_PLANT = { decayRate: 9.43, inputGain: 16.7467, biasRate: 1.0467 };
 
 function createRandom(seed: number) {
@@ -140,6 +141,8 @@ export function IdentificationLab() {
   const [current, setCurrent] = useState<RunRecord | null>(null);
   const [history, setHistory] = useState<RunRecord[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [savedModelRunIds, setSavedModelRunIds] = useState<string[]>([]);
+  const [modelNotice, setModelNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -147,6 +150,9 @@ export function IdentificationLab() {
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
+      const modelRaw = window.localStorage.getItem(MODEL_STORAGE_KEY);
+      const savedModels = modelRaw ? JSON.parse(modelRaw) as { sourceRunId: string }[] : [];
+      if (Array.isArray(savedModels)) setSavedModelRunIds(savedModels.map((model) => model.sourceRunId));
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as RunRecord[];
@@ -198,6 +204,7 @@ export function IdentificationLab() {
         result,
       };
       setCurrent(record);
+      setModelNotice("");
       setHistory((previous) => [record, ...previous.filter((item) => item.id !== record.id)].slice(0, 12));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "实验运行失败");
@@ -212,6 +219,40 @@ export function IdentificationLab() {
   const residualStd = current
     ? Math.sqrt(current.result.residual.reduce((sum, value) => sum + (value - residualMean) ** 2, 0) / current.result.residual.length)
     : 0;
+
+  function saveCurrentAsModel() {
+    if (!current) return;
+    try {
+      const raw = window.localStorage.getItem(MODEL_STORAGE_KEY);
+      const saved = raw ? JSON.parse(raw) as { sourceRunId: string }[] : [];
+      const models = Array.isArray(saved) ? saved : [];
+      if (models.some((model) => model.sourceRunId === current.id)) {
+        setModelNotice("该实验已经登记为模型版本。");
+        return;
+      }
+      const model = {
+        id: `MODEL-${Date.now()}`,
+        sourceRunId: current.id,
+        createdAt: new Date().toISOString(),
+        modelType: "ARX(1,1)",
+        dataKind: "synthetic",
+        validationStatus: "待独立验证",
+        config: current.config,
+        coefficients: { a: current.result.a, b: current.result.b, c: current.result.c },
+        parameterStd: current.result.parameter_std,
+        metrics: {
+          rmse: current.result.rmse,
+          r2: current.result.r2,
+          conditionNumber: current.result.condition_number,
+        },
+      };
+      window.localStorage.setItem(MODEL_STORAGE_KEY, JSON.stringify([model, ...models].slice(0, 50)));
+      setSavedModelRunIds((previous) => [...previous, current.id]);
+      setModelNotice("已保存为本地模型版本；该合成数据模型仍需独立验证。");
+    } catch {
+      setModelNotice("模型版本保存失败，请检查浏览器本地存储空间。");
+    }
+  }
 
   function resetControls() {
     setConfig({
@@ -271,8 +312,10 @@ export function IdentificationLab() {
               </div>
               <div className="result-actions">
                 <span className="tiny-tag">合成数据 · 本地实验</span>
+                <button className="ghost-button" onClick={saveCurrentAsModel} disabled={savedModelRunIds.includes(current.id)}><Database size={13} />{savedModelRunIds.includes(current.id) ? "已登记模型" : "保存为模型版本"}</button>
                 <button className="ghost-button" onClick={() => downloadCsv(current)}><Download size={13} />导出 CSV</button>
               </div>
+              {modelNotice && <p className="small-hint">{modelNotice}</p>}
             </>
           ) : (
             <div className="empty-result"><div className="empty-glyph">Σ</div><p>先配置激励与噪声，再运行辨识。</p><span>结果、置信度和拟合曲线将在这里显示</span></div>
@@ -305,7 +348,7 @@ export function IdentificationLab() {
         {history.length === 0 ? <div className="history-empty">运行实验后，记录会保存在当前浏览器中；不会上传到云端。</div> : (
           <div className="history-list">
             {history.map((item) => (
-              <button className={current?.id === item.id ? "history-item selected" : "history-item"} key={item.id} onClick={() => { setCurrent(item); setError(""); }}>
+              <button className={current?.id === item.id ? "history-item selected" : "history-item"} key={item.id} onClick={() => { setCurrent(item); setError(""); setModelNotice(""); }}>
                 <span><strong>{item.config.excitation.toUpperCase()} · {item.config.samples} 点</strong><small>{new Date(item.createdAt).toLocaleString()}</small></span>
                 <span><b>a = {item.result.a.toFixed(4)}</b><small>RMSE {item.result.rmse.toFixed(4)}</small></span>
               </button>
