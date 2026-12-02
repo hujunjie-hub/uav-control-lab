@@ -3,23 +3,29 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity, Boxes, BrainCircuit, ClipboardList, FlaskConical, Gauge,
-  GraduationCap, Home, Library, RadioTower, Workflow,
+  Activity, Atom, BookOpen, Boxes, BrainCircuit, ClipboardList,
+  FlaskConical, Gauge, GraduationCap, Home, Library, RadioTower,
+  Sigma, Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 const groups: { title: string; items: { label: string; href: string; icon: LucideIcon }[] }[] = [
-  { title: "工作台", items: [{ label: "总览", href: "/", icon: Home }, { label: "学习路线", href: "/learning", icon: GraduationCap }] },
-  { title: "理论中心", items: [
-    { label: "连续与离散模型", href: "/discretization", icon: Workflow },
+  { title: "学习主线", items: [
+    { label: "总览", href: "/", icon: Home },
+    { label: "知识体系", href: "/learning", icon: GraduationCap },
+  ] },
+  { title: "理论与模型", items: [
+    { label: "基础理论", href: "/foundations", icon: BookOpen },
+    { label: "四旋翼物理模型", href: "/models", icon: Atom },
     { label: "系统辨识", href: "/identification", icon: Activity },
-    { label: "MPC 与优化", href: "/mpc", icon: BrainCircuit },
+    { label: "连续系统离散化", href: "/discretization", icon: Sigma },
+    { label: "优化与 MPC/NMPC", href: "/mpc", icon: BrainCircuit },
     { label: "公式与变量索引", href: "/reference", icon: Library },
   ] },
-  { title: "工程实验", items: [
-    { label: "闭环实验工作台", href: "/workspace", icon: Workflow },
-    { label: "仿真实验记录", href: "/experiments", icon: FlaskConical },
-    { label: "模型库", href: "/models", icon: Boxes },
+  { title: "实验与沉淀", items: [
+    { label: "综合闭环仿真", href: "/workspace", icon: Workflow },
+    { label: "实验运行记录", href: "/experiments", icon: FlaskConical },
+    { label: "模型版本库", href: "/models", icon: Boxes },
     { label: "学习与复习记录", href: "/records", icon: ClipboardList },
   ] },
 ];
@@ -31,9 +37,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="sidebar">
         <Link href="/" className="brand-lockup">
           <span className="brand-mark"><RadioTower size={20} /></span>
-          <span><strong>UAV CONTROL LAB</strong><small>FLIGHT DYNAMICS WORKSPACE</small></span>
+          <span><strong>UAV CONTROL LAB</strong><small>CONTROL LEARNING PLATFORM</small></span>
         </Link>
-        <div className="workspace-pill"><span className="status-dot" /> 本地工程工作区 <span className="pill-tail">DEV</span></div>
+        <div className="workspace-pill"><span className="status-dot" /> 本地教学工作区 <span className="pill-tail">LAB</span></div>
         <nav className="side-nav">
           {groups.map((group) => (
             <div className="nav-group" key={group.title}>
@@ -49,17 +55,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-note"><div className="note-icon"><Gauge size={16} /></div><div><strong>工程原则</strong><p>模型、数据、算法与结论保持可追溯。</p></div></div>
-          <div className="version-line"><span>UAV CONTROL LAB</span><span>v0.1.0</span></div>
+          <div className="sidebar-note"><div className="note-icon"><Gauge size={16} /></div><div><strong>学习原则</strong><p>概念、推导、模型与实验保持连续。</p></div></div>
+          <div className="version-line"><span>UAV CONTROL LAB</span><span>v0.2.0</span></div>
         </div>
       </aside>
       <main className="main-area">
         <header className="topbar">
-          <div className="breadcrumb"><span>UAV CONTROL LAB</span><span className="crumb-sep">/</span><span>ENGINEERING WORKSPACE</span></div>
+          <div className="breadcrumb"><span>UAV CONTROL LAB</span><span className="crumb-sep">/</span><span>KNOWLEDGE & INTERACTIVE LEARNING</span></div>
           <div className="topbar-right"><span className="topbar-chip"><span className="status-dot" /> LOCAL MODE</span><span className="avatar">U</span></div>
         </header>
         <div className="page-content">{children}</div>
-        <footer className="app-footer"><span>UAV CONTROL LAB · SYSTEM IDENTIFICATION & MODEL PREDICTIVE CONTROL</span><span>理论学习与工程验证分层管理</span></footer>
+        <footer className="app-footer"><span>UAV CONTROL LAB · SYSTEM MODELLING & PREDICTIVE CONTROL</span><span>知识教学与交互仿真平台</span></footer>
       </main>
     </div>
   );
