@@ -7,7 +7,7 @@ export default function WorkspacePage() {
       <PageHeading
         eyebrow="CLOSED-LOOP ENGINEERING / SYSTEM IDENTIFICATION → NMPC"
         title="统一闭环实验工作台"
-        description="把推进系统辨识参数、六自由度被控模型与四旋翼 NMPC 串成一个可重复、可回放、可比较的 SIL 实验。"
+        description="从统一模型库加载推进参数或完整六自由度模型，运行可重复的 NMPC + SIL 实验，并按采样周期回放状态与求解诊断。"
         action={<span className="build-status"><span className="status-dot" /> SIL 实验链路</span>}
       />
       <div className="info-strip">
