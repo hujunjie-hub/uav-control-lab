@@ -52,12 +52,13 @@ export default function MpcPage() {
         <MathBlock label="代入预测模型后得到关于控制序列的 QP" formula={String.raw`\begin{aligned}\min_{\mathbf{U}}\quad&\frac{1}{2}\mathbf{U}^{T}H\mathbf{U}+\mathbf{q}^{T}\mathbf{U}\\\text{s.t.}\quad&G\mathbf{U}\leq\mathbf{h}\end{aligned}`} note="把 X=𝒜xk+ℬU 代入二次代价函数，并将状态/输入边界改写成关于 U 的约束，就得到 QP。H、q、G、h 由 Ad、Bd、Q/R/P、参考轨迹和约束边界共同决定；这一步把 MPC 和前面的 QP 标准形式真正连接起来。" />
         <div className="two-col-grid">
           <div><MathBlock label="有限时域目标函数" formula={String.raw`J=\sum_{i=0}^{N-1}\left(\|x_{k+i}-r_{k+i}\|_Q^2+\|u_{k+i}\|_R^2\right)+\|x_{k+N}-r_{k+N}\|_P^2`} note="Q：状态误差权重；R：控制输入权重；P：终端权重；N：预测步长；r：参考状态或轨迹。权重表达性能偏好，不是概率。" /></div>
-          <div><MathBlock label="状态、输入与动力学约束" formula={String.raw`x_{k+i}\in\mathcal{X},\quad u_{k+i}\in\mathcal{U},\quad x_{k+i+1}=A_dx_{k+i}+B_du_{k+i}`} note="硬约束不能违反；软约束通过松弛变量允许有限违反并在代价函数中惩罚。不可行时应诊断冲突来源，而不是盲目增加求解器迭代次数。" /></div>
+          <div><MathBlock label="状态、输入与动力学约束" formula={String.raw`x_{k+i}\in\mathcal{X},\quad u_{k+i}\in\mathcal{U},\quad x_{k+i+1}=A_dx_{k+i}+B_du_{k+i}`} note="𝒳：允许的状态集合；𝒰：允许的输入集合；Ad、Bd：离散状态与输入矩阵。硬约束不能违反；软约束通过松弛变量允许有限违反并在代价函数中惩罚。不可行时应诊断冲突来源，而不是盲目增加求解器迭代次数。" /></div>
         </div>
         <div className="flow-strip">
           {flow.map((item, index) => <div className="flow-step" key={item}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item}</strong>{index < flow.length - 1 && <b>→</b>}</div>)}
         </div>
         <p className="panel-intro">为什么只执行第一个控制量？因为下一个采样点会得到新的状态，再以新状态作为初值重新求解。预测 N 步是为了提前考虑未来影响和约束，并不是要求一次性执行完整序列。</p>
+        <div className="assumption-note"><strong>预测时域与控制时域</strong><span>预测时域 Np 决定向前预测多远；控制时域 Nc 决定优化多少步独立控制动作。通用 MPC 可以设置 Np ≠ Nc；当前一维工作台为了突出滚动优化原理，采用相同步数。</span></div>
       </section>
 
       <MpcWorkbench />
@@ -84,7 +85,12 @@ export default function MpcPage() {
       <QuadrotorNMPCWorkbench />
 
       <div className="two-col-grid">
-        <section className="panel"><Scale size={18} /><h3>时间一致性与滚动优化</h3><p>在参考轨迹不变、模型完全准确、无扰动且实际状态等于预测状态的理想条件下，第一次求解的剩余控制序列可能与下一次重算的解相同；但这取决于目标、约束、终端代价和优化问题结构，不能无条件断言相等。</p></section>
+        <section className="panel">
+          <Scale size={18} /><h3>时间一致性与滚动优化</h3>
+          <MathBlock label="连续两次固定 N 步优化的控制序列" formula={String.raw`\mathbf{U}_k^*=[u_k^*,\ldots,u_{k+N-1}^*],\qquad \mathbf{U}_{k+1}^*=[\tilde u_{k+1},\ldots,\tilde u_{k+N}]`} note="第一次执行 uk 后，旧序列只剩 N−1 个控制量；第二次固定长度 N 的优化窗口会在末端增加一个新的控制决策，因此两次优化问题并非简单地把旧序列向左平移。" />
+          <p>若模型完全准确、无扰动、实际状态等于第一次预测状态，并且参考/约束按绝对时间一致地平移，旧序列的重叠部分才有机会保持最优。要保证这种时间一致性，还需要合适的终端代价（理想情况下等价于剩余问题的真实 cost-to-go）、终端约束和最优解唯一性等条件。</p>
+          <p>因此，“没有扰动”并不足以保证两次固定 N 步 MPC 的解完全相同：第二次优化增加了新的末端一步，有限时域终端效应可能改变整个序列。若参考窗口变化、模型有误差、约束时变或存在多个局部最优解，差异会更明显。</p>
+        </section>
         <section className="panel"><ShieldAlert size={18} /><h3>约束不可行与求解失败</h3><p>先检查冲突约束和模型假设，再考虑有物理意义的松弛变量或调整局部参考。教学仿真中若求解失败，则停止当前仿真步且不应用无效控制量。</p></section>
       </div>
       <div className="info-strip"><Gauge size={16} /><span>采样周期、预测时域、模型精度与求解计算量相互制约。增大 N 会增加预测范围，也会增加优化规模；不能只通过增加 N 来追求更高精度。</span></div>
