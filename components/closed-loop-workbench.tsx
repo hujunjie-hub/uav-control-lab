@@ -47,6 +47,11 @@ type ActiveModel = {
 type NMPCResponse = {
   status: string;
   feasible: boolean;
+  control_authorized: boolean;
+  fallback_action: string;
+  solver_deadline_reached: boolean;
+  solver_message: string;
+  decision_bound_max_violation: number;
   solver_name: string;
   solver_time_ms: number;
   iterations: number;
@@ -399,9 +404,13 @@ export function ClosedLoopWorkbench() {
         const solution = solveBody as NMPCResponse;
         setLatestSolver(solution);
 
-        if (!solution.feasible || !solution.first_motor_commands) {
+        if (!solution.feasible || !solution.control_authorized || !solution.first_motor_commands) {
           finalStatus = "infeasible";
-          setError("第 " + (index + 1) + " 个控制周期不可行：" + solution.message + "。已停止执行，不会使用无效控制量。");
+          const reason = solution.solver_message || solution.message;
+          setError(
+            "第 " + (index + 1) + " 个控制周期未获控制授权：" + reason
+            + "。回退动作：" + solution.fallback_action + "。已停止执行，不会使用未授权控制量。",
+          );
           break;
         }
 
@@ -750,7 +759,10 @@ export function ClosedLoopWorkbench() {
                 <div><span>求解器</span><b>{latestSolver.solver_name}</b></div>
                 <div><span>求解状态</span><b>{latestSolver.status}</b></div>
                 <div><span>最近一次耗时</span><b>{latestSolver.solver_time_ms.toFixed(2)} ms</b></div>
+                <div><span>控制授权</span><b>{latestSolver.control_authorized ? "已授权" : "未授权"}</b></div>
+                <div><span>软截止状态</span><b>{latestSolver.solver_deadline_reached ? "已触发" : "未触发"}</b></div>
                 <div><span>动力学约束残差</span><b>{latestSolver.dynamics_max_residual.toExponential(2)}</b></div>
+                <div><span>决策边界最大违规</span><b>{latestSolver.decision_bound_max_violation.toExponential(2)}</b></div>
               </div>
               <div className="quad-nmpc-motors">
                 {latestSolver.first_motor_commands ? latestSolver.first_motor_commands.map((command, index) => (
