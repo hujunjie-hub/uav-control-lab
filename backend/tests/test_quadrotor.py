@@ -144,3 +144,29 @@ def test_motor_command_change_time_cannot_exceed_duration():
     response = client.post("/api/v1/quadrotor/simulate", json=payload)
 
     assert response.status_code == 422
+
+
+
+def test_simulator_accepts_explicit_initial_motor_speeds_for_receding_horizon_sil():
+    payload = default_payload()
+    payload["sample_time_s"] = 0.01
+    payload["duration_s"] = 0.01
+    payload["initial_motor_speed_rad_s"] = [320.0, 330.0, 340.0, 350.0]
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["integration_steps"] == 1
+    assert body["trace"][0]["motor_speed_rad_s"] == [320.0, 330.0, 340.0, 350.0]
+    assert body["trace"][1]["motor_speed_rad_s"][0] > 320.0
+    assert len(body["trace"]) == 2
+
+
+def test_simulator_rejects_invalid_explicit_initial_motor_speeds():
+    payload = default_payload()
+    payload["initial_motor_speed_rad_s"] = [320.0, -1.0, 340.0, 350.0]
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 422
