@@ -704,6 +704,16 @@ export function ClosedLoopWorkbench() {
       { type: "scatter", mode: "lines", name: label + " / D", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.position_ned_m[2]), line: { dash } },
     ];
   });
+  const comparisonMeasurementErrorData: Data[] = comparisonSessions.flatMap((session, index) =>
+    ["N", "E", "D"].map((axis, axisIndex) => ({
+      type: "scatter" as const,
+      mode: "lines" as const,
+      name: (index === 0 ? "A" : "B") + " · " + axis,
+      x: session.samples.map((sample) => sample.time_s),
+      y: session.samples.map((sample) => sample.measured_position_ned_m[axisIndex] - sample.position_ned_m[axisIndex]),
+      line: { dash: index === 0 ? "solid" as const : "dash" as const },
+    })),
+  );
   const comparisonMotorData: Data[] = comparisonSessions.flatMap((session, index) =>
     [0, 1, 2, 3].map((motor) => ({
       type: "scatter" as const,
@@ -722,6 +732,14 @@ export function ClosedLoopWorkbench() {
     y: session.samples.map((sample) => sample.solver_time_ms),
     line: { dash: index === 0 ? "solid" : "dash" },
   }));
+  const comparisonResidualData: Data[] = comparisonSessions.flatMap((session, index) => {
+    const label = index === 0 ? "A" : "B";
+    const dash = index === 0 ? "solid" : "dash";
+    return [
+      { type: "scatter", mode: "lines", name: label + " · 动力学残差", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.dynamics_max_residual), line: { dash } },
+      { type: "scatter", mode: "lines", name: label + " · 决策边界违反", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.decision_bound_max_violation), line: { dash, shape: "hv" } },
+    ];
+  });
   const comparisonMetricRows = comparisonFirst && comparisonSecond ? [
     { label: "终点目标误差", first: comparisonFirst.summary.finalDistance, second: comparisonSecond.summary.finalDistance, unit: "m" },
     {
@@ -1096,8 +1114,9 @@ export function ClosedLoopWorkbench() {
         {comparisonFirst && comparisonSecond ? (
           <>
             <div className="closed-loop-comparison-meta">
-              <span>A：{comparisonFirst.modelVersion.id} · Ts {comparisonFirst.configuration.sampleTime} s · N {comparisonFirst.configuration.horizon}</span>
-              <span>B：{comparisonSecond.modelVersion.id} · Ts {comparisonSecond.configuration.sampleTime} s · N {comparisonSecond.configuration.horizon}</span>
+              <span>A：{comparisonFirst.modelVersion.id} · Ts {comparisonFirst.configuration.sampleTime} s · N {comparisonFirst.configuration.horizon} · 目标 ({comparisonFirst.configuration.targetNorth}, {comparisonFirst.configuration.targetEast}, {comparisonFirst.configuration.targetDown}) m</span>
+              <span>B：{comparisonSecond.modelVersion.id} · Ts {comparisonSecond.configuration.sampleTime} s · N {comparisonSecond.configuration.horizon} · 目标 ({comparisonSecond.configuration.targetNorth}, {comparisonSecond.configuration.targetEast}, {comparisonSecond.configuration.targetDown}) m</span>
+              <span>A：{comparisonFirst.status} / {comparisonFirst.summary.reachedTarget ? "达到目标判据" : "未达到目标判据"} · B：{comparisonSecond.status} / {comparisonSecond.summary.reachedTarget ? "达到目标判据" : "未达到目标判据"}</span>
               <span>横轴统一使用各实验从启动时刻起算的真实 elapsed time；不同采样周期保留原始采样点，不做插值伪造。</span>
             </div>
             <div className="closed-loop-comparison-grid">
@@ -1106,12 +1125,20 @@ export function ClosedLoopWorkbench() {
                 <Plot data={comparisonPositionData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "位置 (m)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
               </section>
               <section className="chart-card">
+                <div className="chart-card-heading"><strong>传感器位置测量误差</strong><span>测量值 − 实际值 · m</span></div>
+                <Plot data={comparisonMeasurementErrorData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "测量误差 (m)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+              <section className="chart-card">
                 <div className="chart-card-heading"><strong>四电机指令对比</strong><span>归一化 · 0–1</span></div>
                 <Plot data={comparisonMotorData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "电机指令" }, range: [0, 1] } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
               </section>
               <section className="chart-card">
                 <div className="chart-card-heading"><strong>NMPC 求解耗时对比</strong><span>ms / sample</span></div>
                 <Plot data={comparisonSolverData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "求解耗时 (ms)" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+              <section className="chart-card">
+                <div className="chart-card-heading"><strong>动力学与约束残差</strong><span>每个控制周期</span></div>
+                <Plot data={comparisonResidualData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "残差" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
               </section>
             </div>
             <div className="table-wrap closed-loop-comparison-table">
