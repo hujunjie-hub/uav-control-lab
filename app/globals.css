@@ -68,3 +68,22 @@
 .mpc-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 .mpc-chart-grid .chart-card:last-child{grid-column:1/-1}
 @media(max-width:900px){.mpc-chart-grid{grid-template-columns:1fr}.mpc-chart-grid .chart-card:last-child{grid-column:auto}}
+
+/* Searchable experiment registry */
+.registry-heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.experiment-toolbar{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:10px;margin:4px 0 16px}
+.experiment-search{display:flex;align-items:center;gap:9px;min-height:36px;background:#0f1b29;border:1px solid #334960;border-radius:6px;padding:0 10px;color:#7891a7}
+.experiment-search:focus-within{border-color:#6ed6c5;box-shadow:0 0 0 2px #6ed6c522}
+.experiment-search input{width:100%;border:0;outline:0;background:transparent;color:#dbe6ef;font-size:10px;min-width:0}
+.experiment-search input::placeholder{color:#647b91}
+.experiment-filter{min-height:36px}
+.registry-id{display:block;color:#657c92;font:8px var(--mono);margin-top:5px}
+.registry-empty{display:flex;align-items:center;flex-direction:column;text-align:center;padding:34px 16px;background:#0f1b29;border:1px dashed #30445a;border-radius:7px}
+.registry-empty .empty-glyph{margin-bottom:12px}
+.registry-empty strong{font-size:11px;color:#c6d4df}
+.registry-empty p{font-size:9px;color:#7f94a9;line-height:1.7;max-width:420px}
+.registry-empty .primary-link{margin-top:5px}
+.registry-footnote{margin-top:12px;color:#6e849a;font-size:8px;line-height:1.6}
+.experiment-table{min-width:780px}
+.experiment-table td{vertical-align:middle}
+@media(max-width:700px){.experiment-toolbar{grid-template-columns:1fr}.registry-heading-actions{justify-content:flex-end}}
