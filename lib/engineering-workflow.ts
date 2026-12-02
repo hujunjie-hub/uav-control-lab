@@ -29,8 +29,18 @@ export type PropulsionModelVersion = {
     torqueCoefficient: number;
     motorTimeConstant: number;
   };
-  parameterStd: Record<string, number>;
-  metrics: Record<string, number>;
+  parameterStd: {
+    thrust_coefficient_n_per_rad_s2: number;
+    torque_coefficient_nm_per_rad_s2: number;
+    motor_time_constant_s: number;
+  };
+  metrics: {
+    motorSpeedRmse: number;
+    thrustRmse: number;
+    thrustR2: number;
+    yawTorqueRmse: number;
+    yawTorqueR2: number;
+  };
 };
 
 export type WorkflowArtifactType = "identification" | "model" | "simulation" | "nmpc";
