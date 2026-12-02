@@ -318,7 +318,7 @@ class QuadrotorNMPCRequest(BaseModel):
     max_velocity_m_s: float = Field(default=5.0, gt=0.1, le=50)
     max_tilt_deg: float = Field(default=25.0, ge=5, le=60)
     max_body_rate_rad_s: float = Field(default=4.0, gt=0.1, le=20)
-    time_limit_s: float = Field(default=5.0, gt=0.05, le=5)
+    time_limit_s: float = Field(default=5.0, gt=0.001, le=5)
     max_iterations: int = Field(default=20, ge=5, le=150)
     warm_start_motor_commands: list[list[float]] | None = None
 
