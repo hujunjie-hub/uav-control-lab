@@ -69,6 +69,10 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def effective_time_limit(requested_s: float, sample_time_s: float, enforce_sample_deadline: bool) -> float:
+    return min(requested_s, sample_time_s) if enforce_sample_deadline else requested_s
+
+
 def run_case(
     *,
     horizon: int,
@@ -113,6 +117,10 @@ def run_case(
                 "decision_bound_max_violation": response.decision_bound_max_violation,
                 "active_constraints": response.active_constraints,
                 "solver_message": response.solver_message,
+                "deadline_missed": wall_time_ms > sample_time_s * 1000.0,
+                "authorized_after_deadline": bool(
+                    response.control_authorized and wall_time_ms > sample_time_s * 1000.0
+                ),
             }
             if use_warm_start and response.control_authorized and response.control_sequence:
                 warm_start = response.control_sequence
@@ -176,10 +184,10 @@ def main() -> None:
     if not targets or any(not np.isfinite(target) or not 0.0 < target <= 5.0 for target in targets):
         parser.error("--targets must be comma-separated distances in (0, 5] metres")
 
-    effective_time_limit_s = (
-        min(args.time_limit, args.sample_time)
-        if args.enforce_sample_deadline
-        else args.time_limit
+    effective_time_limit_s = effective_time_limit(
+        args.time_limit,
+        args.sample_time,
+        args.enforce_sample_deadline,
     )
     all_records: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []
