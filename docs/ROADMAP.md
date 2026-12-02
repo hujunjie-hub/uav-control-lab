@@ -58,11 +58,11 @@
 - Load a propulsion version or complete six-degree-of-freedom model into the closed-loop controller; save the current physical parameter set as a new immutable model version.
 - Preserve active model identity and lineage in each SIL session snapshot.
 - Add sample-by-sample timeline selection, synchronized state/solver diagnostics, and selected-point markers on the trajectory and response plots.
-- Remaining: compare multiple SIL sessions on aligned time axes and migrate model/session persistence to Supabase after project provisioning.
+- Compare two SIL sessions on actual elapsed-time axes, overlay position, motor-command and solver-latency traces, and report terminal error, P95 latency, solver failures, dynamics residual and decision-bound violation (implemented baseline).
+- Remaining: connect the session registry to the general experiment registry and migrate model/session persistence to Supabase after project provisioning.
 
 ## Phase 4 — Models, experiments, and learning records
 - Link every experiment to immutable raw datasets, preprocessing versions, and the exact model/controller version used.
-- Add cross-session comparison on aligned sample-time axes, including state, measurement, control, solver, and constraint traces.
 - Add model validation reports with operating-envelope coverage, residual analysis, uncertainty, and independent dataset evidence.
 - Migrate model/session persistence to Supabase only after project provisioning and access policy are confirmed.
 - Searchable experiment records, comparison, CSV/JSON export, and linked knowledge cards.
