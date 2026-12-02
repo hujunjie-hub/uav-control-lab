@@ -16,7 +16,7 @@ export default function ModelsPage() {
         prerequisite="数学工具、系统边界、NED/FRD 坐标与姿态表示"
         outcome="带完整变量定义、坐标约定和假设的连续时间非线性模型"
         nextLabel="系统响应与局部线性化"
-        nextHref="/foundations#dynamic-response"
+        nextHref="/dynamics"
       />
       <div className="info-strip"><span>模型库用于教学推导、数值实验和软件仿真。每个模型都应记录参数来源、适用工况与验证边界；仿真结果不等同于真实飞行性能。</span></div>
       <QuadrotorWorkbench />
