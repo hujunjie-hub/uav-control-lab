@@ -210,7 +210,7 @@ function NumberControl({
 }) {
   return (
     <div className="lab-field">
-      <div className="control-row"><label htmlFor={id}>{label}</label><strong>{value.toFixed(step < 0.01 ? 4 : step < 1 ? 2 : 1)}{unit ? " " + unit : ""}</strong></div>
+      <div className="control-row"><label htmlFor={id}>{label}</label><strong>{Math.abs(value) > 0 && Math.abs(value) < 0.001 ? value.toExponential(2) : value.toFixed(step < 0.01 ? 4 : step < 1 ? 2 : 1)}{unit ? " " + unit : ""}</strong></div>
       <input id={id} className="field-number" type="number" min={min} max={max} step={step} value={value}
         onChange={(event) => {
           const next = Number(event.target.value);
@@ -617,7 +617,7 @@ export function ClosedLoopWorkbench() {
     <section className="panel closed-loop-workbench">
       <div className="panel-heading">
         <div><div className="eyebrow">UNIFIED EXPERIMENT / NMPC + SIX-DOF SIL</div><h2>闭环实验控制台</h2></div>
-        <span className="tiny-tag">{busy ? "SIL RUNNING" : "LOCAL SESSION"}</span>
+        <span className="tiny-tag">{busy ? "SIL RUNNING" : lastSession ? "最近 " + lastSession.id : "LOCAL SESSION"}</span>
       </div>
       <div className="closed-loop-model-bar">
         <div><span>控制器模型版本</span><strong>{activeModel.id}</strong><small>{activeModel.source} · {activeModel.validationStatus}</small></div>
