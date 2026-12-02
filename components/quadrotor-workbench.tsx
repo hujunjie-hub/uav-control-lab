@@ -98,6 +98,7 @@ const DEFAULT_CONFIG: Config = {
 
 const MOTOR_LABELS = ["M1 前右", "M2 后右", "M3 后左", "M4 前左"];
 const HISTORY_STORAGE_KEY = "uav-control-lab:quadrotor-simulations:v1";
+const IDENTIFIED_PARAMETERS_STORAGE_KEY = "uav-control-lab:quadrotor-identified-parameters:v1";
 const MAX_SAVED_RUNS = 5;
 
 type SavedRun = {
@@ -153,6 +154,7 @@ export function QuadrotorWorkbench() {
   const [history, setHistory] = useState<SavedRun[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [saveNotice, setSaveNotice] = useState("");
+  const [identifiedModelNotice, setIdentifiedModelNotice] = useState("");
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
@@ -173,6 +175,54 @@ export function QuadrotorWorkbench() {
     config.mass * 9.80665 / (4 * config.thrustCoefficient),
   ) / config.maxMotorSpeed;
   const hoverCommand = Math.min(1, Math.max(0, requiredHoverCommand));
+
+  function loadIdentifiedParameters() {
+    try {
+      const raw = window.localStorage.getItem(IDENTIFIED_PARAMETERS_STORAGE_KEY);
+      if (!raw) {
+        setIdentifiedModelNotice("当前浏览器没有已保存的四旋翼推进系统辨识参数。");
+        return;
+      }
+      const draft = JSON.parse(raw) as {
+        id?: string;
+        validationStatus?: string;
+        parameters?: {
+          thrustCoefficient?: number;
+          torqueCoefficient?: number;
+          motorTimeConstant?: number;
+        };
+      };
+      const parameters = draft.parameters;
+      if (
+        !parameters
+        || !Number.isFinite(parameters.thrustCoefficient)
+        || !Number.isFinite(parameters.torqueCoefficient)
+        || !Number.isFinite(parameters.motorTimeConstant)
+        || (parameters.thrustCoefficient ?? 0) <= 0
+        || (parameters.torqueCoefficient ?? 0) <= 0
+        || (parameters.motorTimeConstant ?? 0) <= 0
+      ) {
+        throw new Error("辨识参数文件格式无效或参数不在物理范围内。");
+      }
+      setConfig((previous) => ({
+        ...previous,
+        thrustCoefficient: parameters.thrustCoefficient as number,
+        torqueCoefficient: parameters.torqueCoefficient as number,
+        motorTimeConstant: parameters.motorTimeConstant as number,
+      }));
+      setResult(null);
+      setError("");
+      setSaveNotice("");
+      setIdentifiedModelNotice(
+        "已载入 " + (draft.id ?? "最新辨识记录")
+        + (draft.validationStatus === "synthetic-only"
+          ? "。来源为合成数据，仅用于算法演示；实机参数必须由标定台架数据重新辨识。"
+          : "。请先核对数据来源、单位和独立验证结果。"),
+      );
+    } catch (cause) {
+      setIdentifiedModelNotice(cause instanceof Error ? cause.message : "读取辨识参数失败。");
+    }
+  }
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => {
@@ -318,6 +368,7 @@ export function QuadrotorWorkbench() {
         <span className="tiny-tag">Rigid body · 4 motors · 17 states</span>
       </div>
       <p className="panel-intro">改变机体质量、惯量、初始姿态或四个电机指令，观察推力差如何产生机体力矩，并通过刚体动力学影响位置、速度和姿态。仿真由后端 RK4 积分，不是前端动画。</p>
+      <div className="quad-identified-model-import"><button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入最新推进系统辨识参数</button>{identifiedModelNotice && <span>{identifiedModelNotice}</span>}</div>
 
       <div className="quadrotor-frame-note">
         <div><strong>NED 世界系</strong><span>X 北 / Y 东 / Z 地</span></div>
