@@ -381,6 +381,7 @@ export function ClosedLoopWorkbench() {
         horizon: configuration.horizon,
       },
       parameters: { ...physics },
+      parameterStd: activeModel.parameterStd,
       metrics: {
         validationSampleCount: lastSession?.summary.steps ?? 0,
         ...(lastSession ? {
