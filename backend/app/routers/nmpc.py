@@ -141,6 +141,16 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         previous_state = _rk4_step(previous_state, controls_guess[index], physics, sample_time)
         states_guess[index] = previous_state
 
+    target_quaternion = _quaternion_from_euler(*target_attitude)
+    target_conjugate = target_quaternion.copy()
+    target_conjugate[1:] *= -1.0
+    quaternion_error_matrix = np.array([
+        [target_conjugate[0], -target_conjugate[1], -target_conjugate[2], -target_conjugate[3]],
+        [target_conjugate[1], target_conjugate[0], -target_conjugate[3], target_conjugate[2]],
+        [target_conjugate[2], target_conjugate[3], target_conjugate[0], -target_conjugate[1]],
+        [target_conjugate[3], -target_conjugate[2], target_conjugate[1], target_conjugate[0]],
+    ])
+
     def objective(decision: np.ndarray) -> float:
         states, controls = _unpack(decision, horizon)
         cost = 0.0
