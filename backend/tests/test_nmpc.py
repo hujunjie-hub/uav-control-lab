@@ -124,7 +124,7 @@ def test_quadrotor_nmpc_deadline_never_authorizes_an_unverified_command(monkeypa
 
     monkeypatch.setattr(nmpc_router, "minimize", force_deadline)
     payload = default_nmpc_payload()
-    payload["time_limit_s"] = 0.05
+    payload["time_limit_s"] = 0.06
 
     response = client.post("/api/v1/nmpc/quadrotor-position", json=payload)
 
