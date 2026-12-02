@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Data, Layout } from "plotly.js";
 import { Activity, Download, Play, RotateCcw, Save, Upload } from "lucide-react";
+import { saveModelVersion } from "@/lib/model-registry";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
   ssr: false,
@@ -374,6 +375,21 @@ export function QuadrotorMotorIdentificationLab() {
     };
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      saveModelVersion({
+        schemaVersion: 1,
+        id: snapshot.id,
+        kind: "quadrotor-propulsion",
+        title: "四旋翼推进模型",
+        sourceRunId: snapshot.id,
+        createdAt: snapshot.createdAt,
+        source: snapshot.source,
+        dataSource: snapshot.dataSource,
+        validationStatus: snapshot.validationStatus,
+        operatingConditions: snapshot.operatingConditions,
+        parameters: snapshot.parameters,
+        parameterStd: snapshot.parameterStd,
+        metrics: snapshot.metrics,
+      });
       setNotice("辨识参数已保存到当前浏览器。打开“物理模型中心”时，可将 kf、km、τm 载入六自由度仿真。");
     } catch {
       setNotice("保存失败：浏览器本地存储不可用。请先导出实验数据。");
