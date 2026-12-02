@@ -257,3 +257,108 @@ class QuadrotorMotorIdentificationResponse(BaseModel):
     predicted_yaw_torque_nm: list[float]
     yaw_torque_residuals_nm: list[float]
     message: str
+
+
+class QuadrotorNMPCRequest(BaseModel):
+    mass_kg: float = Field(default=1.5, gt=0.2, le=20)
+    arm_length_m: float = Field(default=0.23, gt=0.05, le=0.8)
+    inertia_kg_m2: list[float] = Field(default_factory=lambda: [0.029, 0.029, 0.055], min_length=3, max_length=3)
+    thrust_coefficient_n_per_rad_s2: float = Field(default=8.5e-6, gt=0, le=1e-3)
+    torque_coefficient_nm_per_rad_s2: float = Field(default=1.6e-7, gt=0, le=1e-3)
+    max_motor_speed_rad_s: float = Field(default=900.0, gt=100, le=3000)
+    motor_time_constant_s: float = Field(default=0.04, gt=0.001, le=1)
+    linear_drag_n_s_per_m: float = Field(default=0.12, ge=0, le=10)
+    angular_damping_nm_s_per_rad: float = Field(default=0.002, ge=0, le=1)
+    sample_time_s: float = Field(default=0.01, gt=0, le=0.02)
+    horizon: int = Field(default=8, ge=4, le=15)
+    initial_position_ned_m: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    initial_velocity_ned_m_s: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    initial_euler_deg: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    initial_body_rates_rad_s: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    initial_motor_speed_rad_s: list[float] | None = Field(default=None, min_length=4, max_length=4)
+    target_position_ned_m: list[float] = Field(default_factory=lambda: [1.0, 0.0, 0.0], min_length=3, max_length=3)
+    target_euler_deg: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    external_force_ned_n: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    q_position: float = Field(default=20.0, gt=0, le=10000)
+    q_velocity: float = Field(default=4.0, ge=0, le=10000)
+    q_attitude: float = Field(default=12.0, gt=0, le=10000)
+    q_body_rates: float = Field(default=1.0, ge=0, le=10000)
+    r_motor: float = Field(default=0.5, gt=0, le=10000)
+    r_motor_delta: float = Field(default=2.0, ge=0, le=10000)
+    max_velocity_m_s: float = Field(default=5.0, gt=0.1, le=50)
+    max_tilt_deg: float = Field(default=25.0, ge=5, le=60)
+    max_body_rate_rad_s: float = Field(default=4.0, gt=0.1, le=20)
+    time_limit_s: float = Field(default=2.0, gt=0.05, le=5)
+    max_iterations: int = Field(default=40, ge=5, le=150)
+    warm_start_motor_commands: list[list[float]] | None = None
+
+    @model_validator(mode="after")
+    def validate_nmpc_inputs(self):
+        vectors = [
+            self.inertia_kg_m2,
+            self.initial_position_ned_m,
+            self.initial_velocity_ned_m_s,
+            self.initial_euler_deg,
+            self.initial_body_rates_rad_s,
+            self.target_position_ned_m,
+            self.target_euler_deg,
+            self.external_force_ned_n,
+        ]
+        if self.initial_motor_speed_rad_s is not None:
+            vectors.append(self.initial_motor_speed_rad_s)
+        scalars = [
+            self.mass_kg, self.arm_length_m, self.thrust_coefficient_n_per_rad_s2,
+            self.torque_coefficient_nm_per_rad_s2, self.max_motor_speed_rad_s,
+            self.motor_time_constant_s, self.linear_drag_n_s_per_m,
+            self.angular_damping_nm_s_per_rad, self.sample_time_s, self.q_position,
+            self.q_velocity, self.q_attitude, self.q_body_rates, self.r_motor,
+            self.r_motor_delta, self.max_velocity_m_s, self.max_tilt_deg,
+            self.max_body_rate_rad_s, self.time_limit_s,
+        ]
+        if not all(math.isfinite(value) for value in scalars):
+            raise ValueError("all NMPC parameters must be finite")
+        if any(not math.isfinite(value) for vector in vectors for value in vector):
+            raise ValueError("all NMPC vector values must be finite")
+        if any(value <= 0 for value in self.inertia_kg_m2):
+            raise ValueError("all principal moments of inertia must be positive")
+        if self.initial_motor_speed_rad_s is not None and any(
+            value < 0 or value > self.max_motor_speed_rad_s * 1.2
+            for value in self.initial_motor_speed_rad_s
+        ):
+            raise ValueError("initial motor speeds are outside the physical range")
+        if any(abs(value) > 100 for value in self.initial_position_ned_m + self.target_position_ned_m):
+            raise ValueError("initial and target positions must be within 100 m of the local origin")
+        if self.warm_start_motor_commands is not None:
+            if len(self.warm_start_motor_commands) != self.horizon:
+                raise ValueError("warm start must contain exactly horizon rows")
+            if any(len(row) != 4 for row in self.warm_start_motor_commands):
+                raise ValueError("each warm-start row must contain four motor commands")
+            if any(
+                not math.isfinite(value) or value < 0 or value > 1
+                for row in self.warm_start_motor_commands
+                for value in row
+            ):
+                raise ValueError("warm-start motor commands must be finite and between 0 and 1")
+        return self
+
+
+class QuadrotorNMPCResponse(BaseModel):
+    status: str
+    feasible: bool
+    solver_name: str
+    solver_time_ms: float
+    iterations: int
+    objective: float | None
+    warm_start_used: bool
+    dynamics_max_residual: float
+    max_predicted_velocity_m_s: float
+    peak_tilt_deg: float
+    first_motor_commands: list[float] | None
+    control_sequence: list[list[float]]
+    predicted_positions_ned_m: list[list[float]]
+    predicted_velocities_ned_m_s: list[list[float]]
+    predicted_attitude_euler_deg: list[list[float]]
+    predicted_body_rates_rad_s: list[list[float]]
+    predicted_motor_speeds_rad_s: list[list[float]]
+    active_constraints: list[str]
+    message: str
