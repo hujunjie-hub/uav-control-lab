@@ -77,16 +77,17 @@ const STORAGE_KEY = "uav-control-lab:quadrotor-identified-parameters:v1";
 const ROTOR_SPIN_SIGNS = [1, -1, 1, -1];
 const MOTOR_LABELS = ["M1 前右", "M2 后右", "M3 后左", "M4 前左"];
 
-function createNormalRandom(seed: number) {
+function createRandom(seed: number) {
   let state = Math.max(1, Math.floor(seed)) % 2147483647;
   const uniform = () => {
     state = (state * 16807) % 2147483647;
     return state / 2147483647;
   };
-  return () => {
+  const normal = () => {
     const first = Math.max(uniform(), 1e-12);
     return Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * uniform());
   };
+  return { uniform, normal };
 }
 
 function RangeControl({
@@ -138,12 +139,12 @@ export function QuadrotorMotorIdentificationLab() {
   }
 
   function generateDataset(): Dataset {
-    const normal = createNormalRandom(config.seed);
+    const random = createRandom(config.seed);
     const commands: number[][] = [];
     const levels = [0.35, 0.5, 0.65, 0.8, 0.95];
     for (let index = 0; index < config.samples; index += 1) {
       if (index % 4 === 0 || index === 0) {
-        commands.push(Array.from({ length: 4 }, () => levels[Math.floor(Math.abs(normal()) % levels.length)]));
+        commands.push(Array.from({ length: 4 }, () => levels[Math.floor(random.uniform() * levels.length)]));
       } else {
         commands.push([...commands[index - 1]]);
       }
@@ -158,7 +159,7 @@ export function QuadrotorMotorIdentificationLab() {
       const next = [0, 1, 2, 3].map((motor) => {
         const target = commands[index][motor] * config.maxMotorSpeed;
         const propagated = alpha * trueSpeeds[index][motor] + (1 - alpha) * target;
-        return Math.max(0, Math.min(config.maxMotorSpeed * 1.05, propagated + processStd * normal()));
+        return Math.max(0, Math.min(config.maxMotorSpeed * 1.05, propagated + processStd * random.normal()));
       });
       trueSpeeds.push(next);
     }
@@ -166,20 +167,20 @@ export function QuadrotorMotorIdentificationLab() {
     const measuredSpeeds = trueSpeeds.map((sample) =>
       sample.map((speed) => Math.max(0, Math.min(
         config.maxMotorSpeed * 1.2,
-        speed + measurementStd * normal(),
+        speed + measurementStd * random.normal(),
       ))),
     );
     const fullScaleThrust = 4 * config.thrustCoefficient * config.maxMotorSpeed ** 2;
     const fullScaleYawTorque = 4 * config.torqueCoefficient * config.maxMotorSpeed ** 2;
     const totalThrust = trueSpeeds.map((sample) =>
       config.thrustCoefficient * sample.reduce((sum, speed) => sum + speed * speed, 0)
-      + config.measurementNoiseRatio * fullScaleThrust * normal(),
+      + config.measurementNoiseRatio * fullScaleThrust * random.normal(),
     );
     const yawTorque = trueSpeeds.map((sample) =>
       -config.torqueCoefficient * sample.reduce(
         (sum, speed, motor) => sum + ROTOR_SPIN_SIGNS[motor] * speed * speed,
         0,
-      ) + config.measurementNoiseRatio * fullScaleYawTorque * normal(),
+      ) + config.measurementNoiseRatio * fullScaleYawTorque * random.normal(),
     );
 
     return { commands, motorSpeeds: measuredSpeeds, totalThrust, yawTorque };
