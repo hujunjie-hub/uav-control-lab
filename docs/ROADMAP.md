@@ -20,6 +20,8 @@
 - Parameter uncertainty approximation, regressor condition number, and residual autocorrelation.
 - Linked input/output/prediction/residual charts, local run history, and CSV export.
 - Physical propulsion identification: estimate `kf`, `km`, and `τm` from four-motor transient, RPM, thrust-stand, and torque-stand data; return uncertainty and residual diagnostics.
+- Import synchronized bench CSV records using a documented column contract; export the same measured data and fit results for reproducibility.
+- Store the latest identified propulsion parameters locally and explicitly load them into the six-degree-of-freedom simulator; synthetic and CSV-derived parameters remain clearly distinguished.
 - Next increments: Chirp, spectral analysis, validation split, WLS/RLS, state-space estimation, inertia/drag identification, and instrumental-variable or errors-in-variables methods for noisy RPM.
 
 ## Phase 2 — Interactive discretization laboratory (implemented)
@@ -52,7 +54,7 @@
 - X-layout four-motor thrust/reaction-torque mapping and first-order motor response.
 - Exact-time motor command step changes and constant NED external-force disturbance injection.
 - Quaternion attitude integration, RK4 simulation, hover-feasibility diagnostics, and interactive 3D trajectory/state plots.
-- Next increments: connect identified propulsion parameters to the physics simulator, then estimate mass/inertia/drag from flight logs; add rotor gyroscopic effects, actuator delay, ground effect, and independent model validation.
+- Next increments: estimate mass/inertia/drag from synchronized flight logs; add rotor gyroscopic effects, actuator delay, ground effect, and independent model validation.
 - FMS reference trajectory vs MPC local reference.
 - Prediction horizon, sample rate, control rate, sensor delay, and compute budget.
 - Host → SIL → target RTOS → hardware-in-the-loop → controlled flight validation.
