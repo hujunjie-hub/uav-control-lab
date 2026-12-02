@@ -37,6 +37,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - Thrust regression is `T = kf Σ Ωᵢ² + bT`; yaw reaction-torque regression follows the simulator rotor signs: `τz = -km Σ sᵢ Ωᵢ² + bτ`, `s=[+1,-1,+1,-1]`.
 - The API estimates sensor zero offsets as nuisance intercepts and returns fit residuals, R², normalized regressor condition numbers, and local least-squares standard-error approximations.
 - Synthetic process/measurement noise is for algorithm verification only. The workbench can also import synchronized, uniformly sampled CSV bench records using its documented column contract. Real use requires calibrated RPM, thrust and torque sensors; ordinary least squares does not remove errors-in-variables bias from noisy RPM.
+- CSV column names, units, sample timing, rotor signs, and collection requirements are specified in [QUADROTOR_BENCH_CSV.md](QUADROTOR_BENCH_CSV.md).
 - Identified parameters are stored in browser-local storage and must be explicitly loaded into the physics simulator. CSV-derived parameters remain marked as requiring independent validation; synthetic truth must never be presented as a real-flight estimate.
 
 ## Quadrotor physics conventions
