@@ -11,12 +11,20 @@ export type BenchDataset = {
 export type DatasetSourceKind = "synthetic" | "bench-csv";
 export type DatasetRole = "calibration" | "validation" | "derived";
 
-export type DatasetTransformation = {
-  type: "crop";
-  startSample: number;
-  endSampleExclusive: number;
-  note: string;
-};
+export type DatasetTransformation =
+  | {
+    type: "crop";
+    startSample: number;
+    endSampleExclusive: number;
+    note: string;
+  }
+  | {
+    type: "resample";
+    sourceSampleTime: number;
+    targetSampleTime: number;
+    method: "linear-measurement-zoh-command";
+    note: string;
+  };
 
 export type DatasetVersion = {
   schemaVersion: 1;
@@ -90,17 +98,34 @@ function normalizeVersion(value: unknown): DatasetVersion | null {
   const parentDatasetIds = Array.isArray(value.parentDatasetIds)
     ? value.parentDatasetIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
     : undefined;
-  const transformation = isRecord(value.transformation)
+  let transformation: DatasetTransformation | undefined;
+  if (
+    isRecord(value.transformation)
     && value.transformation.type === "crop"
     && Number.isInteger(value.transformation.startSample)
     && Number.isInteger(value.transformation.endSampleExclusive)
-    ? {
-      type: "crop" as const,
+  ) {
+    transformation = {
+      type: "crop",
       startSample: value.transformation.startSample as number,
       endSampleExclusive: value.transformation.endSampleExclusive as number,
       note: typeof value.transformation.note === "string" ? value.transformation.note : "",
-    }
-    : undefined;
+    };
+  } else if (
+    isRecord(value.transformation)
+    && value.transformation.type === "resample"
+    && isFiniteNumber(value.transformation.sourceSampleTime)
+    && isFiniteNumber(value.transformation.targetSampleTime)
+    && value.transformation.method === "linear-measurement-zoh-command"
+  ) {
+    transformation = {
+      type: "resample",
+      sourceSampleTime: value.transformation.sourceSampleTime,
+      targetSampleTime: value.transformation.targetSampleTime,
+      method: "linear-measurement-zoh-command",
+      note: typeof value.transformation.note === "string" ? value.transformation.note : "",
+    };
+  }
   const generationConfig = isRecord(value.generationConfig)
     ? Object.fromEntries(Object.entries(value.generationConfig).filter(([, item]) =>
       item === null || typeof item === "string" || isFiniteNumber(item),
@@ -215,8 +240,7 @@ export async function saveDatasetVersion(input: CreateDatasetVersionInput): Prom
     version.role === input.role
     && version.sourceChecksum === sourceChecksum
     && JSON.stringify(version.parentDatasetIds ?? []) === JSON.stringify(input.parentDatasetIds ?? [])
-    && version.transformation?.startSample === input.transformation?.startSample
-    && version.transformation?.endSampleExclusive === input.transformation?.endSampleExclusive
+    && JSON.stringify(version.transformation ?? null) === JSON.stringify(input.transformation ?? null)
   );
   if (exactSource) return exactSource;
 
@@ -281,6 +305,64 @@ export async function createTrimmedDatasetVersion(
       note: note.trim(),
     },
     data,
+  });
+}
+
+export async function createResampledDatasetVersion(
+  parentId: string,
+  targetSampleTime: number,
+  note: string,
+): Promise<DatasetVersion> {
+  const parent = findDatasetVersion(parentId);
+  if (!parent) throw new Error("找不到要重采样的数据集版本。");
+  if (!Number.isFinite(targetSampleTime) || targetSampleTime <= parent.sampleTime || targetSampleTime > 0.1) {
+    throw new Error("当前只支持降采样：目标 Ts 必须大于原采样周期且不超过 0.1 s。");
+  }
+  const duration = parent.intervalCount * parent.sampleTime;
+  const intervalCount = Math.floor(duration / targetSampleTime + 1e-9);
+  if (intervalCount < 8) throw new Error("目标采样周期过大，重采样后不足 8 个控制间隔。");
+
+  const interpolate = (values: number[], timeFromStart: number) => {
+    const position = Math.min(parent.measurementCount - 1, Math.max(0, timeFromStart / parent.sampleTime));
+    const lower = Math.floor(position);
+    const upper = Math.min(parent.measurementCount - 1, lower + 1);
+    const fraction = position - lower;
+    return values[lower] + (values[upper] - values[lower]) * fraction;
+  };
+  const motorSpeeds = Array.from({ length: intervalCount + 1 }, (_, index) => {
+    const time = index * targetSampleTime;
+    return [0, 1, 2, 3].map((motor) =>
+      interpolate(parent.data.motorSpeeds.map((row) => row[motor]), time),
+    );
+  });
+  const totalThrust = Array.from({ length: intervalCount + 1 }, (_, index) =>
+    interpolate(parent.data.totalThrust, index * targetSampleTime),
+  );
+  const yawTorque = Array.from({ length: intervalCount + 1 }, (_, index) =>
+    interpolate(parent.data.yawTorque, index * targetSampleTime),
+  );
+  const commands = Array.from({ length: intervalCount }, (_, index) => {
+    const sourceInterval = Math.min(parent.intervalCount - 1, Math.floor(index * targetSampleTime / parent.sampleTime));
+    return [...parent.data.commands[sourceInterval]];
+  });
+
+  return saveDatasetVersion({
+    name: parent.name + " · 降采样 Ts " + targetSampleTime.toFixed(5) + " s",
+    sourceKind: parent.sourceKind,
+    role: "derived",
+    sampleTime: targetSampleTime,
+    timeStartS: parent.timeStartS,
+    maxMotorSpeedRadS: parent.maxMotorSpeedRadS,
+    sourceFileName: parent.sourceFileName,
+    parentDatasetIds: [parent.id],
+    transformation: {
+      type: "resample",
+      sourceSampleTime: parent.sampleTime,
+      targetSampleTime,
+      method: "linear-measurement-zoh-command",
+      note: note.trim(),
+    },
+    data: { commands, motorSpeeds, totalThrust, yawTorque },
   });
 }
 
