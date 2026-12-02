@@ -83,6 +83,23 @@ function writeJson(key: string, value: unknown): boolean {
   }
 }
 
+function readString(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeString(key: string, value: string): boolean {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function notifyWorkflowUpdated() {
   window.dispatchEvent(new Event(WORKFLOW_UPDATED_EVENT));
 }
@@ -113,16 +130,14 @@ function readPropulsionModels() {
 
 export function readWorkflowSnapshot(): WorkflowSnapshot {
   const sessions = readSessions();
-  const activeSessionId = window.localStorage.getItem(WORKFLOW_STORAGE_KEYS.activeSessionId);
+  const activeSessionId = readString(WORKFLOW_STORAGE_KEYS.activeSessionId);
   const activity = readJson<WorkflowArtifact[]>(WORKFLOW_STORAGE_KEYS.activity, []);
   const propulsionModels = readPropulsionModels();
   const legacyLatest = readJson<PropulsionModelVersion | null>(
     WORKFLOW_STORAGE_KEYS.latestPropulsionModel,
     null,
   );
-  const activeModelVersionId = window.localStorage.getItem(
-    WORKFLOW_STORAGE_KEYS.activePropulsionModelId,
-  ) ?? legacyLatest?.id ?? propulsionModels[0]?.id ?? null;
+  const activeModelVersionId = readString(WORKFLOW_STORAGE_KEYS.activePropulsionModelId) ?? legacyLatest?.id ?? propulsionModels[0]?.id ?? null;
 
   return {
     sessions,
@@ -161,7 +176,7 @@ export function createExperimentSession(name: string): ExperimentSession | null 
   };
 
   if (!writeJson(WORKFLOW_STORAGE_KEYS.sessions, [session, ...paused])) return null;
-  window.localStorage.setItem(WORKFLOW_STORAGE_KEYS.activeSessionId, session.id);
+  writeString(WORKFLOW_STORAGE_KEYS.activeSessionId, session.id);
   notifyWorkflowUpdated();
   return session;
 }
@@ -182,7 +197,7 @@ export function activateExperimentSession(sessionId: string): boolean {
   });
 
   if (!writeJson(WORKFLOW_STORAGE_KEYS.sessions, next)) return false;
-  window.localStorage.setItem(WORKFLOW_STORAGE_KEYS.activeSessionId, sessionId);
+  writeString(WORKFLOW_STORAGE_KEYS.activeSessionId, sessionId);
   notifyWorkflowUpdated();
   return true;
 }
@@ -197,7 +212,7 @@ export function completeActiveExperimentSession(): boolean {
       : session
   ));
   if (!writeJson(WORKFLOW_STORAGE_KEYS.sessions, next)) return false;
-  window.localStorage.removeItem(WORKFLOW_STORAGE_KEYS.activeSessionId);
+  try { window.localStorage.removeItem(WORKFLOW_STORAGE_KEYS.activeSessionId); } catch { return false; }
   notifyWorkflowUpdated();
   return true;
 }
@@ -255,7 +270,7 @@ export function registerPropulsionModelVersion(model: PropulsionModelVersion): b
   const saved = writeJson(WORKFLOW_STORAGE_KEYS.propulsionModels, next);
   if (!saved) return false;
 
-  window.localStorage.setItem(WORKFLOW_STORAGE_KEYS.activePropulsionModelId, model.id);
+  writeString(WORKFLOW_STORAGE_KEYS.activePropulsionModelId, model.id);
   recordWorkflowArtifact(
     "identification",
     model.id,
