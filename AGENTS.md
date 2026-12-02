@@ -12,9 +12,13 @@
 - Keep the learning UI and numerical backend separated.
 - Product scope: build a coherent UAV-control knowledge and interactive-learning platform. Teaching clarity, mathematical explanation, connected concepts, and high-quality experiments take priority over hardware deployment.
 - Do not invent flight-test results. Label demo/synthetic data clearly.
+- Keep the ten-stage curriculum in `lib/learning-curriculum.ts` as the single source of truth; do not duplicate stage names/order in dashboard, navigation, or roadmap components.
+- Every learning page must show its position in the curriculum, prerequisites, stage output, and the next learning step.
+- Preserve the dependency order: mathematical language → system abstraction → physical model → dynamic response/linearization → identification → discretization → constrained optimization → linear MPC → NMPC → integrated simulation.
+- Explain the distinction between physical modelling and parameter identification, between identification and discretization, and between KKT conditions, QP problem structure, and numerical solvers.
 - Every equation added to the learning content must define all symbols, units, frames, and continuous/discrete domains.
 - Use standard stacked fractions and readable matrix layouts in KaTeX.
-- For each major topic include: problem, motivation, equation, step-by-step derivation, numeric example, engineering mapping, and conclusion.
+- For each major topic include: problem, prerequisites, motivation, equation, step-by-step derivation, numeric example, visual explanation, meaningful interactive experiment, limitations, stage output, and next-step handoff.
 - Preserve raw experiment data. Derived/preprocessed datasets get new IDs.
 - Every model version must record operating condition, sample time, data provenance, estimator, and validation metrics.
 - For MPC, record solver status, feasibility, runtime, constraint activity, and why a simulated step is accepted or stopped. Benchmark alternative solvers on the same model, discretization, objective, constraints, sample time, and horizon; report distributions and feasibility, not a single best runtime. Solver timing is for algorithm comparison, not target-hardware acceptance.
