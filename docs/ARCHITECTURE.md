@@ -112,3 +112,13 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Saving an ARX run or SIL session dispatches a same-tab registry event. Cross-tab changes are observed through the browser storage event.
 - A SIL record links directly to `/workspace?session=<id>`; the workspace loads that exact stored session and removes the query parameter after restoring the replay state.
 - The registry remains local-only. Cloud persistence and cross-device access require the separately provisioned Supabase schema and policies.
+
+## Dataset version registry and model provenance
+
+- `lib/dataset-registry.ts` stores immutable browser-local dataset versions. A version records normalized numeric arrays, source kind, role (calibration / validation / derived), sample period, original time origin, maximum motor speed, creation time, and SHA-256 content identity.
+- Imported bench CSV versions retain the exact original file text and a separate source-file SHA-256. Synthetic versions retain the generation configuration and random seed. Storage quota failures are surfaced instead of silently dropping the source data.
+- A crop operation creates a new derived version with its parent dataset ID and half-open control-interval range `[start, end)`. It preserves N command intervals and the corresponding N+1 measurement endpoints; the parent is never edited.
+- Calibration and holdout datasets have distinct roles. The registry rejects identical normalized data content across these roles, so a renamed or reformatted copy cannot be passed off as independent validation.
+- Propulsion model versions carry `datasetVersionIds`. Independent validation creates a child model version linked to both the frozen reference model and holdout dataset; the original model parameters remain immutable.
+- The `/datasets` route provides search, checksum inspection, preview, raw/normalized CSV and JSON export, derived crop creation, and deep links back to calibration or holdout loading in the identification lab.
+- Persistence remains browser-local. Supabase schema, authorization and cross-device synchronization remain a separate future step.
