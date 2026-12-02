@@ -8,7 +8,7 @@ from app.main import app
 client = TestClient(app)
 
 
-def make_motor_dataset(seed=42, noise_ratio=0.0):
+def make_motor_dataset(seed=42, noise_ratio=0.0, rpm_measurement_noise_ratio=None):
     rng = np.random.default_rng(seed)
     transitions = 400
     sample_time = 0.01
@@ -34,7 +34,7 @@ def make_motor_dataset(seed=42, noise_ratio=0.0):
             + rng.normal(0.0, noise_ratio * max_speed, size=4)
         )
     measured_speeds = np.clip(
-        true_speeds + rng.normal(0.0, noise_ratio * max_speed, true_speeds.shape),
+        true_speeds + rng.normal(0.0, (noise_ratio if rpm_measurement_noise_ratio is None else rpm_measurement_noise_ratio) * max_speed, true_speeds.shape),
         0.0,
         max_speed,
     )
@@ -139,3 +139,61 @@ def test_quadrotor_motor_identification_rejects_non_normalized_commands():
     response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
 
     assert response.status_code == 422
+
+
+
+def test_quadrotor_motor_iv_reduces_errors_in_variables_bias_with_noisy_rpm():
+    payload = make_motor_dataset(
+        noise_ratio=0.0005,
+        rpm_measurement_noise_ratio=0.03,
+    )
+    ols_response = client.post(
+        "/api/v1/identification/quadrotor-motors",
+        json=payload,
+    )
+    payload["estimator"] = "iv"
+    iv_response = client.post(
+        "/api/v1/identification/quadrotor-motors",
+        json=payload,
+    )
+
+    assert ols_response.status_code == 200
+    assert iv_response.status_code == 200
+    ols = ols_response.json()
+    iv = iv_response.json()
+    assert iv["estimator"] == "iv"
+    assert iv["iv_reliable"] is True
+    assert iv["iv_parameters"] is not None
+    assert iv["iv_instrument_strength"]["motor_time_constant_first_stage_f"] >= 10
+    assert iv["iv_instrument_strength"]["thrust_first_stage_f"] >= 10
+    assert iv["iv_instrument_strength"]["yaw_torque_first_stage_f"] >= 10
+
+    for parameter in (
+        "thrust_coefficient_n_per_rad_s2",
+        "torque_coefficient_nm_per_rad_s2",
+        "motor_time_constant_s",
+    ):
+        true_value = {
+            "thrust_coefficient_n_per_rad_s2": 8.5e-6,
+            "torque_coefficient_nm_per_rad_s2": 1.6e-7,
+            "motor_time_constant_s": 0.04,
+        }[parameter]
+        ols_error = abs(ols["ols_parameters"][parameter] / true_value - 1.0)
+        iv_error = abs(iv["iv_parameters"][parameter] / true_value - 1.0)
+        assert iv_error < ols_error
+        assert abs(iv[parameter] - iv["iv_parameters"][parameter]) < 1e-15
+
+
+def test_quadrotor_motor_identification_reports_iv_comparison_when_ols_selected():
+    payload = make_motor_dataset(noise_ratio=0.001)
+    response = client.post(
+        "/api/v1/identification/quadrotor-motors",
+        json=payload,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["estimator"] == "ols"
+    assert body["ols_parameters"]["thrust_coefficient_n_per_rad_s2"] == body["thrust_coefficient_n_per_rad_s2"]
+    assert body["iv_parameters"] is not None
+    assert body["iv_instrument_strength"]["burn_in_samples"] > 0
