@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, Database, FileSpreadsheet, RefreshCw, Scissors, Search } from "lucide-react";
 import {
+  createResampledDatasetVersion,
   createTrimmedDatasetVersion,
   DATASET_LIBRARY_CHANGED_EVENT,
   datasetToCsv,
@@ -46,6 +47,7 @@ export function DatasetRegistry() {
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [startSample, setStartSample] = useState("0");
   const [endSample, setEndSample] = useState("0");
+  const [targetSampleTime, setTargetSampleTime] = useState("0.02");
   const [transformNote, setTransformNote] = useState("剔除启动瞬态或无效采样区间");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -100,6 +102,7 @@ export function DatasetRegistry() {
     setSelectedId(version.id);
     setStartSample("0");
     setEndSample(String(version.intervalCount));
+    setTargetSampleTime(Math.min(0.1, version.sampleTime * 2).toFixed(5));
     setError("");
     setNotice("");
   }
@@ -133,6 +136,27 @@ export function DatasetRegistry() {
       setNotice("已创建不可覆盖的派生版本 " + derived.id + "；原始数据集 " + selected.id + " 保持不变。");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "派生数据集创建失败。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createResampledVersion() {
+    if (!selected) return;
+    const target = Number(targetSampleTime);
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const derived = await createResampledDatasetVersion(selected.id, target, transformNote);
+      setVersions(readDatasetVersions());
+      setSelectedId(derived.id);
+      setStartSample("0");
+      setEndSample(String(derived.intervalCount));
+      setTargetSampleTime(Math.min(0.1, derived.sampleTime * 2).toFixed(5));
+      setNotice("已创建重采样派生版本 " + derived.id + "。测量通道使用线性插值，电机指令按零阶保持；父版本保持不变。");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "重采样派生版本创建失败。");
     } finally {
       setBusy(false);
     }
@@ -211,7 +235,8 @@ export function DatasetRegistry() {
           </div>
           <div className="dataset-hash-block"><span>内容 SHA-256</span><code>{selected.contentHash}</code>{selected.sourceChecksum && <><span>原始文件 SHA-256</span><code>{selected.sourceChecksum}</code></>}</div>
           {selected.generationConfig && <p className="small-hint">生成配置：{Object.entries(selected.generationConfig).map(([key, value]) => key + "=" + value).join(" · ")}</p>}
-          {selected.transformation && <p className="small-hint">派生操作：样本区间 [{selected.transformation.startSample}, {selected.transformation.endSampleExclusive}) · {selected.transformation.note || "未填写说明"}</p>}
+          {selected.transformation?.type === "crop" && <p className="small-hint">派生操作：样本区间 [{selected.transformation.startSample}, {selected.transformation.endSampleExclusive}) · {selected.transformation.note || "未填写说明"}</p>}
+          {selected.transformation?.type === "resample" && <p className="small-hint">派生操作：Ts {selected.transformation.sourceSampleTime.toFixed(5)} s → {selected.transformation.targetSampleTime.toFixed(5)} s · 测量通道线性插值 / 指令零阶保持 · {selected.transformation.note || "未填写说明"}</p>}
           {selected.parentDatasetIds && <p className="small-hint">父数据集：{selected.parentDatasetIds.join("、")}</p>}
           <div className="dataset-preview-heading"><strong>数据预览</strong><span className="small-hint">前 {previewRows} 个测量点；命令序列比测量序列少一个采样间隔</span></div>
           <div className="table-wrap">
@@ -239,6 +264,17 @@ export function DatasetRegistry() {
                 <div className="lab-field"><label htmlFor="dataset-crop-note">派生说明</label><input id="dataset-crop-note" className="field-number" value={transformNote} onChange={(event) => setTransformNote(event.target.value)} /></div>
               </div>
               <button className="primary-button" onClick={createDerivedVersion} disabled={busy}><Scissors size={14} />{busy ? "创建派生版本…" : "创建不可覆盖的派生版本"}</button>
+            </section>
+          )}
+          {selected.role !== "validation" && (
+            <section className="dataset-transform-panel">
+              <div className="workbench-section-heading"><div><div className="eyebrow">TIME-BASE DERIVATION</div><h3>创建均匀降采样版本</h3></div><span className="tiny-tag">测量线性插值 / 指令 ZOH</span></div>
+              <p className="small-hint">仅支持从当前均匀采样数据降采样，不会凭空提高采样率。四路电机指令按零阶保持映射到新时间网格；转速、推力和扭矩按时间线性插值。不同采样率数据融合前仍需先统一时间基准。</p>
+              <div className="dataset-transform-controls">
+                <div className="lab-field"><label htmlFor="dataset-resample-ts">目标采样周期 Ts (s)</label><input id="dataset-resample-ts" className="field-number" type="number" min={selected.sampleTime + 0.000001} max={0.1} step={0.001} value={targetSampleTime} onChange={(event) => setTargetSampleTime(event.target.value)} /></div>
+                <div className="lab-field"><label htmlFor="dataset-resample-note">派生说明</label><input id="dataset-resample-note" className="field-number" value={transformNote} onChange={(event) => setTransformNote(event.target.value)} /></div>
+              </div>
+              <button className="primary-button" onClick={createResampledVersion} disabled={busy || selected.sampleTime >= 0.1}><RefreshCw size={14} />{busy ? "重采样中…" : "创建不可覆盖的降采样版本"}</button>
             </section>
           )}
           {error && <div className="error-message">{error}</div>}
