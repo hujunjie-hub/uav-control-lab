@@ -377,6 +377,7 @@ class QuadrotorNMPCResponse(BaseModel):
     objective: float | None
     warm_start_used: bool
     dynamics_max_residual: float
+    decision_bound_max_violation: float
     max_predicted_velocity_m_s: float
     peak_tilt_deg: float
     first_motor_commands: list[float] | None
