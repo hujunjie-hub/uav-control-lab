@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import type { Data, Layout } from "plotly.js";
+import { SimulationTimeline } from "@/components/simulation-timeline";
 import { Download, History, Play, RotateCcw, Save, UploadCloud } from "lucide-react";
 import {
   readClosedLoopSessions,
@@ -248,6 +249,7 @@ export function ClosedLoopWorkbench() {
   const [activeModel, setActiveModel] = useState<ActiveModel>(EMPTY_MODEL);
   const [identifiedSnapshot, setIdentifiedSnapshot] = useState<IdentifiedSnapshot | null>(null);
   const [samples, setSamples] = useState<ClosedLoopSample[]>([]);
+  const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
   const [sessions, setSessions] = useState<ClosedLoopSession[]>([]);
   const [lastSession, setLastSession] = useState<ClosedLoopSession | null>(null);
   const [currentState, setCurrentState] = useState<FlightState>(() => createInitialState(DEFAULT_PHYSICS));
@@ -275,6 +277,7 @@ export function ClosedLoopWorkbench() {
   function updatePhysics<K extends keyof ClosedLoopPhysicsModel>(key: K, value: ClosedLoopPhysicsModel[K]) {
     setPhysics((previous) => ({ ...previous, [key]: value }));
     setSamples([]);
+    setSelectedSampleIndex(0);
     setLastSession(null);
   }
 
@@ -463,6 +466,7 @@ export function ClosedLoopWorkbench() {
       };
 
       setSamples(runSamples);
+      setSelectedSampleIndex(0);
       setProgress(result.steps_completed);
       setLatestSolver(lastSample);
       setCurrentState(lastSample ? {
@@ -542,6 +546,7 @@ export function ClosedLoopWorkbench() {
     setConfiguration({ ...session.configuration });
     setActiveModel({ ...session.modelVersion });
     setSamples([...session.samples]);
+    setSelectedSampleIndex(0);
     const last = session.samples[session.samples.length - 1];
     if (last) {
       setCurrentState({
@@ -558,6 +563,32 @@ export function ClosedLoopWorkbench() {
     setError("");
   }
 
+  const activeSampleIndex = Math.min(Math.max(0, selectedSampleIndex), Math.max(0, samples.length - 1));
+  const playbackSample = samples[activeSampleIndex] ?? null;
+  const playbackState: FlightState = playbackSample ? {
+    position: [...playbackSample.position_ned_m],
+    velocity: [...playbackSample.velocity_ned_m_s],
+    attitude: [...playbackSample.attitude_euler_deg],
+    bodyRates: [...playbackSample.body_rates_rad_s],
+    motorSpeeds: [...playbackSample.motor_speed_rad_s],
+  } : currentState;
+  const playbackTime = playbackSample?.time_s ?? 0;
+  const playbackDistance = Math.hypot(
+    configuration.targetNorth - playbackState.position[0],
+    configuration.targetEast - playbackState.position[1],
+    configuration.targetDown - playbackState.position[2],
+  );
+  const playbackSolver = playbackSample ?? latestSolver;
+  const timeCursor = [{
+    type: "line" as const,
+    xref: "x" as const,
+    yref: "paper" as const,
+    x0: playbackTime,
+    x1: playbackTime,
+    y0: 0,
+    y1: 1,
+    line: { color: "#f0c36d", width: 1.5, dash: "dot" as const },
+  }];
   const trajectoryData: Data[] = samples.length > 0 ? [
     {
       type: "scatter3d",
@@ -578,13 +609,37 @@ export function ClosedLoopWorkbench() {
       z: [configuration.targetDown],
       marker: { size: 6, symbol: "diamond" },
     },
+    ...(playbackSample ? [{
+      type: "scatter3d" as const,
+      mode: "markers" as const,
+      name: "时间轴选中状态",
+      x: [playbackState.position[0]],
+      y: [playbackState.position[1]],
+      z: [playbackState.position[2]],
+      marker: { color: "#f0c36d", size: 7, line: { color: "#fff0c7", width: 1 } },
+    }] : []),
   ] : [];
   const positionData: Data[] = [
     { type: "scatter", mode: "lines", name: "北向 N", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.position_ned_m[0])] },
     { type: "scatter", mode: "lines", name: "东向 E", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.position_ned_m[1])] },
     { type: "scatter", mode: "lines", name: "地向 D", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.position_ned_m[2])] },
     { type: "scatter", mode: "lines", name: "测量北向 N（含噪声）", x: [0, ...samples.map((sample) => sample.time_s)], y: [0, ...samples.map((sample) => sample.measured_position_ned_m[0])], line: { dash: "dot" } },
+    ...(playbackSample ? [{ type: "scatter" as const, mode: "markers" as const, name: "当前采样点", x: [playbackTime], y: [playbackState.position[0]], marker: { color: "#f0c36d", size: 9 } }] : []),
   ];
+  const velocityData: Data[] = [0, 1, 2].map((axis) => ({
+    type: "scatter",
+    mode: "lines",
+    name: ["北向速度", "东向速度", "地向速度"][axis],
+    x: [0, ...samples.map((sample) => sample.time_s)],
+    y: [0, ...samples.map((sample) => sample.velocity_ned_m_s[axis])],
+  }));
+  const attitudeData: Data[] = [0, 1, 2].map((axis) => ({
+    type: "scatter",
+    mode: "lines",
+    name: ["Roll", "Pitch", "Yaw"][axis],
+    x: [0, ...samples.map((sample) => sample.time_s)],
+    y: [0, ...samples.map((sample) => sample.attitude_euler_deg[axis])],
+  }));
   const motorData: Data[] = [0, 1, 2, 3].map((motor) => ({
     type: "scatter",
     mode: "lines",
@@ -603,18 +658,18 @@ export function ClosedLoopWorkbench() {
       type: "scatter3d",
       mode: "lines",
       name: "目标误差向量",
-      x: [currentState.position[0], configuration.targetNorth],
-      y: [currentState.position[1], configuration.targetEast],
-      z: [currentState.position[2], configuration.targetDown],
+      x: [playbackState.position[0], configuration.targetNorth],
+      y: [playbackState.position[1], configuration.targetEast],
+      z: [playbackState.position[2], configuration.targetDown],
       line: { color: "#e9b96e", width: 5, dash: "dash" },
     },
     {
       type: "scatter3d",
       mode: "text+markers",
       name: "当前被控对象",
-      x: [currentState.position[0]],
-      y: [currentState.position[1]],
-      z: [currentState.position[2]],
+      x: [playbackState.position[0]],
+      y: [playbackState.position[1]],
+      z: [playbackState.position[2]],
       text: ["当前状态"],
       textposition: "top center",
       marker: { color: "#7db5ed", size: 6 },
@@ -715,15 +770,28 @@ export function ClosedLoopWorkbench() {
 
         <div className="result-panel closed-loop-state-panel">
           <div className="result-title">被控模型当前状态 / SIL</div>
+          {samples.length > 0 && (
+            <SimulationTimeline
+              title="拖动 SIL 时间轴，联动查看同一控制周期"
+              index={activeSampleIndex}
+              maxIndex={samples.length - 1}
+              currentTime={playbackTime}
+              endTime={latestTime}
+              startLabel="第 1 个控制周期"
+              endLabel={`第 ${samples.length} 个控制周期`}
+              detail="同一游标同步更新三维位置、位置/速度/姿态曲线、电机指令和求解器诊断"
+              onChange={setSelectedSampleIndex}
+            />
+          )}
           <div className="quad-nmpc-current-state">
-            <div><span>北向位置 N</span><b>{currentState.position[0].toFixed(3)} m</b></div>
-            <div><span>东向位置 E</span><b>{currentState.position[1].toFixed(3)} m</b></div>
-            <div><span>地向位置 D</span><b>{currentState.position[2].toFixed(3)} m</b></div>
-            <div><span>距离目标</span><b>{finalDistance.toFixed(3)} m</b></div>
-            <div><span>速度模长</span><b>{Math.hypot(...currentState.velocity).toFixed(3)} m/s</b></div>
-            <div><span>仿真时间</span><b>{latestTime.toFixed(3)} s</b></div>
-            <div><span>当前 Roll / Pitch</span><b>{currentState.attitude[0].toFixed(2)}° / {currentState.attitude[1].toFixed(2)}°</b></div>
-            <div><span>控制周期</span><b>{samples.length}</b></div>
+            <div><span>北向位置 N</span><b>{playbackState.position[0].toFixed(3)} m</b></div>
+            <div><span>东向位置 E</span><b>{playbackState.position[1].toFixed(3)} m</b></div>
+            <div><span>地向位置 D</span><b>{playbackState.position[2].toFixed(3)} m</b></div>
+            <div><span>距离目标</span><b>{playbackDistance.toFixed(3)} m</b></div>
+            <div><span>速度模长</span><b>{Math.hypot(...playbackState.velocity).toFixed(3)} m/s</b></div>
+            <div><span>仿真时间</span><b>{playbackTime.toFixed(3)} s</b></div>
+            <div><span>当前 Roll / Pitch</span><b>{playbackState.attitude[0].toFixed(2)}° / {playbackState.attitude[1].toFixed(2)}°</b></div>
+            <div><span>控制周期</span><b>{playbackSample?.step ?? 0}</b></div>
           </div>
           <section className="closed-loop-live-target">
             <div className="chart-card-heading"><strong>当前状态与参考目标 · 实时几何预览</strong><span>拖动目标坐标即时更新</span></div>
@@ -752,22 +820,22 @@ export function ClosedLoopWorkbench() {
             </div>
             <p className="small-hint">这是参考几何预览，不是闭环仿真结果。修改目标时图形立即更新；真实轨迹、扰动和求解器诊断只在运行 SIL 后产生。</p>
           </section>
-          {latestSolver && (
+          {playbackSolver && (
             <>
               <div className="closed-loop-solver-grid">
                 <div><span>求解器</span><b>预定义 SLSQP / SQP</b></div>
-                <div><span>最近一次状态</span><b>{latestSolver.solver_status}</b></div>
-                <div><span>最近一次耗时</span><b>{latestSolver.solver_time_ms.toFixed(2)} ms</b></div>
-                <div><span>控制授权</span><b>{latestSolver.control_authorized ? "已授权" : "未授权"}</b></div>
-                <div><span>动力学约束残差</span><b>{latestSolver.dynamics_max_residual.toExponential(2)}</b></div>
-                <div><span>决策边界最大违规</span><b>{latestSolver.decision_bound_max_violation.toExponential(2)}</b></div>
+                <div><span>最近一次状态</span><b>{playbackSolver.solver_status}</b></div>
+                <div><span>最近一次耗时</span><b>{playbackSolver.solver_time_ms.toFixed(2)} ms</b></div>
+                <div><span>控制授权</span><b>{playbackSolver.control_authorized ? "已授权" : "未授权"}</b></div>
+                <div><span>动力学约束残差</span><b>{playbackSolver.dynamics_max_residual.toExponential(2)}</b></div>
+                <div><span>决策边界最大违规</span><b>{playbackSolver.decision_bound_max_violation.toExponential(2)}</b></div>
               </div>
               <div className="quad-nmpc-motors">
-                {latestSolver.motor_commands ? latestSolver.motor_commands.map((command, index) => (
+                {playbackSolver.motor_commands ? playbackSolver.motor_commands.map((command, index) => (
                   <div key={index}><span>M{index + 1} 电机指令</span><b>{command.toFixed(4)}</b></div>
                 )) : <p className="small-hint">求解器未授权控制量，本周期没有向被控模型施加电机指令。</p>}
               </div>
-              <p className="small-hint">活跃约束：{latestSolver.active_constraints.length ? latestSolver.active_constraints.join("、") : "当前无活跃约束"}</p>
+              <p className="small-hint">活跃约束：{playbackSolver.active_constraints.length ? playbackSolver.active_constraints.join("、") : "当前无活跃约束"}</p>
             </>
           )}
         </div>
@@ -797,11 +865,19 @@ export function ClosedLoopWorkbench() {
         </section>
         <section className="chart-card">
           <div className="chart-card-heading"><strong>位置闭环响应</strong><span>N / E / D · m</span></div>
-          <Plot data={positionData} layout={{ ...BASE_LAYOUT, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "位置 (m)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+          <Plot data={positionData} layout={{ ...BASE_LAYOUT, shapes: timeCursor, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "位置 (m)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+        </section>
+        <section className="chart-card">
+          <div className="chart-card-heading"><strong>速度闭环响应</strong><span>N / E / D · m/s</span></div>
+          <Plot data={velocityData} layout={{ ...BASE_LAYOUT, shapes: timeCursor, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "速度 (m/s)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+        </section>
+        <section className="chart-card">
+          <div className="chart-card-heading"><strong>姿态角响应</strong><span>Roll / Pitch / Yaw · deg</span></div>
+          <Plot data={attitudeData} layout={{ ...BASE_LAYOUT, shapes: timeCursor, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "角度 (°)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
         </section>
         <section className="chart-card">
           <div className="chart-card-heading"><strong>四电机控制指令</strong><span>归一化 · 0–1</span></div>
-          <Plot data={motorData} layout={{ ...BASE_LAYOUT, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "电机指令" }, range: [0, 1] } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+          <Plot data={motorData} layout={{ ...BASE_LAYOUT, shapes: timeCursor, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "电机指令" }, range: [0, 1] } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
         </section>
       </div>
 

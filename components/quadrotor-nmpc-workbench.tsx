@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Data, Layout } from "plotly.js";
+import { SimulationTimeline } from "@/components/simulation-timeline";
 import { Activity, Download, Play, RotateCcw, StepForward } from "lucide-react";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
@@ -323,6 +324,7 @@ export function QuadrotorNMPCWorkbench() {
   const [warmStart, setWarmStart] = useState<number[][] | null>(null);
   const [enforceSampleDeadline, setEnforceSampleDeadline] = useState(false);
   const [result, setResult] = useState<NMPCResponse | null>(null);
+  const [predictionIndex, setPredictionIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -762,6 +764,22 @@ export function QuadrotorNMPCWorkbench() {
     setEnforceSampleDeadline(false);
   }
 
+  const predictionMaxIndex = result
+    ? Math.max(0, Math.min(
+      result.predicted_positions_ned_m.length,
+      result.predicted_velocities_ned_m_s.length,
+      result.predicted_attitude_euler_deg.length,
+      result.predicted_motor_speeds_rad_s.length,
+      result.control_sequence.length,
+    ) - 1)
+    : 0;
+  const activePredictionIndex = Math.min(predictionMaxIndex, predictionIndex);
+  const selectedPredictionPosition = result?.predicted_positions_ned_m[activePredictionIndex];
+  const selectedPredictionVelocity = result?.predicted_velocities_ned_m_s[activePredictionIndex];
+  const selectedPredictionAttitude = result?.predicted_attitude_euler_deg[activePredictionIndex];
+  const selectedPredictionMotorSpeed = result?.predicted_motor_speeds_rad_s[activePredictionIndex];
+  const selectedPredictionControl = result?.control_sequence[activePredictionIndex];
+  const predictionTime = (activePredictionIndex + 1) * config.sampleTime;
   const trajectoryData: Data[] = result ? [
     {
       type: "scatter3d",
@@ -773,6 +791,15 @@ export function QuadrotorNMPCWorkbench() {
       line: { width: 4 },
       marker: { size: 3 },
     },
+    ...(selectedPredictionPosition ? [{
+      type: "scatter3d" as const,
+      mode: "markers" as const,
+      name: "当前选中预测节点",
+      x: [selectedPredictionPosition[0]],
+      y: [selectedPredictionPosition[1]],
+      z: [selectedPredictionPosition[2]],
+      marker: { color: "#f0c36d", size: 8, line: { color: "#fff0c7", width: 1 } },
+    }] : []),
     {
       type: "scatter3d",
       mode: "markers",
@@ -1417,6 +1444,27 @@ export function QuadrotorNMPCWorkbench() {
             <div><div className="eyebrow">MULTIPLE-SHOOTING PREDICTION</div><h3>预测轨迹与状态</h3></div>
             <span className="tiny-tag">{config.horizon} steps · {config.sampleTime.toFixed(3)} s</span>
           </div>
+          <SimulationTimeline
+            title="拖动 NMPC 预测时域，定位每个状态节点与控制量"
+            index={activePredictionIndex}
+            maxIndex={predictionMaxIndex}
+            currentTime={predictionTime}
+            endTime={result.predicted_positions_ned_m.length * config.sampleTime}
+            startLabel="预测节点 1"
+            endLabel={`预测节点 ${result.predicted_positions_ned_m.length}`}
+            detail="黄色标记定位当前 x[k+1]；下方同时显示该节点状态、转速和产生它的控制输入"
+            onChange={setPredictionIndex}
+          />
+          {selectedPredictionPosition && selectedPredictionVelocity && selectedPredictionAttitude && selectedPredictionMotorSpeed && selectedPredictionControl && (
+            <div className="simulation-scrub-readouts">
+              <div><span>预测节点</span><b>x[{activePredictionIndex + 1}] · {predictionTime.toFixed(3)} s</b></div>
+              <div><span>预测位置 N / E / D</span><b>{selectedPredictionPosition.map((value) => value.toFixed(3)).join(" / ")} m</b></div>
+              <div><span>预测速度 N / E / D</span><b>{selectedPredictionVelocity.map((value) => value.toFixed(3)).join(" / ")} m/s</b></div>
+              <div><span>预测姿态 Roll / Pitch / Yaw</span><b>{selectedPredictionAttitude.map((value) => value.toFixed(2)).join(" / ")}°</b></div>
+              <div><span>预测电机转速 M1–M4</span><b>{selectedPredictionMotorSpeed.map((value) => value.toFixed(1)).join(" / ")} rad/s</b></div>
+              <div><span>对应控制输入 u[{activePredictionIndex}]</span><b>{selectedPredictionControl.map((value) => (value * 100).toFixed(1)).join(" / ")}%</b></div>
+            </div>
+          )}
           <div className="quad-nmpc-chart-grid">
             <section className="chart-card">
               <div className="chart-card-heading"><strong>三维预测轨迹</strong><span>NED · m</span></div>

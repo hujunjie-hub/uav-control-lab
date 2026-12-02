@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
+import { SimulationTimeline } from "@/components/simulation-timeline";
 import type { Data, Layout } from "plotly.js";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
@@ -100,21 +101,16 @@ export function QuadrotorCharts({ trace }: { trace: QuadrotorSample[] }) {
   return (
     <>
     <div className="quadrotor-playback panel">
-      <div className="quadrotor-playback-heading">
-        <div><span className="eyebrow">SYNCHRONIZED PLAYBACK</span><strong>拖动时间轴，联动查看同一时刻的状态</strong></div>
-        <output>{selectedTime.toFixed(3)} s</output>
-      </div>
-      <input
-        aria-label="仿真时间进度"
-        type="range"
-        min={0}
-        max={Math.max(0, trace.length - 1)}
-        step={1}
-        value={activeIndex}
-        onChange={(event) => setSelectedIndex(Number(event.target.value))}
-        disabled={trace.length < 2}
+      <SimulationTimeline
+        title="拖动时间轴，联动查看同一时刻的状态"
+        index={activeIndex}
+        maxIndex={trace.length - 1}
+        currentTime={selectedTime}
+        endTime={trace[trace.length - 1]?.time_s ?? 0}
+        startLabel="首个采样点"
+        endLabel="末尾采样点"
+        onChange={setSelectedIndex}
       />
-      <div className="quadrotor-playback-range"><span>0.000 s</span><span>{trace[trace.length - 1]?.time_s.toFixed(3) ?? "0.000"} s</span></div>
       {selected && (
         <div className="quadrotor-playback-readouts">
           <div><span>位置 N / E / D</span><strong>{selected.position_ned_m.map((v) => v.toFixed(2)).join(" / ")} m</strong></div>

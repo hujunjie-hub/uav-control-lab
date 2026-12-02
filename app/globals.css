@@ -735,3 +735,23 @@ input[type=range]:focus-visible{outline:2px solid #8bd9cc;outline-offset:5px}
 .quadrotor-playback-readouts strong{display:block;color:#e4e8eb;font:11px var(--mono);overflow-wrap:anywhere}
 .quadrotor-playback-note{margin:10px 0 0;color:#a0a8af;font-size:10px;line-height:1.6}
 @media(max-width:760px){.quadrotor-playback-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.quadrotor-playback{padding:13px}}
+
+
+/* Shared time scrubber and selected-sample readouts */
+.simulation-timeline{display:grid;gap:8px;margin:12px 0 14px;padding:12px 14px;border:1px solid #41484e;border-radius:10px;background:#191d20}
+.simulation-timeline-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.simulation-timeline-heading>div{display:grid;gap:3px;min-width:0}
+.simulation-timeline-heading strong{color:#e4e8eb;font-size:11px;line-height:1.5}
+.simulation-timeline-heading small{color:#a2adb6;font-size:9px;line-height:1.5}
+.simulation-timeline-heading output{flex:0 0 auto;color:#f0c36d;font:600 15px var(--mono);white-space:nowrap}
+.simulation-timeline>input[type=range]{width:100%;margin:0}
+.simulation-timeline-range{display:flex;justify-content:space-between;gap:10px;color:#a0aab2;font:9px var(--mono)}
+.simulation-timeline>input[type=range]:disabled{opacity:.45;cursor:not-allowed}
+.simulation-scrub-readouts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:8px 0 14px}
+.simulation-scrub-readouts>div{display:grid;gap:5px;min-width:0;padding:9px 10px;border:1px solid #3b4248;border-radius:7px;background:#191d20}
+.simulation-scrub-readouts span{color:#a0aab2;font-size:9px;line-height:1.4}
+.simulation-scrub-readouts b{color:#e4e8eb;font:10px/1.5 var(--mono);overflow-wrap:anywhere}
+.quadrotor-playback>.simulation-timeline{margin:0 0 10px;padding:0;border:0;background:transparent}
+.quadrotor-playback>.simulation-timeline .eyebrow{font-size:8px}
+@media(max-width:760px){.simulation-scrub-readouts{grid-template-columns:repeat(2,minmax(0,1fr))}.simulation-timeline{padding:10px}}
+@media(max-width:480px){.simulation-timeline-heading{align-items:flex-start;flex-direction:column}.simulation-timeline-heading output{font-size:13px}}

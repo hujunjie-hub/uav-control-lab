@@ -53,3 +53,10 @@
 - Backend QP previews may be debounced; stale responses must be discarded when parameters change.
 - Expensive nonlinear SQP, full RK4 trajectories, identification API runs, and multi-step SIL remain explicit actions. Clearly distinguish previews from solver results and integrated trajectories.
 - Every visualization must label axes, units, coordinate frames, assumptions, and omitted dynamics. A slider is incomplete if only its displayed number changes.
+
+
+## Synchronized simulation playback
+- Reuse components/simulation-timeline.tsx for time/sample/prediction scrubbing.
+- One selected index must update all related 2D cursor lines, 3D selected-state markers, and numeric readouts.
+- Keep control and state timestamps distinct where the model requires it (e.g. u[k] at kTs produces x[k+1] at (k+1)Ts).
+- Scrubbing is read-only inspection; it must not execute a control, rerun an expensive solver, or change the simulated plant state.

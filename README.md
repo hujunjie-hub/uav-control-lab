@@ -154,3 +154,7 @@ Supabase 项目尚未创建。数据库 schema、认证策略和 RLS 将在确�
 - Quadrotor physics: live motor layout, per-motor thrust, total thrust, body torque, thrust-to-weight ratio, and initial NED acceleration; full RK4 remains explicit.
 - MPC/NMPC/SIL: parameter-to-prediction links and target geometry previews; nonlinear solves and closed-loop runs remain explicit.
 - See [INTERACTIVE_SIMULATION_DESIGN.md](docs/INTERACTIVE_SIMULATION_DESIGN.md).
+
+
+## Synchronized simulation playback
+A shared time cursor links six-DOF, closed-loop SIL, identification, discretization, linear MPC, and NMPC prediction views. Scrubbing updates related plots, 3D markers, and exact-sample readouts without rerunning solvers or applying control.

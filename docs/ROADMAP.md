@@ -222,7 +222,7 @@
 - [x] Synchronize the selected timestamp across the 3D trajectory marker and attitude, motor-speed, and thrust plots.
 - [x] Keep the playback cursor separate from model parameters: scrubbing never reruns or mutates the physical simulation.
 
-**Scope:** this increment covers the standalone six-DOF physical-model workbench. The same interaction pattern still needs to be propagated to closed-loop SIL, identification, and discretization/MPC teaching views where a shared time cursor materially helps compare signals.
+**Scope:** the standalone six-DOF playback is the reference implementation. Phase 7 now propagates the shared time cursor to closed-loop SIL, identification, discretization, linear MPC, and quadrotor NMPC so one selected sample or prediction node updates its related plots and readouts.
 
 ## Phase 6 — Advanced integrated simulation and teaching scenarios
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.
@@ -248,5 +248,6 @@ A module is complete only when the learner can explain the underlying idea, foll
 - [x] Live ZOH/RK4 comparison and identification preview.
 - [x] Debounced linear MPC QP preview.
 - [x] Quadrotor motor/thrust/torque/acceleration preview and NMPC/SIL target geometry.
+- [x] Shared time scrubber with synchronized markers/readouts in six-DOF, closed-loop SIL, identification, discretization, linear MPC, and NMPC prediction views.
 - [ ] Audit remaining chart workbenches for missing intermediate-state visualization and explanatory callouts.
 - [ ] Add browser interaction and visual regression tests for slider-to-formula/plot links, reset, and stale solver invalidation.

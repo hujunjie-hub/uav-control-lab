@@ -29,3 +29,11 @@ Every simulation teaches causality: changing one parameter visibly updates all d
 - Reset restores the baseline and recomputes.
 - Plots remain responsive on desktop and mobile.
 - Failure/infeasibility is visible and never treated as an authorized control.
+
+
+## Shared timeline interaction
+- Use one selected index to drive every chart that describes the same time sample or prediction node.
+- Show the selected time/index and engineering readouts at that exact sample; use a shared cursor line on 2D plots and a selected marker on 3D trajectories.
+- Keep input and resulting state timing explicit: for identification, u[k] is applied at kTs and y[k+1] is observed at (k+1)Ts; for MPC/NMPC, show the control u[k] alongside the resulting predicted state x[k+1].
+- Scrubbing is inspection only. It must not re-run solvers, mutate the physical model, or authorize a control output.
+- Coverage: six-DOF physics, closed-loop SIL, system identification, ZOH/RK4, linear MPC, and quadrotor NMPC prediction.
