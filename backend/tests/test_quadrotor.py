@@ -1,0 +1,91 @@
+import math
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def default_payload():
+    hover_command = math.sqrt(1.5 * 9.80665 / (4 * 8.5e-6)) / 900.0
+    return {
+        "mass_kg": 1.5,
+        "arm_length_m": 0.23,
+        "inertia_kg_m2": [0.029, 0.029, 0.055],
+        "thrust_coefficient_n_per_rad_s2": 8.5e-6,
+        "torque_coefficient_nm_per_rad_s2": 1.6e-7,
+        "max_motor_speed_rad_s": 900.0,
+        "motor_time_constant_s": 0.04,
+        "linear_drag_n_s_per_m": 0.12,
+        "angular_damping_nm_s_per_rad": 0.002,
+        "sample_time_s": 0.01,
+        "duration_s": 2.0,
+        "motor_commands": [hover_command] * 4,
+    }
+
+
+def test_quadrotor_hover_is_equilibrium_with_hover_motor_command():
+    response = client.post("/api/v1/quadrotor/simulate", json=default_payload())
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "completed"
+    assert body["integration_method"] == "RK4"
+    assert body["coordinate_convention"] == "NED world / FRD body"
+    assert body["hover_feasible"] is True
+    assert abs(body["thrust_to_weight_ratio"] - 1.0) > 0.0
+    assert len(body["trace"]) == 201
+    assert body["integration_steps"] == 200
+    assert max(abs(value) for value in body["final_position_ned_m"]) < 1e-8
+    assert max(abs(value) for value in body["final_velocity_ned_m_s"]) < 1e-8
+    assert max(abs(value) for value in body["final_attitude_euler_deg"]) < 1e-8
+
+
+def test_x_layout_motor_differential_produces_expected_roll_direction():
+    payload = default_payload()
+    payload["duration_s"] = 0.5
+    hover = payload["motor_commands"][0]
+    payload["motor_commands"] = [min(1.0, hover + 0.05), min(1.0, hover + 0.05),
+                                 max(0.0, hover - 0.05), max(0.0, hover - 0.05)]
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "completed"
+    assert body["final_attitude_euler_deg"][0] < -0.1
+    assert body["peak_tilt_deg"] > 0.1
+
+
+def test_initial_pitch_rotates_body_thrust_into_negative_north_acceleration():
+    payload = default_payload()
+    payload["duration_s"] = 0.5
+    payload["initial_euler_deg"] = [0.0, 10.0, 0.0]
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 200
+    assert response.json()["final_position_ned_m"][0] < 0.0
+
+
+def test_quadrotor_rejects_motor_commands_outside_normalized_range():
+    payload = default_payload()
+    payload["motor_commands"] = [0.7, 0.7, 1.1, 0.7]
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_quadrotor_reports_when_maximum_thrust_cannot_hover():
+    payload = default_payload()
+    payload["mass_kg"] = 10.0
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["hover_feasible"] is False
+    assert body["hover_motor_command"] > 1.0
+    assert body["thrust_to_weight_ratio"] < 1.0
