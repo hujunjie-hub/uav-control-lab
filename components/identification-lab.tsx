@@ -143,6 +143,8 @@ export function IdentificationLab() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  // Browser-local history is restored after hydration to avoid server/client markup mismatch.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -159,6 +161,7 @@ export function IdentificationLab() {
       setHistoryLoaded(true);
     }
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (historyLoaded) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
