@@ -97,3 +97,10 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Each closed-loop session snapshots the active model identity and lineage; later model changes do not rewrite past experiment sessions.
 - The experiment timeline selects a stored sample index and synchronizes displayed state, solver diagnostics, selected point in the 3D path, and selected time markers in response charts. It replays recorded samples and does not rerun the solver.
 - Model versions and SIL sessions remain browser-local. Cross-device synchronization and multi-user concurrency require a separately provisioned persistence service.
+
+## Cross-session SIL comparison
+
+- The closed-loop workspace compares two saved sessions by elapsed time from each run's own start, not by sample index.
+- Position, four motor-command channels, and NMPC solver latency are overlaid on shared time axes. Sessions with different sample periods retain their original sample timestamps; the comparison does not invent interpolated measurements.
+- The metric table compares final target error, mean and P95 solver latency, solver failures, maximum dynamics residual, and maximum decision-bound violation.
+- This is a comparison of recorded SIL runs, not a statistical validation report or evidence of real-flight performance.
