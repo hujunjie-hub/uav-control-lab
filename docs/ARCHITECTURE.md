@@ -2,7 +2,7 @@
 
 ## Goal
 
-A source-controlled teaching and interactive-experiment platform that connects quadrotor system identification, physical modelling, discretization, numerical optimization, linear MPC/NMPC, and six-degree-of-freedom simulation into one coherent learning path.
+A source-controlled teaching and interactive-experiment platform that connects mathematical foundations, system abstraction, quadrotor physical modelling, dynamic response, system identification, discretization, constrained optimization, linear MPC/NMPC, and closed-loop simulation into one coherent learning path.
 
 ## Runtime boundaries
 
