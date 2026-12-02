@@ -574,11 +574,15 @@ def run_quadrotor_sil_rollout(
                 measured_position_ned_m=measured_state[0:3].tolist(),
                 actual_velocity_ned_m_s=plant_state[3:6].tolist(),
                 actual_attitude_euler_deg=_euler_from_quaternion(plant_state[6:10]),
+                actual_body_rates_rad_s=plant_state[10:13].tolist(),
                 actual_motor_speeds_rad_s=plant_state[13:17].tolist(),
                 first_motor_commands=None,
                 solver_status=f"request_rejected_{error.status_code}",
                 solver_time_ms=elapsed_ms,
+                objective=None,
                 dynamics_max_residual=0.0,
+                decision_bound_max_violation=0.0,
+                active_constraints=[],
                 control_authorized=False,
             ))
             break
@@ -593,11 +597,15 @@ def run_quadrotor_sil_rollout(
                 measured_position_ned_m=measured_state[0:3].tolist(),
                 actual_velocity_ned_m_s=plant_state[3:6].tolist(),
                 actual_attitude_euler_deg=_euler_from_quaternion(plant_state[6:10]),
+                actual_body_rates_rad_s=plant_state[10:13].tolist(),
                 actual_motor_speeds_rad_s=plant_state[13:17].tolist(),
                 first_motor_commands=None,
                 solver_status=result.status,
                 solver_time_ms=result.solver_time_ms,
+                objective=result.objective,
                 dynamics_max_residual=result.dynamics_max_residual,
+                decision_bound_max_violation=result.decision_bound_max_violation,
+                active_constraints=result.active_constraints,
                 control_authorized=False,
             ))
             break
@@ -616,11 +624,15 @@ def run_quadrotor_sil_rollout(
             measured_position_ned_m=measured_state[0:3].tolist(),
             actual_velocity_ned_m_s=plant_state[3:6].tolist(),
             actual_attitude_euler_deg=_euler_from_quaternion(plant_state[6:10]),
+            actual_body_rates_rad_s=plant_state[10:13].tolist(),
             actual_motor_speeds_rad_s=plant_state[13:17].tolist(),
             first_motor_commands=result.first_motor_commands,
             solver_status=result.status,
             solver_time_ms=result.solver_time_ms,
+            objective=result.objective,
             dynamics_max_residual=result.dynamics_max_residual,
+            decision_bound_max_violation=result.decision_bound_max_violation,
+            active_constraints=result.active_constraints,
             control_authorized=True,
         ))
 
