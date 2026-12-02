@@ -83,3 +83,89 @@ class LinearMPCResponse(BaseModel):
     max_predicted_velocity: float
     active_constraints: list[str]
     message: str
+
+
+class QuadrotorSimulationRequest(BaseModel):
+    mass_kg: float = Field(default=1.5, gt=0.2, le=20)
+    arm_length_m: float = Field(default=0.23, gt=0.05, le=0.8)
+    inertia_kg_m2: list[float] = Field(default_factory=lambda: [0.029, 0.029, 0.055], min_length=3, max_length=3)
+    thrust_coefficient_n_per_rad_s2: float = Field(default=8.5e-6, gt=0, le=1e-3)
+    torque_coefficient_nm_per_rad_s2: float = Field(default=1.6e-7, gt=0, le=1e-3)
+    max_motor_speed_rad_s: float = Field(default=900.0, gt=100, le=3000)
+    motor_time_constant_s: float = Field(default=0.04, gt=0.001, le=1)
+    linear_drag_n_s_per_m: float = Field(default=0.12, ge=0, le=10)
+    angular_damping_nm_s_per_rad: float = Field(default=0.002, ge=0, le=1)
+    sample_time_s: float = Field(default=0.01, gt=0, le=0.02)
+    duration_s: float = Field(default=4.0, gt=0, le=10)
+    motor_commands: list[float] = Field(default_factory=lambda: [0.731, 0.731, 0.731, 0.731], min_length=4, max_length=4)
+    initial_position_ned_m: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    initial_velocity_ned_m_s: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    initial_euler_deg: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    initial_body_rates_rad_s: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+
+    @model_validator(mode="after")
+    def validate_physical_parameters(self):
+        vectors = [
+            self.inertia_kg_m2,
+            self.motor_commands,
+            self.initial_position_ned_m,
+            self.initial_velocity_ned_m_s,
+            self.initial_euler_deg,
+            self.initial_body_rates_rad_s,
+        ]
+        scalars = [
+            self.mass_kg,
+            self.arm_length_m,
+            self.thrust_coefficient_n_per_rad_s2,
+            self.torque_coefficient_nm_per_rad_s2,
+            self.max_motor_speed_rad_s,
+            self.motor_time_constant_s,
+            self.linear_drag_n_s_per_m,
+            self.angular_damping_nm_s_per_rad,
+            self.sample_time_s,
+            self.duration_s,
+        ]
+        if not all(np.isfinite(value) for value in scalars):
+            raise ValueError("all physical parameters must be finite")
+        if any(not np.isfinite(value) for vector in vectors for value in vector):
+            raise ValueError("all vector values must be finite")
+        if any(value <= 0 for value in self.inertia_kg_m2):
+            raise ValueError("all principal moments of inertia must be positive")
+        if any(value < 0 or value > 1 for value in self.motor_commands):
+            raise ValueError("motor commands must be between 0 and 1")
+        if self.duration_s / self.sample_time_s > 5000:
+            raise ValueError("duration / sample_time must not exceed 5000 integration steps")
+        return self
+
+
+class QuadrotorSample(BaseModel):
+    time_s: float
+    position_ned_m: list[float]
+    velocity_ned_m_s: list[float]
+    attitude_euler_deg: list[float]
+    body_rates_rad_s: list[float]
+    motor_speed_rad_s: list[float]
+    motor_thrust_n: list[float]
+    total_thrust_n: float
+    body_torque_nm: list[float]
+
+
+class QuadrotorSimulationResponse(BaseModel):
+    status: str
+    integration_method: str
+    coordinate_convention: str
+    integration_steps: int
+    duration_s: float
+    sample_time_s: float
+    hover_motor_command: float
+    hover_feasible: bool
+    thrust_to_weight_ratio: float
+    peak_speed_m_s: float
+    peak_tilt_deg: float
+    final_position_ned_m: list[float]
+    final_velocity_ned_m_s: list[float]
+    final_attitude_euler_deg: list[float]
+    final_body_rates_rad_s: list[float]
+    trace: list[QuadrotorSample]
+    assumptions: list[str]
+    message: str
