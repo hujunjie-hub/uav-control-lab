@@ -12,7 +12,7 @@
 - Keep the learning UI and numerical backend separated.
 - Product scope: build a coherent UAV-control knowledge and interactive-learning platform. Teaching clarity, mathematical explanation, connected concepts, and high-quality experiments take priority over hardware deployment.
 - Do not invent flight-test results. Label demo/synthetic data clearly.
-- Keep the ten-stage curriculum in `lib/learning-curriculum.ts` as the single source of truth; do not duplicate stage names/order in dashboard, navigation, or roadmap components.
+- Keep the ten-stage curriculum in `lib/learning-curriculum.ts` as the single source of truth. Dashboard and roadmap must consume it directly; navigation may group or rename entry points but must preserve the same sequence and routes.
 - Every learning page must show its position in the curriculum, prerequisites, stage output, and the next learning step.
 - Preserve the dependency order: mathematical language → system abstraction → physical model → dynamic response/linearization → identification → discretization → constrained optimization → linear MPC → NMPC → integrated simulation.
 - Explain the distinction between physical modelling and parameter identification, between identification and discretization, and between KKT conditions, QP problem structure, and numerical solvers.
