@@ -271,7 +271,7 @@ export function QuadrotorNMPCWorkbench() {
         "已载入 " + (draft.id ?? "辨识记录")
         + (draft.validationStatus === "synthetic-only"
           ? "。参数来自合成数据，仅用于算法演示。"
-          : "。参数来自 CSV 台架数据，独立验证前不可用于真实飞行。"),
+          : "。参数来自导入测量数据，独立验证前仅用于教学仿真。"),
       );
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : "读取辨识参数失败。");
@@ -580,7 +580,7 @@ export function QuadrotorNMPCWorkbench() {
                   ))}
                 </div>
               )}
-              <div className="small-hint">控制授权：{result.control_authorized ? "通过本次 SIL 约束检查（不等于真实飞行授权）" : "禁止执行 NMPC 输出；" + result.fallback_action}</div>
+              <div className="small-hint">仿真步执行许可：{result.control_authorized ? "通过本次 SIL 动力学与边界检查" : "当前步停止，不应用 NMPC 输出；" + result.fallback_action}</div>
               {result.solver_deadline_reached && <div className="error-message">求解时间预算已触发，当前结果没有控制授权。</div>}
               <div className="small-hint">求解器：{result.solver_message}</div>
               <div className="small-hint">Warm Start：{result.warm_start_used ? "已使用上一轮移位控制序列" : "未使用，采用悬停初值"}</div>
