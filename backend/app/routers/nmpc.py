@@ -378,10 +378,19 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
     states, controls = _unpack(solution_vector, horizon)
     dynamics_residual = float(np.max(np.abs(dynamics_constraints(solution_vector))))
     constraint_margins = state_constraints(solution_vector)
+    if np.all(np.isfinite(solution_vector)):
+        decision_bound_violation = float(max(
+            0.0,
+            np.max(lower_bounds - solution_vector),
+            np.max(solution_vector - upper_bounds),
+        ))
+    else:
+        decision_bound_violation = math.inf
     feasible = bool(
         np.all(np.isfinite(solution_vector))
         and dynamics_residual <= 1e-3
         and float(np.min(constraint_margins)) >= -1e-3
+        and decision_bound_violation <= 1e-4
     )
     if deadline_reached or solver_time_ms > request.time_limit_s * 1000.0:
         deadline_reached = True
@@ -426,6 +435,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         objective=float(solution.fun) / 100.0 if math.isfinite(float(solution.fun)) else None,
         warm_start_used=warm_start_used,
         dynamics_max_residual=dynamics_residual,
+        decision_bound_max_violation=decision_bound_violation,
         max_predicted_velocity_m_s=max_predicted_velocity,
         peak_tilt_deg=peak_tilt,
         first_motor_commands=controls[0].tolist() if feasible else None,
