@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Data, Layout } from "plotly.js";
 import { Activity, Download, Play, RotateCcw, Save, Upload } from "lucide-react";
 
@@ -356,6 +356,9 @@ export function QuadrotorMotorIdentificationLab() {
     return { commands, motorSpeeds: measuredSpeeds, totalThrust, yawTorque };
   }
 
+  const generatedPreview = useMemo(() => generateDataset(), [config]);
+  const liveDataset = dataSource === "synthetic" ? (dataset ?? generatedPreview) : dataset;
+
   async function importBenchCsv(file: File) {
     setBusy(true);
     setError("");
@@ -630,6 +633,31 @@ export function QuadrotorMotorIdentificationLab() {
     { x: dataset.yawTorque.map((_, index) => index * config.sampleTime), y: result.predicted_yaw_torque_nm, type: "scatter", mode: "lines", name: "模型预测", line: { width: 1.8, dash: "dash" } },
   ] : [];
 
+  const previewMotorTraces: Data[] = liveDataset ? [0, 1, 2, 3].map((motor) => ({
+    x: liveDataset.motorSpeeds.map((_, index) => index * config.sampleTime),
+    y: liveDataset.motorSpeeds.map((sample) => sample[motor]),
+    type: "scatter",
+    mode: "lines",
+    name: MOTOR_LABELS[motor],
+    line: { width: 1.4 },
+  })) : [];
+  const previewThrustTraces: Data[] = liveDataset ? [{
+    x: liveDataset.totalThrust.map((_, index) => index * config.sampleTime),
+    y: liveDataset.totalThrust,
+    type: "scatter",
+    mode: "lines",
+    name: "总推力",
+    line: { width: 1.7 },
+  }] : [];
+  const previewYawTraces: Data[] = liveDataset ? [{
+    x: liveDataset.yawTorque.map((_, index) => index * config.sampleTime),
+    y: liveDataset.yawTorque,
+    type: "scatter",
+    mode: "lines",
+    name: "偏航反扭矩",
+    line: { width: 1.7 },
+  }] : [];
+
   return (
     <section className="panel quadrotor-identification-workbench">
       <div className="panel-heading">
@@ -654,14 +682,8 @@ export function QuadrotorMotorIdentificationLab() {
           <RangeControl id="quad-id-max-speed" label="最大电机角速度 Ωmax" value={config.maxMotorSpeed} min={100} max={3000} step={10} format={(value) => value.toFixed(0) + " rad/s"} onChange={(value) => updateConfig("maxMotorSpeed", value)} />
 
           <div className="lab-section-label quad-divider">EXCITATION & SAMPLING · 噪声控制仅用于合成数据</div>
-          <div className="lab-field">
-            <div className="control-row"><label htmlFor="quad-id-samples">辨识样本数</label><strong>{config.samples} 个间隔</strong></div>
-            <input id="quad-id-samples" className="field-number" type="number" min={100} max={2000} step={1} value={config.samples} onChange={(event) => updateConfig("samples", Math.min(2000, Math.max(100, Number(event.target.value) || 100)))} />
-          </div>
-          <div className="lab-field">
-            <div className="control-row"><label htmlFor="quad-id-dt">采样周期 Ts</label><strong>{config.sampleTime.toFixed(4)} s</strong></div>
-            <input id="quad-id-dt" className="field-number" type="number" min={0.00001} max={0.1} step="any" value={config.sampleTime} onChange={(event) => updateConfig("sampleTime", Math.min(0.1, Math.max(0.00001, Number(event.target.value) || 0.00001)))} />
-          </div>
+          <RangeControl id="quad-id-samples" label="辨识样本数" value={config.samples} min={100} max={2000} step={100} format={(value) => value.toFixed(0) + " 个间隔"} onChange={(value) => updateConfig("samples", Math.round(value))} />
+          <RangeControl id="quad-id-dt" label="采样周期 Ts" value={config.sampleTime} min={0.002} max={0.05} step={0.001} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("sampleTime", value)} />
           <div className="lab-field">
             <div className="control-row"><label htmlFor="quad-id-estimator">参数估计方法</label><strong>{estimator.toUpperCase()}</strong></div>
             <select id="quad-id-estimator" className="field-number" value={estimator} onChange={(event) => setEstimator(event.target.value as "ols" | "iv")}>
@@ -747,6 +769,33 @@ export function QuadrotorMotorIdentificationLab() {
         </div>
       </div>
 
+      {!result && liveDataset && (
+        <section className="quad-id-live-preview">
+          <div className="workbench-section-heading">
+            <div><div className="eyebrow">LIVE BENCH SIGNALS</div><h3>{dataSource === "synthetic" ? "合成台架信号 · 参数实时联动" : "导入台架信号 · 原始数据预览"}</h3></div>
+            <span className="tiny-tag">{dataSource === "synthetic" ? "浏览器本地确定性生成" : "CSV 原始测量"}</span>
+          </div>
+          <div className="quad-id-chart-grid">
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>四电机转速</strong><span>Ωᵢ · rad/s</span></div>
+              <Plot data={previewMotorTraces} layout={{ ...chartBase, height: 245, yaxis: { ...chartBase.yaxis, title: { text: "角速度 (rad/s)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>总推力信号</strong><span>T · N</span></div>
+              <Plot data={previewThrustTraces} layout={{ ...chartBase, height: 245, yaxis: { ...chartBase.yaxis, title: { text: "推力 (N)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>偏航反扭矩信号</strong><span>τz · N·m</span></div>
+              <Plot data={previewYawTraces} layout={{ ...chartBase, height: 245, yaxis: { ...chartBase.yaxis, title: { text: "反扭矩 (N·m)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+          </div>
+          <p className="small-hint">{dataSource === "synthetic"
+            ? "拖动 kf、km、τm、噪声、采样周期或样本数，合成电机转速、总推力和偏航反扭矩信号立即重新生成。这里展示的是带噪声的台架原始信号，不是参数估计结果；点击运行辨识才会调用后端 OLS / IV。"
+            : "当前显示导入 CSV 的原始台架测量数据。修改合成模型参数不会篡改这批数据；需要切换工况时请导入另一批独立记录。"}
+          </p>
+        </section>
+      )}
+
       {result && dataSource === "csv" && (
         <section className="quad-id-validation-panel">
           <div className="workbench-section-heading">
@@ -766,12 +815,12 @@ export function QuadrotorMotorIdentificationLab() {
             </div>
             <div className="lab-field"><label htmlFor="quad-id-validation-run">验证批次 ID</label><input id="quad-id-validation-run" className="field-number" value={validationRunId} onChange={(event) => setValidationRunId(event.target.value)} /></div>
             <div className="lab-field"><label htmlFor="quad-id-validation-label">工况名称</label><input id="quad-id-validation-label" className="field-number" value={validationConditionLabel} onChange={(event) => setValidationConditionLabel(event.target.value)} /></div>
-            <div className="lab-field"><label htmlFor="quad-id-validation-maxrpm">该工况最大转速 Ωmax (rad/s)</label><input id="quad-id-validation-maxrpm" className="field-number" type="number" min={101} max={3000} value={validationMaxMotorSpeed} onChange={(event) => setValidationMaxMotorSpeed(Math.min(3000, Math.max(101, Number(event.target.value) || 900)))} /></div>
-            <div className="lab-field"><label htmlFor="quad-id-validation-voltage">电池电压 (V)</label><input id="quad-id-validation-voltage" className="field-number" type="number" min={0.1} max={100} step={0.1} value={validationBatteryVoltage} onChange={(event) => setValidationBatteryVoltage(Number(event.target.value) || 0.1)} /></div>
-            <div className="lab-field"><label htmlFor="quad-id-validation-temp">电机温度 (°C)</label><input id="quad-id-validation-temp" className="field-number" type="number" min={-50} max={200} step={1} value={validationMotorTemperature} onChange={(event) => setValidationMotorTemperature(Number(event.target.value) || 0)} /></div>
-            <div className="lab-field"><label htmlFor="quad-id-validation-payload">载荷质量 (kg)</label><input id="quad-id-validation-payload" className="field-number" type="number" min={0} max={100} step={0.1} value={validationPayloadMass} onChange={(event) => setValidationPayloadMass(Math.max(0, Number(event.target.value) || 0))} /></div>
+            <RangeControl id="quad-id-validation-maxrpm" label="该工况最大转速 Ωmax" value={validationMaxMotorSpeed} min={101} max={3000} step={10} format={(value) => value.toFixed(0) + " rad/s"} onChange={setValidationMaxMotorSpeed} />
+            <RangeControl id="quad-id-validation-voltage" label="电池电压" value={validationBatteryVoltage} min={0.1} max={100} step={0.1} format={(value) => value.toFixed(1) + " V"} onChange={setValidationBatteryVoltage} />
+            <RangeControl id="quad-id-validation-temp" label="电机温度" value={validationMotorTemperature} min={-50} max={200} step={1} format={(value) => value.toFixed(0) + " °C"} onChange={setValidationMotorTemperature} />
+            <RangeControl id="quad-id-validation-payload" label="载荷质量" value={validationPayloadMass} min={0} max={100} step={0.1} format={(value) => value.toFixed(1) + " kg"} onChange={setValidationPayloadMass} />
             <div className="lab-field"><label htmlFor="quad-id-validation-prop">桨叶型号 / ID</label><input id="quad-id-validation-prop" className="field-number" value={validationPropellerId} onChange={(event) => setValidationPropellerId(event.target.value)} /></div>
-            <div className="lab-field"><label htmlFor="quad-id-validation-drift">参数漂移筛查阈值 (%)</label><input id="quad-id-validation-drift" className="field-number" type="number" min={0.1} max={100} step={0.5} value={maxParameterDriftPercent} onChange={(event) => setMaxParameterDriftPercent(Math.min(100, Math.max(0.1, Number(event.target.value) || 10)))} /></div>
+            <RangeControl id="quad-id-validation-drift" label="参数漂移筛查阈值" value={maxParameterDriftPercent} min={0.1} max={100} step={0.5} format={(value) => value.toFixed(1) + "%"} onChange={setMaxParameterDriftPercent} />
           </div>
           <div className="small-hint">本次参考校准批次：{calibrationRunId} · 已累计独立验证批次：{validationHistory.reduce((total, batch) => total + batch.results.length, 0)}</div>
           <div className="button-row">

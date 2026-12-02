@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { VariableLinks } from "@/components/variable-links";
 
 type SliderProps = {
   id: string;
@@ -40,6 +39,89 @@ function MatrixDisplay({ label, values, digits = 4 }: { label: string; values: n
   );
 }
 
+function QuadraticContourPlot({
+  h, q, candidate, optimum,
+}: {
+  h: number[][];
+  q: number[];
+  candidate: [number, number];
+  optimum: [number, number];
+}) {
+  const a = h[0][0];
+  const b = (h[0][1] + h[1][0]) / 2;
+  const d = h[1][1];
+  const trace = a + d;
+  const discriminant = Math.sqrt(Math.max(0, (a - d) ** 2 + 4 * b * b));
+  const lambda1 = Math.max(1e-9, (trace + discriminant) / 2);
+  const lambda2 = Math.max(1e-9, (trace - discriminant) / 2);
+  const angle = 0.5 * Math.atan2(2 * b, a - d);
+  const range = Math.min(12, Math.max(6, Math.abs(optimum[0]) + 2, Math.abs(optimum[1]) + 2, Math.abs(candidate[0]) + 1, Math.abs(candidate[1]) + 1));
+  const project = (u0: number, u1: number) => ({
+    x: 32 + ((u0 + range) / (2 * range)) * 276,
+    y: 184 - ((u1 + range) / (2 * range)) * 150,
+  });
+  const contours = [0.7, 1.25, 1.8, 2.35].map((radius) => {
+    const shortRadius = radius * Math.sqrt(lambda2 / lambda1);
+    const points = Array.from({ length: 97 }, (_, index) => {
+      const theta = index * 2 * Math.PI / 96;
+      const localX = shortRadius * Math.cos(theta);
+      const localY = radius * Math.sin(theta);
+      const u0 = optimum[0] + Math.cos(angle) * localX - Math.sin(angle) * localY;
+      const u1 = optimum[1] + Math.sin(angle) * localX + Math.cos(angle) * localY;
+      return project(u0, u1);
+    });
+    return points.map((point, index) => (index === 0 ? "M" : "L") + point.x.toFixed(2) + " " + point.y.toFixed(2)).join(" ") + " Z";
+  });
+  const candidatePoint = project(candidate[0], candidate[1]);
+  const optimumPoint = project(optimum[0], optimum[1]);
+  const gradient = [
+    a * candidate[0] + h[0][1] * candidate[1] + q[0],
+    h[1][0] * candidate[0] + d * candidate[1] + q[1],
+  ];
+  const norm = Math.max(1e-9, Math.hypot(gradient[0], gradient[1]));
+  const gradientEnd = project(candidate[0] + gradient[0] / norm * range * 0.22, candidate[1] + gradient[1] / norm * range * 0.22);
+  const ticks = [-range, -range / 2, 0, range / 2, range];
+  return (
+    <div className="qp-contour-card">
+      <div className="chart-card-heading"><strong>二次目标函数等高线 · 控制序列平面</strong><span>U = [u₀, u₁]ᵀ</span></div>
+      <svg viewBox="0 0 340 220" role="img" aria-label="QP 二次目标函数等高线与候选控制序列">
+        <defs>
+          <marker id="qp-gradient-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+            <path d="M0 0 L6 3 L0 6 Z" fill="#e9b96e" />
+          </marker>
+        </defs>
+        {ticks.map((tick) => {
+          const vertical = project(tick, 0).x;
+          const horizontal = project(0, tick).y;
+          return <g key={tick}>
+            <line x1={vertical} y1="18" x2={vertical} y2="184" className="qp-contour-grid" />
+            <line x1="32" y1={horizontal} x2="308" y2={horizontal} className="qp-contour-grid" />
+            <text x={vertical} y="199" textAnchor="middle" className="qp-contour-axis-label">{tick.toFixed(1)}</text>
+            <text x="24" y={horizontal + 3} textAnchor="end" className="qp-contour-axis-label">{tick.toFixed(1)}</text>
+          </g>;
+        })}
+        <line x1="32" y1={project(0, 0).y} x2="308" y2={project(0, 0).y} className="qp-contour-axis" />
+        <line x1={project(0, 0).x} y1="18" x2={project(0, 0).x} y2="184" className="qp-contour-axis" />
+        {contours.map((path, index) => <path key={index} d={path} className="qp-contour-line" />)}
+        <line x1={candidatePoint.x} y1={candidatePoint.y} x2={gradientEnd.x} y2={gradientEnd.y}
+          stroke="#e9b96e" strokeWidth="2" strokeDasharray="4 3" markerEnd="url(#qp-gradient-arrow)" />
+        <circle cx={optimumPoint.x} cy={optimumPoint.y} r="5" className="qp-optimum-point" />
+        <circle cx={candidatePoint.x} cy={candidatePoint.y} r="5" className="qp-candidate-point" />
+        <text x={optimumPoint.x + 7} y={optimumPoint.y - 8} className="qp-optimum-label">U*</text>
+        <text x={candidatePoint.x + 7} y={candidatePoint.y + 14} className="qp-candidate-label">当前 U</text>
+        <text x="308" y="214" textAnchor="end" className="qp-contour-axis-label">u₀ →</text>
+        <text x="8" y="18" className="qp-contour-axis-label">u₁ ↑</text>
+      </svg>
+      <div className="derivation-chart-legend">
+        <span><i className="qp-optimum-legend" />无约束最优点 U*</span>
+        <span><i className="qp-candidate-legend" />当前候选 U</span>
+        <span><i className="qp-gradient-legend" />∇J(U) 方向</span>
+      </div>
+    </div>
+  );
+}
+
+
 function Metric({ label, value, unit = "" }: { label: string; value: string; unit?: string }) {
   return <div className="derivation-metric"><span>{label}</span><strong>{value}{unit ? " " + unit : ""}</strong></div>;
 }
@@ -47,6 +129,86 @@ function Metric({ label, value, unit = "" }: { label: string; value: string; uni
 function formatVector(values: number[], digits = 4) {
   return "[" + values.map((value) => value.toFixed(digits)).join(", ") + "]";
 }
+
+type Vector3 = [number, number, number];
+
+function VectorDiagram({
+  id, title, axisLabels, items,
+}: {
+  id: string;
+  title: string;
+  axisLabels: [string, string, string];
+  items: { label: string; vector: Vector3; color: string }[];
+}) {
+  const maxComponent = Math.max(0.1, ...items.flatMap((item) => item.vector.map(Math.abs)));
+  const scale = 70 / maxComponent;
+  const origin = { x: 180, y: 124 };
+  const project = (vector: Vector3) => ({
+    x: origin.x + (vector[0] - vector[1]) * 0.72 * scale,
+    y: origin.y + (vector[0] + vector[1]) * 0.3 * scale + vector[2] * 0.78 * scale,
+  });
+  const axisLength = maxComponent * 0.86;
+  const axes: { label: string; vector: Vector3 }[] = [
+    { label: axisLabels[0], vector: [axisLength, 0, 0] },
+    { label: axisLabels[1], vector: [0, axisLength, 0] },
+    { label: axisLabels[2], vector: [0, 0, axisLength] },
+  ];
+  return (
+    <div className="vector-diagram-card">
+      <div className="chart-card-heading"><strong>{title}</strong><span>三维投影 · 向量同起点</span></div>
+      <svg viewBox="0 0 360 245" role="img" aria-label={title}>
+        <defs>
+          <marker id={id + "-axis-arrow"} markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+            <path d="M0 0 L6 3 L0 6 Z" fill="#77838e" />
+          </marker>
+          {items.map((item, index) => (
+            <marker key={item.label} id={id + "-vector-arrow-" + index} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0 0 L7 4 L0 8 Z" fill={item.color} />
+            </marker>
+          ))}
+        </defs>
+        <path d="M18 124 H342 M180 12 V230" className="vector-diagram-grid" />
+        {axes.map((axis) => {
+          const end = project(axis.vector);
+          return (
+            <g key={axis.label}>
+              <line x1={origin.x} y1={origin.y} x2={end.x} y2={end.y} stroke="#77838e" strokeWidth="1.4" strokeDasharray="4 4" markerEnd={"url(#" + id + "-axis-arrow)"} />
+              <text x={end.x + 5} y={end.y - 5} fill="#aeb8c1" fontSize="10">{axis.label}</text>
+            </g>
+          );
+        })}
+        {items.map((item, index) => {
+          const end = project(item.vector);
+          const magnitude = Math.hypot(...item.vector);
+          return (
+            <g key={item.label}>
+              {magnitude > 1e-8 ? (
+                <line x1={origin.x} y1={origin.y} x2={end.x} y2={end.y}
+                  stroke={item.color} strokeWidth={item.label.includes("合") || item.label.includes("净") ? 3.8 : 2.7}
+                  strokeLinecap="round" markerEnd={"url(#" + id + "-vector-arrow-" + index + ")"} />
+              ) : <circle cx={origin.x} cy={origin.y} r="4" fill={item.color} />}
+              <text x={end.x + (end.x >= origin.x ? 7 : -7)} y={end.y - 7}
+                textAnchor={end.x >= origin.x ? "start" : "end"} fill={item.color} fontSize="10" fontWeight="600">
+                {item.label}
+              </text>
+            </g>
+          );
+        })}
+        <circle cx={origin.x} cy={origin.y} r="3" fill="#e9edf0" />
+        <text x="180" y="239" textAnchor="middle" fill="#82909c" fontSize="9">原点 = 当前受力 / 力矩参考点</text>
+      </svg>
+      <div className="vector-diagram-legend">
+        {items.map((item) => (
+          <span key={item.label}>
+            <i style={{ background: item.color }} />
+            {item.label} [{item.vector.map((value) => value.toFixed(2)).join(", ")}]
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 
 type NewtonConfig = {
   mass: number; thrust: number; roll: number; pitch: number; yaw: number;
@@ -96,8 +258,9 @@ export function NewtonEulerWorkbench() {
     const omega = [config.p, config.q, config.r];
     const moments = [config.tauX, config.tauY, config.tauZ];
     const inertia = [config.ix, config.iy, config.iz];
-    const angularAcceleration = moments.map((moment, index) => (moment - gyro[index] - 0.002 * omega[index]) / inertia[index]);
-    return { rotation, thrustNed, gravityNed, disturbance, totalForce, acceleration, gyro, angularAcceleration };
+    const angularNetTorque = moments.map((moment, index) => moment - gyro[index] - 0.002 * omega[index]);
+    const angularAcceleration = angularNetTorque.map((moment, index) => moment / inertia[index]);
+    return { rotation, thrustNed, gravityNed, disturbance, totalForce, acceleration, gyro, angularNetTorque, angularAcceleration };
   }, [config]);
 
   return (
@@ -130,7 +293,6 @@ export function NewtonEulerWorkbench() {
           <SliderControl id="ne-taux" label="力矩 τₓ" value={config.tauX} min={-0.15} max={0.15} step={0.005} format={(v) => v.toFixed(3) + " N·m"} onChange={(v) => update("tauX", v)} />
           <SliderControl id="ne-tauy" label="力矩 τᵧ" value={config.tauY} min={-0.15} max={0.15} step={0.005} format={(v) => v.toFixed(3) + " N·m"} onChange={(v) => update("tauY", v)} />
           <SliderControl id="ne-tauz" label="力矩 τ_z" value={config.tauZ} min={-0.15} max={0.15} step={0.005} format={(v) => v.toFixed(3) + " N·m"} onChange={(v) => update("tauZ", v)} />
-          <VariableLinks items={[{ id: "mass", label: "m" }, { id: "thrust", label: "T" }, { id: "euler-angles", label: "φ、θ、ψ" }, { id: "disturbance", label: "d" }, { id: "inertia", label: "I" }, { id: "omega", label: "p、q、r" }, { id: "torque", label: "τ" }]} />
           <button className="ghost-button" onClick={() => setConfig(NEWTON_DEFAULTS)}>恢复初始工况</button>
         </div>
 
@@ -152,8 +314,32 @@ export function NewtonEulerWorkbench() {
             <div className="derivation-step-heading"><b>03</b><strong>角动量变化产生陀螺耦合项</strong></div>
             <Metric label="ω × (Iω)" value={formatVector(result.gyro, 6)} unit="N·m" />
             <Metric label="输入机体系力矩 τ" value={formatVector([config.tauX, config.tauY, config.tauZ], 6)} unit="N·m" />
+            <Metric label="净力矩 τ − ω×(Iω) − τd" value={formatVector(result.angularNetTorque, 6)} unit="N·m" />
             <Metric label="角加速度 [ṗ, q̇, ṙ]" value={formatVector(result.angularAcceleration, 5)} unit="rad/s²" />
             <p className="small-hint">此处沿用仿真器的角阻尼系数 0.002 N·m·s/rad。关闭阻尼时，核心欧拉方程为 Iω̇ = τ − ω×(Iω)。</p>
+          </div>
+          <div className="two-col-grid derivation-vector-grid">
+            <VectorDiagram
+              id="newton-force"
+              title="NED 世界系：平动合力向量"
+              axisLabels={["N+", "E+", "D+"]}
+              items={[
+                { label: "推力", vector: result.thrustNed as Vector3, color: "#35c5b1" },
+                { label: "重力", vector: result.gravityNed as Vector3, color: "#e9b96e" },
+                { label: "外力", vector: result.disturbance as Vector3, color: "#7db5ed" },
+                { label: "合力", vector: result.totalForce as Vector3, color: "#f1f4f6" },
+              ]}
+            />
+            <VectorDiagram
+              id="newton-moment"
+              title="FRD 机体系：转动力矩平衡"
+              axisLabels={["X+", "Y+", "Z+"]}
+              items={[
+                { label: "输入力矩", vector: [config.tauX, config.tauY, config.tauZ], color: "#35c5b1" },
+                { label: "陀螺反项", vector: result.gyro.map((value) => -value) as Vector3, color: "#e9b96e" },
+                { label: "净力矩", vector: result.angularNetTorque as Vector3, color: "#f1f4f6" },
+              ]}
+            />
           </div>
           <div className="derivation-result-block derivation-insight">
             <div className="derivation-step-heading"><b>04</b><strong>观察因果关系</strong></div>
@@ -268,7 +454,15 @@ export function StatisticsDerivationWorkbench() {
     const measuredPoints = data.measured.slice(0, 80).filter((_, index) => index % 3 === 0).map((value, index) => ({
       x: x(index * 3), y: y(value),
     }));
-    return { statePath, measuredPoints };
+    const visibleResiduals = data.residuals.slice(0, 80);
+    const residualScale = Math.max(0.01, ...visibleResiduals.map(Math.abs));
+    const residualPath = visibleResiduals.map((value, index) => {
+      const px = x(index);
+      const py = 80 - (value / residualScale) * 58;
+      return (index === 0 ? "M" : "L") + px.toFixed(1) + "," + py.toFixed(1);
+    }).join(" ");
+    const residualBand = Math.min(58, (2 * Math.sqrt(data.variance) / residualScale) * 58);
+    return { statePath, measuredPoints, residualPath, residualBand };
   }, [data]);
 
   function update<K extends keyof StatisticsConfig>(key: K, value: StatisticsConfig[K]) {
@@ -290,7 +484,6 @@ export function StatisticsDerivationWorkbench() {
           <SliderControl id="stat-measurement-noise" label="测量噪声标准差 σv" value={config.measurementNoise} min={0} max={0.12} step={0.005} format={(v) => v.toFixed(3)} onChange={(v) => update("measurementNoise", v)} />
           <div className="field-inline"><label className="field-label" htmlFor="stat-seed">随机种子</label><input id="stat-seed" className="field-number" type="number" min={1} max={999999} value={config.seed} onChange={(event) => update("seed", Math.min(999999, Math.max(1, Number(event.target.value) || 1)))} /></div>
           <button className="ghost-button" onClick={() => update("seed", config.seed + 1)}>生成下一组噪声样本</button>
-          <VariableLinks items={[{ id: "sample-count", label: "n" }, { id: "noise-std", label: "σw、σv" }, { id: "theta", label: "θ" }, { id: "phi", label: "Φ" }, { id: "epsilon", label: "ε" }]} />
           <p className="small-hint">真实状态由过程噪声驱动，传感器读数再叠加测量噪声。输入为确定性分段 PRBS；同一参数与随机种子可复现。</p>
         </div>
         <div className="derivation-results">
@@ -311,6 +504,16 @@ export function StatisticsDerivationWorkbench() {
                   <path d={chartRange.statePath} className="derivation-state-line" />
                   {chartRange.measuredPoints.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r="2.7" className="derivation-measure-point" />)}
                 </svg>
+              </div>
+              <div className="derivation-chart derivation-residual-chart">
+                <div className="derivation-chart-legend"><span><i className="derivation-residual-legend" />预测残差 ε̂ₖ₊₁</span><span>虚线 = ±2σ̂</span></div>
+                <svg viewBox="0 0 600 160" role="img" aria-label="前八十个样本的最小二乘预测残差">
+                  <path d="M8 22 H592 M8 80 H592 M8 138 H592" className="chart-grid-line" />
+                  <path d={"M8 " + (80 - chartRange.residualBand).toFixed(1) + " H592 M8 " + (80 + chartRange.residualBand).toFixed(1) + " H592"} className="derivation-residual-band" />
+                  <path d="M8 80 H592" className="derivation-residual-zero" />
+                  <path d={chartRange.residualPath} className="derivation-residual-line" />
+                </svg>
+                <p className="small-hint">残差曲线用来观察偏置、趋势和相关结构；±2σ̂ 只是基于当前残差方差的参考带，不代表测量噪声的严格置信区间。</p>
               </div>
               <div className="derivation-truth-row"><span>仿真真值</span><b>a = {data.truth.a.toFixed(3)}</b><b>b = {data.truth.b.toFixed(3)}</b><b>c = {data.truth.c.toFixed(3)}</b></div>
               <div className="derivation-truth-row"><span>估计标准误差</span><b>{data.standardError?.[0].toFixed(5) ?? "—"}</b><b>{data.standardError?.[1].toFixed(5) ?? "—"}</b><b>{data.standardError?.[2].toFixed(5) ?? "—"}</b></div>
@@ -338,8 +541,55 @@ export function StatisticsDerivationWorkbench() {
   );
 }
 
+type ZohPoint = { time: number; value: number };
+
+function ZohResponseChart({
+  title, unit, continuous, samples, duration,
+}: {
+  title: string;
+  unit: string;
+  continuous: ZohPoint[];
+  samples: ZohPoint[];
+  duration: number;
+}) {
+  const values = [...continuous.map((point) => point.value), ...samples.map((point) => point.value)];
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const padding = Math.max((rawMax - rawMin) * 0.12, 0.04);
+  const minValue = rawMin - padding;
+  const maxValue = rawMax + padding;
+  const x = (time: number) => 42 + (time / Math.max(duration, 1e-6)) * 536;
+  const y = (value: number) => 142 - ((value - minValue) / Math.max(maxValue - minValue, 1e-6)) * 116;
+  const path = continuous.map((point, index) => (index === 0 ? "M" : "L") + x(point.time).toFixed(2) + " " + y(point.value).toFixed(2)).join(" ");
+  return (
+    <div className="derivation-chart zoh-response-chart">
+      <div className="chart-card-heading"><strong>{title}</strong><span>{unit}</span></div>
+      <svg viewBox="0 0 600 178" role="img" aria-label={title}>
+        {[22, 62, 102, 142].map((line) => <line key={line} x1="42" y1={line} x2="578" y2={line} className="chart-grid-line" />)}
+        <line x1="42" y1="142" x2="578" y2="142" className="rk4-chart-axis" />
+        <path d={path} className="zoh-continuous-line" />
+        {samples.map((point, index) => (
+          <g key={index}>
+            <line x1={x(point.time)} y1="142" x2={x(point.time)} y2={y(point.value)} className="zoh-sample-guide" />
+            <circle cx={x(point.time)} cy={y(point.value)} r="4" className="zoh-sample-point" />
+          </g>
+        ))}
+        <text x="42" y="164" className="rk4-chart-label">0 s</text>
+        <text x="578" y="164" textAnchor="end" className="rk4-chart-label">{duration.toFixed(2)} s</text>
+        <text x="48" y="12" className="rk4-chart-label">{maxValue.toFixed(3)}</text>
+        <text x="48" y="137" className="rk4-chart-label">{minValue.toFixed(3)}</text>
+      </svg>
+      <div className="derivation-chart-legend"><span><i className="zoh-continuous-legend" />连续解析轨迹</span><span><i className="zoh-sample-legend" />ZOH 离散采样点</span></div>
+    </div>
+  );
+}
+
 export function ZohDerivationWorkbench() {
   const [sampleTime, setSampleTime] = useState(0.2);
+  const [initialPosition, setInitialPosition] = useState(0);
+  const [initialVelocity, setInitialVelocity] = useState(0.4);
+  const [acceleration, setAcceleration] = useState(1);
+  const sampleCount = 8;
   const ad = [[1, sampleTime], [0, 1]];
   const bd = [[sampleTime * sampleTime / 2], [sampleTime]];
   const augmented = [
@@ -347,6 +597,22 @@ export function ZohDerivationWorkbench() {
     [0, 1, sampleTime],
     [0, 0, 1],
   ];
+  const duration = sampleTime * sampleCount;
+  const continuousTimes = Array.from({ length: 121 }, (_, index) => duration * index / 120);
+  const positionContinuous = continuousTimes.map((time) => ({
+    time, value: initialPosition + initialVelocity * time + 0.5 * acceleration * time * time,
+  }));
+  const velocityContinuous = continuousTimes.map((time) => ({
+    time, value: initialVelocity + acceleration * time,
+  }));
+  const positionSamples = Array.from({ length: sampleCount + 1 }, (_, index) => ({
+    time: index * sampleTime,
+    value: initialPosition + initialVelocity * index * sampleTime + 0.5 * acceleration * (index * sampleTime) ** 2,
+  }));
+  const velocitySamples = Array.from({ length: sampleCount + 1 }, (_, index) => ({
+    time: index * sampleTime,
+    value: initialVelocity + acceleration * index * sampleTime,
+  }));
 
   return (
     <section className="panel derivation-workbench" aria-label="ZOH矩阵指数交互推导">
@@ -354,27 +620,37 @@ export function ZohDerivationWorkbench() {
         <div><div className="eyebrow">MATRIX EXPONENTIAL / ZERO-ORDER HOLD</div><h2>ZOH：矩阵指数如何变成 A_d 与 B_d</h2></div>
         <span className="tiny-tag">双积分器示例</span>
       </div>
-      <p className="panel-intro">选择采样周期，实时观察状态转移矩阵、输入积分项和增广矩阵指数。这个例子采用位置—速度双积分器，能把矩阵指数的每一项直接算出来。</p>
+      <p className="panel-intro">拖动采样周期、初始状态和保持输入。A_d、B_d、单步预测值、连续解析轨迹与离散采样点同步更新，直观看到采样周期如何改变离散状态的时间间隔。</p>
       <div className="derivation-layout zoh-layout">
         <div className="derivation-controls">
           <SliderControl id="zoh-sample-time" label="采样周期 Tₛ" value={sampleTime} min={0.05} max={0.8} step={0.05} format={(v) => v.toFixed(2) + " s"} onChange={setSampleTime} />
-          <VariableLinks items={[{ id: "ts", label: "Tₛ" }, { id: "a-b", label: "A、B" }, { id: "ad-bd", label: "A_d、B_d" }]} />
+          <SliderControl id="zoh-p0" label="初始位置 p₀" value={initialPosition} min={-2} max={2} step={0.1} format={(v) => v.toFixed(1) + " m"} onChange={setInitialPosition} />
+          <SliderControl id="zoh-v0" label="初始速度 v₀" value={initialVelocity} min={-2} max={2} step={0.1} format={(v) => v.toFixed(1) + " m/s"} onChange={setInitialVelocity} />
+          <SliderControl id="zoh-input" label="保持加速度 uₖ" value={acceleration} min={-4} max={4} step={0.1} format={(v) => v.toFixed(1) + " m/s²"} onChange={setAcceleration} />
           <div className="derivation-result-block">
             <strong>连续模型</strong>
             <p>状态 x = [位置 p，速度 v]ᵀ，输入 u = 加速度。</p>
             <p>A = [[0, 1], [0, 0]]，B = [0, 1]ᵀ。</p>
             <p>A² = 0，因此矩阵指数的二阶及更高项全部为零。</p>
           </div>
-          <div className="assumption-note"><strong>输入保持条件</strong><span>在一个采样区间 [tₖ, tₖ₊₁) 内，u(t) = uₖ。若输入在区间内变化，必须按实际输入波形重新积分，不能直接沿用本次 ZOH 结果。</span></div>
+          <div className="assumption-note"><strong>输入保持条件</strong><span>在每个采样区间 [tₖ, tₖ₊₁) 内，u(t) = uₖ。本实验为了突出矩阵推导，八个区间使用同一个恒定加速度；若每个区间输入不同，应逐区间更新 uₖ。</span></div>
         </div>
         <div className="derivation-results">
           <MatrixDisplay label="A_d = e^(A Tₛ)" values={ad} digits={4} />
           <MatrixDisplay label="B_d = ∫ e^(Aτ)B dτ" values={bd} digits={5} />
           <MatrixDisplay label="增广矩阵指数 exp(M Tₛ)" values={augmented} digits={5} />
-          <div className="derivation-step-heading"><b>数值解释</b><strong>采样周期变化如何影响状态更新</strong></div>
-          <p className="small-hint">Tₛ 从 {sampleTime.toFixed(2)} s 改变时，位置对速度的累计系数变为 {sampleTime.toFixed(2)}，加速度输入对位置的影响为 {bd[0][0].toFixed(5)}，对速度的影响为 {bd[1][0].toFixed(5)}。</p>
+          <div className="derivation-step-heading"><b>数值解释</b><strong>当前采样周期下的状态更新</strong></div>
+          <p className="small-hint">Tₛ = {sampleTime.toFixed(2)} s，x₀ = [{initialPosition.toFixed(2)}, {initialVelocity.toFixed(2)}]ᵀ，uₖ = {acceleration.toFixed(2)} m/s²。</p>
+          <Metric label="单步预测位置 p₁" value={(ad[0][0] * initialPosition + ad[0][1] * initialVelocity + bd[0][0] * acceleration).toFixed(5)} unit="m" />
+          <Metric label="单步预测速度 v₁" value={(initialVelocity + bd[1][0] * acceleration).toFixed(5)} unit="m/s" />
         </div>
       </div>
+      <div className="workbench-section-heading"><div><div className="eyebrow">CONTINUOUS VS SAMPLED STATE</div><h3>连续轨迹与 ZOH 采样状态</h3></div><span className="tiny-tag">{sampleCount} intervals · {duration.toFixed(2)} s</span></div>
+      <div className="zoh-response-grid">
+        <ZohResponseChart title="位置 p(t)" unit="m" continuous={positionContinuous} samples={positionSamples} duration={duration} />
+        <ZohResponseChart title="速度 v(t)" unit="m/s" continuous={velocityContinuous} samples={velocitySamples} duration={duration} />
+      </div>
+      <div className="assumption-note"><strong>为什么采样点与连续曲线重合？</strong><span>本例是双积分器，且整个观察时域的每个采样区间都使用同一个恒定加速度，因此精确 ZOH 离散模型在采样时刻与连续解析解完全一致。若输入在每个采样区间变化，离散序列对应分段常值输入，不再对应一条全时域恒定输入曲线。</span></div>
     </section>
   );
 }
@@ -384,6 +660,8 @@ export function QpMatrixWorkbench() {
     sampleTime: 0.2, initialPosition: 0, initialVelocity: 0,
     targetPosition: 2, qPosition: 10, qVelocity: 1, r: 0.5,
   });
+  const [candidateU0, setCandidateU0] = useState(0);
+  const [candidateU1, setCandidateU1] = useState(0);
   function update(key: keyof typeof config, value: number) {
     setConfig((previous) => ({ ...previous, [key]: value }));
   }
@@ -422,7 +700,13 @@ export function QpMatrixWorkbench() {
     const determinant = h[0][0] * h[1][1] - h[0][1] * h[1][0];
     const osqpP = h.map((row) => row.map((value) => 2 * value));
     const osqpQ = q.map((value) => 2 * value);
-    return { abar, bbar, error, h, q, osqpP, osqpQ, constant, determinant };
+    const optimalControl: [number, number] = determinant > 1e-12
+      ? [
+        (-h[1][1] * q[0] + h[0][1] * q[1]) / determinant,
+        (h[1][0] * q[0] - h[0][0] * q[1]) / determinant,
+      ]
+      : [0, 0];
+    return { abar, bbar, error, h, q, osqpP, osqpQ, constant, determinant, optimalControl };
   }, [config]);
 
   return (
@@ -443,7 +727,10 @@ export function QpMatrixWorkbench() {
           <SliderControl id="qp-q-position" label="位置权重 Qp" value={config.qPosition} min={1} max={40} step={1} format={(v) => v.toFixed(0)} onChange={(v) => update("qPosition", v)} />
           <SliderControl id="qp-q-velocity" label="速度权重 Qv" value={config.qVelocity} min={0} max={10} step={0.5} format={(v) => v.toFixed(1)} onChange={(v) => update("qVelocity", v)} />
           <SliderControl id="qp-r" label="控制权重 R" value={config.r} min={0.05} max={5} step={0.05} format={(v) => v.toFixed(2)} onChange={(v) => update("r", v)} />
-          <VariableLinks items={[{ id: "ts", label: "Tₛ" }, { id: "x", label: "x" }, { id: "velocity", label: "v" }, { id: "reference-stack", label: "r" }, { id: "q-r-p", label: "Q、R、P" }, { id: "hessian", label: "H" }, { id: "gradient", label: "q" }]} />
+          <div className="lab-section-label derivation-control-divider">CANDIDATE CONTROL SEQUENCE</div>
+          <SliderControl id="qp-candidate-u0" label="候选控制 u₀" value={candidateU0} min={-5} max={5} step={0.05} format={(v) => v.toFixed(2)} onChange={setCandidateU0} />
+          <SliderControl id="qp-candidate-u1" label="候选控制 u₁" value={candidateU1} min={-5} max={5} step={0.05} format={(v) => v.toFixed(2)} onChange={setCandidateU1} />
+          <p className="small-hint">候选 U 只用于观察代价曲面与梯度方向，不会直接发送给控制器或替代约束 QP 求解。</p>
         </div>
         <div className="derivation-results">
           <div className="derivation-step-heading"><b>01</b><strong>先由单步模型构造堆叠预测矩阵</strong></div>
@@ -457,6 +744,14 @@ export function QpMatrixWorkbench() {
           <div className="derivation-equation-output">J(U) = ½ Uᵀ H U + qᵀ U + 常数项（{result.constant.toFixed(5)}）</div>
           <MatrixDisplay label="OSQP P = 2H" values={result.osqpP} digits={5} />
           <MatrixDisplay label="OSQP q = 2q" values={[[result.osqpQ[0]], [result.osqpQ[1]]]} digits={5} />
+          <div className="qp-live-geometry">
+            <QuadraticContourPlot h={result.h} q={result.q} candidate={[candidateU0, candidateU1]} optimum={result.optimalControl} />
+            <div className="derivation-metric-grid">
+              <Metric label="当前候选代价 J(U)" value={(0.5 * (candidateU0 * (result.h[0][0] * candidateU0 + result.h[0][1] * candidateU1) + candidateU1 * (result.h[1][0] * candidateU0 + result.h[1][1] * candidateU1)) + result.q[0] * candidateU0 + result.q[1] * candidateU1 + result.constant).toFixed(5)} />
+              <Metric label="无约束最优 U*" value={formatVector(result.optimalControl, 4)} />
+              <Metric label="无约束最优代价" value={(0.5 * (result.optimalControl[0] * (result.h[0][0] * result.optimalControl[0] + result.h[0][1] * result.optimalControl[1]) + result.optimalControl[1] * (result.h[1][0] * result.optimalControl[0] + result.h[1][1] * result.optimalControl[1])) + result.q[0] * result.optimalControl[0] + result.q[1] * result.optimalControl[1] + result.constant).toFixed(5)} />
+            </div>
+          </div>
           <div className="derivation-metric-grid">
             <Metric label="det(H)" value={result.determinant.toFixed(7)} />
             <Metric label="H₁₂ 与 H₂₁" value={Math.abs(result.h[0][1] - result.h[1][0]) < 1e-10 ? "对称" : "需检查"} />
@@ -619,6 +914,63 @@ function rk4FormatError(value: number): string {
   return value.toExponential(3);
 }
 
+function Rk4PhaseDiagram({ stages, step }: { stages: Rk4Stage[]; step: number }) {
+  const tangent = stages.map((stage) => ({
+    x: stage.state[0] + stage.slope[0] * step * 0.45,
+    y: stage.state[1] + stage.slope[1] * step * 0.45,
+  }));
+  const allX = [...stages.map((stage) => stage.state[0]), ...tangent.map((point) => point.x)];
+  const allY = [...stages.map((stage) => stage.state[1]), ...tangent.map((point) => point.y)];
+  const xSpan = Math.max(0.01, Math.max(...allX) - Math.min(...allX));
+  const ySpan = Math.max(0.01, Math.max(...allY) - Math.min(...allY));
+  const xMin = Math.min(...allX) - xSpan * 0.28;
+  const xMax = Math.max(...allX) + xSpan * 0.28;
+  const yMin = Math.min(...allY) - ySpan * 0.28;
+  const yMax = Math.max(...allY) + ySpan * 0.28;
+  const project = (x: number, y: number) => ({
+    x: 54 + ((x - xMin) / (xMax - xMin)) * 510,
+    y: 188 - ((y - yMin) / (yMax - yMin)) * 154,
+  });
+  const points = stages.map((stage) => project(stage.state[0], stage.state[1]));
+  const connector = points.map((point) => point.x.toFixed(2) + "," + point.y.toFixed(2)).join(" ");
+  return (
+    <div className="rk4-phase-diagram">
+      <div className="chart-card-heading"><strong>RK4 中间预测点 · 位置—速度相平面</strong><span>k₂ / k₃ 位于同一中间时刻，但状态不同</span></div>
+      <svg viewBox="0 0 600 226" role="img" aria-label="RK4 四个阶段状态在位置速度相平面上的位置">
+        <defs>
+          <marker id="rk4-phase-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+            <path d="M0 0 L6 3 L0 6 Z" fill="#e9b96e" />
+          </marker>
+        </defs>
+        {[0, 1, 2, 3].map((index) => {
+          const y = 34 + index * 48;
+          return <line key={index} x1="54" y1={y} x2="564" y2={y} className="chart-grid-line" />;
+        })}
+        <line x1="54" y1="188" x2="564" y2="188" className="rk4-chart-axis" />
+        <line x1="54" y1="34" x2="54" y2="188" className="rk4-chart-axis" />
+        <polyline points={connector} className="rk4-phase-connector" />
+        {stages.map((stage, index) => {
+          const point = points[index];
+          const tip = project(tangent[index].x, tangent[index].y);
+          return (
+            <g key={stage.label}>
+              <line x1={point.x} y1={point.y} x2={tip.x} y2={tip.y} className="rk4-phase-tangent" markerEnd="url(#rk4-phase-arrow)" />
+              <circle cx={point.x} cy={point.y} r="5" className={"rk4-phase-point rk4-phase-point-" + (index + 1)} />
+              <text x={point.x + 8} y={point.y - 8} className="rk4-phase-label">{stage.label}</text>
+            </g>
+          );
+        })}
+        <text x="564" y="211" textAnchor="end" className="rk4-chart-label">位置 x (m) →</text>
+        <text x="10" y="26" className="rk4-chart-label">速度 v (m/s) ↑</text>
+      </svg>
+      <div className="derivation-chart-legend">
+        <span><i className="rk4-phase-point-legend" />各阶段预测状态</span>
+        <span><i className="rk4-phase-tangent-legend" />该状态处的局部斜率方向</span>
+      </div>
+    </div>
+  );
+}
+
 function rk4ChartPath(
   points: Rk4Point[],
   field: "position" | "velocity",
@@ -756,7 +1108,6 @@ export function Rk4DerivationWorkbench() {
           <div className="lab-section-label derivation-control-divider">SAMPLING & INTEGRATION</div>
           <SliderControl id="rk4-sample-time" label="控制区间 Tₛ" value={sampleTime} min={0.02} max={0.2} step={0.01} format={(value) => value.toFixed(2) + " s"} onChange={setSampleTime} />
           <SliderControl id="rk4-substeps" label="每个控制区间子步数 M" value={substeps} min={1} max={10} step={1} format={(value) => value.toFixed(0)} onChange={setSubsteps} />
-          <VariableLinks items={[{ id: "mass", label: "m" }, { id: "force", label: "F" }, { id: "quadratic-drag", label: "c_d" }, { id: "velocity", label: "v₀" }, { id: "ts", label: "Tₛ" }, { id: "rk-substeps", label: "M" }]} />
           <div className="derivation-equation-output">积分步长 h = Tₛ / M = {result.step.toFixed(5)} s</div>
           <p className="small-hint">共模拟 {RK4_CONTROL_INTERVALS} 个控制区间，保持总区间数不变。M 加倍时，h 减半；RK4 每个子步需要 4 次连续模型求值。</p>
         </div>
@@ -780,6 +1131,7 @@ export function Rk4DerivationWorkbench() {
               </tbody>
             </table>
           </div>
+          <Rk4PhaseDiagram stages={result.stages} step={result.step} />
           <div className="assumption-note"><strong>观察 k₂ 与 k₃</strong><span>两者都位于 t₀+h/2，但预测状态不同：k₂ 使用 x₀+(h/2)k₁；k₃ 使用 x₀+(h/2)k₂。它们不是同一个中点斜率的重复计算，而是在逐步改善中点状态后重新求斜率。</span></div>
           <div className="derivation-step-heading"><b>02</b><strong>用 1 : 2 : 2 : 1 加权，得到本子步状态更新</strong></div>
           <div className="derivation-metric-grid">

@@ -134,6 +134,18 @@ pytest
 
 Supabase 项目尚未创建。数据库 schema、认证策略和 RLS 将在确认目标项目后单独实施；不要把 service role key 放入前端或提交到 Git。
 
+## 前端交互测试
+
+在已执行 `npm ci` 且完成生产构建后，可运行六个核心推导工作台的真实浏览器交互测试：
+
+```bash
+npm install --no-save --package-lock=false @playwright/test
+npx playwright install chromium
+npm run test:e2e
+```
+
+测试会启动生产版 Next.js 服务，并检查输入滑块是否驱动数值结果更新，以及阶段知识检查的作答反馈。CI 自动安装 Playwright 与 Chromium；该测试工具不加入运行时依赖，也不改变锁文件。
+
 ## 工程约束
 
 - 原始辨识数据不可覆盖。
@@ -144,3 +156,25 @@ Supabase 项目尚未创建。数据库 schema、认证策略和 RLS 将在确�
 - 关键直接依赖采用精确版本，升级后必须生成并提交锁文件，执行前端构建与后端测试。
 
 - NMPC 算法教学基准：静态冷/热启动与逐采样周期闭环 SIL 对比，观察 P95/P99 求解时间、模拟采样截止错过率和动力学残差；不作为目标硬件实时性验收
+
+
+## Live-linked visual experiments
+
+- **Constrained optimization:** 3D objective surface, feasible ellipse, candidate point, objective/constraint gradients, projected Lagrange multiplier, gradient-alignment residual, and live minimum/maximum navigation.
+- **System response:** first- and second-order step responses; gain, input, time constant, damping ratio, and natural frequency update the curve and response metrics immediately.
+- **Discretization:** the linear second-order ZOH matrices are computed from the exact closed-form matrix exponential; RK4 and ZOH trajectories/error update on every slider change.
+- **System identification:** excitation/noise controls drive a deterministic browser-side least-squares preview and live signal/residual plots; the propulsion-identification bench also previews motor RPM, thrust, and yaw-torque signals as its noise/plant sliders move. Formal OLS/IV estimation and independent validation remain explicit FastAPI actions.
+- **MPC / NMPC / SIL:** linear MPC debounces a fresh QP solve after parameter changes. Quadrotor dynamics, NMPC, and closed-loop SIL expose live force/torque or target-geometry previews; expensive RK4/SQP/SIL runs remain explicit and clearly distinguished from previews.
+- All major workbenches share the same split-panel and range-slider visual language. See [INTERACTIVE_SIMULATION_DESIGN.md](docs/INTERACTIVE_SIMULATION_DESIGN.md).
+
+
+### Further visual interaction coverage
+
+- **Rigid-body dynamics:** NED force and FRD torque vector diagrams update with mass, attitude, angular velocity, inertia and applied moments; each vector is labelled with its frame and components.
+- **Noisy system identification:** the OLS workbench shows the measured/true signal and a separate prediction-residual trace with a clearly labelled ±2σ estimate band.
+- **ZOH:** sample time, initial position/velocity and held acceleration update A_d, B_d, one-step state prediction, continuous analytic curves and discrete sample markers together.
+- **QP geometry:** candidate control sliders move on the two-dimensional quadratic objective contours; the gradient direction, unconstrained minimizer and candidate cost update together. The view explicitly does not claim constrained feasibility.
+- **RK4:** the k₁–k₄ intermediate states and local slope directions are shown in the position–velocity phase plane alongside the integrated response and error-order comparison.
+- **SQP:** each explicit teaching iteration appends its actual merit and dynamics-defect values to a convergence trace; changing a model parameter resets the trace.
+- **Closed-loop and NMPC:** the closed-loop model, mismatch, disturbance, sensor-noise, timing and constraint controls use range sliders; Q/R weights use logarithmic sliders across decades. Live hover-speed, thrust-to-weight, initial mismatch acceleration, motor lag and target geometry previews update before an explicit SIL run.
+- **Propulsion validation:** voltage, temperature, payload, maximum RPM and drift threshold are adjustable sliders; run identifiers and random seeds remain direct inputs because they are identifiers, not continuous physical parameters.

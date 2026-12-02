@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, History, Play, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
 import { MathBlock } from "@/components/math-block";
 import { QuadrotorCharts, type QuadrotorSample } from "@/components/quadrotor-charts";
@@ -175,6 +175,40 @@ export function QuadrotorWorkbench() {
     config.mass * 9.80665 / (4 * config.thrustCoefficient),
   ) / config.maxMotorSpeed;
   const hoverCommand = Math.min(1, Math.max(0, requiredHoverCommand));
+  const livePreview = useMemo(() => {
+    const speedSquared = config.motorCommands.map((command) => (command * config.maxMotorSpeed) ** 2);
+    const motorThrust = speedSquared.map((speed) => config.thrustCoefficient * speed);
+    const totalThrust = motorThrust.reduce((sum, value) => sum + value, 0);
+    const armScale = config.armLength * config.thrustCoefficient / Math.sqrt(2);
+    const torque: [number, number, number] = [
+      armScale * (-speedSquared[0] - speedSquared[1] + speedSquared[2] + speedSquared[3]),
+      armScale * (speedSquared[0] - speedSquared[1] - speedSquared[2] + speedSquared[3]),
+      config.torqueCoefficient * (-speedSquared[0] + speedSquared[1] - speedSquared[2] + speedSquared[3]),
+    ];
+    const radians = Math.PI / 180;
+    const phi = config.initialRoll * radians;
+    const theta = config.initialPitch * radians;
+    const psi = config.initialYaw * radians;
+    const cphi = Math.cos(phi), sphi = Math.sin(phi);
+    const ctheta = Math.cos(theta), stheta = Math.sin(theta);
+    const cpsi = Math.cos(psi), spsi = Math.sin(psi);
+    const rotation = [
+      [cpsi * ctheta, cpsi * stheta * sphi - spsi * cphi, cpsi * stheta * cphi + spsi * sphi],
+      [spsi * ctheta, spsi * stheta * sphi + cpsi * cphi, spsi * stheta * cphi - cpsi * sphi],
+      [-stheta, ctheta * sphi, ctheta * cphi],
+    ];
+    const acceleration = rotation.map((row, index) =>
+      ((index === 2 ? config.mass * 9.80665 : 0) - totalThrust * row[2]
+        + [config.forceNorth, config.forceEast, config.forceDown][index]) / config.mass,
+    );
+    return {
+      motorThrust,
+      totalThrust,
+      torque,
+      acceleration,
+      thrustToWeightRatio: totalThrust / (config.mass * 9.80665),
+    };
+  }, [config]);
 
   function loadIdentifiedParameters() {
     try {
@@ -367,7 +401,7 @@ export function QuadrotorWorkbench() {
         <div><div className="eyebrow">QUADROTOR DYNAMICS / RK4</div><h2>四旋翼六自由度物理模型</h2></div>
         <span className="tiny-tag">Rigid body · 4 motors · 17 states</span>
       </div>
-      <p className="panel-intro">改变机体质量、惯量、初始姿态或四个电机指令，观察推力差如何产生机体力矩，并通过刚体动力学影响位置、速度和姿态。仿真由后端 RK4 积分，不是前端动画。</p>
+      <p className="panel-intro">拖动参数即可实时观察电机指令对应的准静态推力、合力矩和初始 NED 加速度；点击运行后，再由后端 RK4 生成完整六自由度轨迹。两种视图明确区分瞬时模型计算与时间积分仿真。</p>
       <div className="quadrotor-frame-note">
         <div><strong>NED 世界系</strong><span>X 北 / Y 东 / Z 地</span></div>
         <div><strong>FRD 机体系</strong><span>X 前 / Y 右 / Z 下</span></div>
@@ -456,7 +490,39 @@ export function QuadrotorWorkbench() {
         </div>
 
         <div className="result-panel quad-result-panel">
-          <div className="result-title">悬停能力与仿真结果</div>
+          <div className="result-title">指令、推力与刚体响应 · 实时预览</div>
+          <div className="quad-live-preview">
+            <div className="quad-live-preview-heading"><strong>四电机 X 型布局</strong><span>目标转速 → 准静态推力</span></div>
+            <svg viewBox="0 0 320 170" role="img" aria-label="四旋翼 X 型电机布局及各电机指令强度">
+              <line x1="160" y1="82" x2="112" y2="34" stroke="#71869a" strokeWidth="7" strokeLinecap="round" />
+              <line x1="160" y1="82" x2="208" y2="34" stroke="#71869a" strokeWidth="7" strokeLinecap="round" />
+              <line x1="160" y1="82" x2="208" y2="130" stroke="#71869a" strokeWidth="7" strokeLinecap="round" />
+              <line x1="160" y1="82" x2="112" y2="130" stroke="#71869a" strokeWidth="7" strokeLinecap="round" />
+              <circle cx="160" cy="82" r="15" fill="#263b4b" stroke="#a9bdcf" strokeWidth="2" />
+              <text x="160" y="86" textAnchor="middle" fill="#e5eef4" fontSize="10">CG</text>
+              {config.motorCommands.map((command, index) => {
+                const positions = [{ x: 208, y: 34 }, { x: 208, y: 130 }, { x: 112, y: 130 }, { x: 112, y: 34 }];
+                const point = positions[index];
+                const opacity = 0.22 + command * 0.72;
+                return (
+                  <g key={index}>
+                    <circle cx={point.x} cy={point.y} r="19" fill={"rgba(110,214,197," + opacity.toFixed(2) + ")"} stroke="#a5e8dc" strokeWidth="2" />
+                    <text x={point.x} y={point.y + 4} textAnchor="middle" fill="#071b1b" fontSize="11" fontWeight="700">M{index + 1}</text>
+                    <text x={point.x} y={point.y + (index < 2 ? -25 : 34)} textAnchor="middle" fill="#aebdca" fontSize="9">{(command * 100).toFixed(0)}%</text>
+                  </g>
+                );
+              })}
+              <text x="160" y="13" textAnchor="middle" fill="#8298aa" fontSize="9">机头方向 ↑</text>
+            </svg>
+            <div className="quad-live-metrics">
+              <div><span>指令对应总推力</span><b>{livePreview.totalThrust.toFixed(3)} N</b></div>
+              <div><span>静态推重比</span><b>{livePreview.thrustToWeightRatio.toFixed(3)} : 1</b></div>
+              <div><span>机体力矩 τx / τy / τz</span><b>{livePreview.torque.map((value) => value.toFixed(4)).join(" / ")} N·m</b></div>
+              <div><span>初始 NED 加速度</span><b>{livePreview.acceleration.map((value) => value.toFixed(3)).join(" / ")} m/s²</b></div>
+            </div>
+            <p className="small-hint">该预览按目标电机转速计算准静态推力与初始刚体加速度，实时响应质量、姿态、外力和电机指令；不包含电机一阶滞后与时间积分。完整六自由度轨迹仍由下方 RK4 仿真生成。</p>
+          </div>
+          <div className="result-title">悬停能力与完整仿真结果</div>
           <div className="quad-hover-indicator">
             <span>理论悬停单电机转速指令</span>
             <strong>{(requiredHoverCommand * 100).toFixed(1)}%</strong>

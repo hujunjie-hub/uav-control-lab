@@ -222,7 +222,7 @@ function NumberControl({
 }
 
 function RangeControl({
-  id, label, value, min, max, step, unit, onChange,
+  id, label, value, min, max, step, unit, format, onChange,
 }: {
   id: string;
   label: string;
@@ -231,13 +231,44 @@ function RangeControl({
   max: number;
   step: number;
   unit?: string;
+  format?: (value: number) => string;
   onChange: (value: number) => void;
 }) {
   return (
     <div className="lab-field">
-      <div className="control-row"><label htmlFor={id}>{label}</label><strong>{value.toFixed(1)}{unit ? " " + unit : ""}</strong></div>
+      <div className="control-row"><label htmlFor={id}>{label}</label><strong>{format ? format(value) : value.toFixed(1) + (unit ? " " + unit : "")}</strong></div>
       <input id={id} type="range" min={min} max={max} step={step} value={value}
         onChange={(event) => onChange(Number(event.target.value))} />
+    </div>
+  );
+}
+
+function LogRangeControl({
+  id, label, value, min, max, step, offset = 0, format, onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  offset?: number;
+  format: (value: number) => string;
+  onChange: (value: number) => void;
+}) {
+  const safeValue = Math.min(max, Math.max(min, value));
+  const sliderMin = Math.log10(min + offset);
+  const sliderMax = Math.log10(max + offset);
+  const sliderValue = Math.log10(safeValue + offset);
+  return (
+    <div className="lab-field">
+      <div className="control-row"><label htmlFor={id}>{label}</label><strong>{format(safeValue)}</strong></div>
+      <input id={id} type="range" min={sliderMin} max={sliderMax} step="0.01" value={sliderValue}
+        onChange={(event) => {
+          const raw = Math.pow(10, Number(event.target.value)) - offset;
+          const quantized = min + Math.round((raw - min) / step) * step;
+          onChange(Math.min(max, Math.max(min, Number(quantized.toPrecision(12)))));
+        }} />
     </div>
   );
 }
@@ -597,7 +628,48 @@ export function ClosedLoopWorkbench() {
     configuration.targetEast - currentState.position[1],
     configuration.targetDown - currentState.position[2],
   );
+  const plantMass = physics.mass * (1 + configuration.massMismatchPercent / 100);
+  const plantThrustCoefficient = physics.thrustCoefficient * (1 + configuration.thrustMismatchPercent / 100);
+  const nominalHoverSpeed = Math.sqrt(physics.mass * 9.80665 / (4 * physics.thrustCoefficient));
+  const thrustUnderNominalHoverCommand = 4 * plantThrustCoefficient * nominalHoverSpeed ** 2;
+  const initialDownAcceleration = 9.80665 + configuration.forceDown / plantMass - thrustUnderNominalHoverCommand / plantMass;
+  const maximumPlantThrust = 4 * plantThrustCoefficient * physics.maxMotorSpeed ** 2;
+  const availableThrustToWeight = maximumPlantThrust / (plantMass * 9.80665);
+  const effectivePlantMotorTau = physics.motorTimeConstant * (1 + configuration.motorLagMismatchPercent / 100);
   const latestTime = samples[samples.length - 1]?.time_s ?? 0;
+  const liveTargetData: Data[] = [
+    {
+      type: "scatter3d",
+      mode: "lines",
+      name: "目标误差向量",
+      x: [currentState.position[0], configuration.targetNorth],
+      y: [currentState.position[1], configuration.targetEast],
+      z: [currentState.position[2], configuration.targetDown],
+      line: { color: "#e9b96e", width: 5, dash: "dash" },
+    },
+    {
+      type: "scatter3d",
+      mode: "text+markers",
+      name: "当前被控对象",
+      x: [currentState.position[0]],
+      y: [currentState.position[1]],
+      z: [currentState.position[2]],
+      text: ["当前状态"],
+      textposition: "top center",
+      marker: { color: "#7db5ed", size: 6 },
+    },
+    {
+      type: "scatter3d",
+      mode: "text+markers",
+      name: "参考目标",
+      x: [configuration.targetNorth],
+      y: [configuration.targetEast],
+      z: [configuration.targetDown],
+      text: ["目标点"],
+      textposition: "top center",
+      marker: { color: "#6ed6c5", size: 7, symbol: "diamond" },
+    },
+  ];
 
   return (
     <section className="panel closed-loop-workbench">
@@ -616,22 +688,22 @@ export function ClosedLoopWorkbench() {
         <div className="lab-controls">
           <div className="lab-section-label">01 / NOMINAL CONTROLLER MODEL</div>
           <div className="closed-loop-control-grid">
-            <NumberControl id="cl-mass" label="整机质量" value={physics.mass} min={0.3} max={20} step={0.05} unit="kg" onChange={(value) => updatePhysics("mass", value)} />
-            <NumberControl id="cl-arm" label="电机臂长" value={physics.armLength} min={0.05} max={0.8} step={0.01} unit="m" onChange={(value) => updatePhysics("armLength", value)} />
-            <NumberControl id="cl-kf" label="推力系数 kf" value={physics.thrustCoefficient} min={1e-7} max={1e-4} step={1e-7} onChange={(value) => updatePhysics("thrustCoefficient", value)} />
-            <NumberControl id="cl-km" label="反扭矩系数 km" value={physics.torqueCoefficient} min={1e-9} max={1e-5} step={1e-9} onChange={(value) => updatePhysics("torqueCoefficient", value)} />
-            <NumberControl id="cl-tau" label="电机时间常数 τm" value={physics.motorTimeConstant} min={0.002} max={1} step={0.001} unit="s" onChange={(value) => updatePhysics("motorTimeConstant", value)} />
-            <NumberControl id="cl-max-rpm" label="最大电机角速度" value={physics.maxMotorSpeed} min={101} max={3000} step={10} unit="rad/s" onChange={(value) => updatePhysics("maxMotorSpeed", value)} />
+            <RangeControl id="cl-mass" label="整机质量" value={physics.mass} min={0.3} max={20} step={0.05} format={(value) => value.toFixed(2) + " kg"} onChange={(value) => updatePhysics("mass", value)} />
+            <RangeControl id="cl-arm" label="电机臂长" value={physics.armLength} min={0.05} max={0.8} step={0.01} format={(value) => value.toFixed(2) + " m"} onChange={(value) => updatePhysics("armLength", value)} />
+            <RangeControl id="cl-kf" label="推力系数 kf" value={physics.thrustCoefficient} min={1e-7} max={1e-4} step={1e-7} format={(value) => value.toExponential(2)} onChange={(value) => updatePhysics("thrustCoefficient", value)} />
+            <RangeControl id="cl-km" label="反扭矩系数 km" value={physics.torqueCoefficient} min={1e-9} max={1e-5} step={1e-9} format={(value) => value.toExponential(2)} onChange={(value) => updatePhysics("torqueCoefficient", value)} />
+            <RangeControl id="cl-tau" label="电机时间常数 τm" value={physics.motorTimeConstant} min={0.002} max={1} step={0.001} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updatePhysics("motorTimeConstant", value)} />
+            <RangeControl id="cl-max-rpm" label="最大电机角速度" value={physics.maxMotorSpeed} min={100} max={3000} step={10} format={(value) => value.toFixed(0) + " rad/s"} onChange={(value) => updatePhysics("maxMotorSpeed", value)} />
           </div>
 
           <div className="lab-section-label closed-loop-section-divider">02 / REFERENCE & EXECUTION</div>
           <div className="closed-loop-control-grid">
-            <NumberControl id="cl-target-n" label="目标北向 N" value={configuration.targetNorth} min={-20} max={20} step={0.05} unit="m" onChange={(value) => updateConfiguration("targetNorth", value)} />
-            <NumberControl id="cl-target-e" label="目标东向 E" value={configuration.targetEast} min={-20} max={20} step={0.05} unit="m" onChange={(value) => updateConfiguration("targetEast", value)} />
-            <NumberControl id="cl-target-d" label="目标地向 D" value={configuration.targetDown} min={-20} max={20} step={0.05} unit="m" onChange={(value) => updateConfiguration("targetDown", value)} />
-            <NumberControl id="cl-ts" label="控制采样周期 Ts" value={configuration.sampleTime} min={0.005} max={0.02} step={0.001} unit="s" onChange={(value) => updateConfiguration("sampleTime", value)} />
-            <NumberControl id="cl-horizon" label="预测步长 N" value={configuration.horizon} min={4} max={15} step={1} onChange={(value) => updateConfiguration("horizon", Math.round(value))} />
-            <NumberControl id="cl-steps" label="SIL 控制周期数" value={configuration.maxSteps} min={1} max={10} step={1} onChange={(value) => updateConfiguration("maxSteps", Math.round(value))} />
+            <RangeControl id="cl-target-n" label="目标北向 N" value={configuration.targetNorth} min={-20} max={20} step={0.1} unit="m" onChange={(value) => updateConfiguration("targetNorth", value)} />
+            <RangeControl id="cl-target-e" label="目标东向 E" value={configuration.targetEast} min={-20} max={20} step={0.1} unit="m" onChange={(value) => updateConfiguration("targetEast", value)} />
+            <RangeControl id="cl-target-d" label="目标地向 D" value={configuration.targetDown} min={-20} max={20} step={0.1} unit="m" onChange={(value) => updateConfiguration("targetDown", value)} />
+            <RangeControl id="cl-ts" label="控制采样周期 Ts" value={configuration.sampleTime} min={0.005} max={0.02} step={0.001} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfiguration("sampleTime", value)} />
+            <RangeControl id="cl-horizon" label="预测步长 N" value={configuration.horizon} min={4} max={15} step={1} format={(value) => value.toFixed(0) + " 步"} onChange={(value) => updateConfiguration("horizon", Math.round(value))} />
+            <RangeControl id="cl-steps" label="SIL 控制周期数" value={configuration.maxSteps} min={1} max={10} step={1} format={(value) => value.toFixed(0) + " 周期"} onChange={(value) => updateConfiguration("maxSteps", Math.round(value))} />
           </div>
 
           <div className="lab-section-label closed-loop-section-divider">03 / PLANT MISMATCH & DISTURBANCE</div>
@@ -642,28 +714,29 @@ export function ClosedLoopWorkbench() {
             <RangeControl id="cl-tau-mismatch" label="被控模型电机滞后偏差" value={configuration.motorLagMismatchPercent} min={-20} max={20} step={1} unit="%" onChange={(value) => updateConfiguration("motorLagMismatchPercent", value)} />
             <RangeControl id="cl-sensor-noise" label="传感器噪声强度" value={configuration.sensorNoiseScale} min={0} max={3} step={0.1} unit="×" onChange={(value) => updateConfiguration("sensorNoiseScale", value)} />
             <NumberControl id="cl-random-seed" label="可复现实验随机种子" value={configuration.randomSeed} min={1} max={999999} step={1} onChange={(value) => updateConfiguration("randomSeed", Math.round(value))} />
-            <NumberControl id="cl-force-n" label="外力 N" value={configuration.forceNorth} min={-20} max={20} step={0.1} unit="N" onChange={(value) => updateConfiguration("forceNorth", value)} />
-            <NumberControl id="cl-force-e" label="外力 E" value={configuration.forceEast} min={-20} max={20} step={0.1} unit="N" onChange={(value) => updateConfiguration("forceEast", value)} />
-            <NumberControl id="cl-force-d" label="外力 D" value={configuration.forceDown} min={-20} max={20} step={0.1} unit="N" onChange={(value) => updateConfiguration("forceDown", value)} />
+            <RangeControl id="cl-force-n" label="外力 N" value={configuration.forceNorth} min={-20} max={20} step={0.1} format={(value) => value.toFixed(1) + " N"} onChange={(value) => updateConfiguration("forceNorth", value)} />
+            <RangeControl id="cl-force-e" label="外力 E" value={configuration.forceEast} min={-20} max={20} step={0.1} format={(value) => value.toFixed(1) + " N"} onChange={(value) => updateConfiguration("forceEast", value)} />
+            <RangeControl id="cl-force-d" label="外力 D" value={configuration.forceDown} min={-20} max={20} step={0.1} format={(value) => value.toFixed(1) + " N"} onChange={(value) => updateConfiguration("forceDown", value)} />
           </div>
 
           <details className="quad-nmpc-advanced closed-loop-advanced">
             <summary>高级优化参数与动力学参数</summary>
             <div className="closed-loop-control-grid">
-              <NumberControl id="cl-ix" label="惯量 Ix" value={physics.inertiaX} min={0.001} max={2} step={0.001} unit="kg·m²" onChange={(value) => updatePhysics("inertiaX", value)} />
-              <NumberControl id="cl-iy" label="惯量 Iy" value={physics.inertiaY} min={0.001} max={2} step={0.001} unit="kg·m²" onChange={(value) => updatePhysics("inertiaY", value)} />
-              <NumberControl id="cl-iz" label="惯量 Iz" value={physics.inertiaZ} min={0.001} max={2} step={0.001} unit="kg·m²" onChange={(value) => updatePhysics("inertiaZ", value)} />
-              <NumberControl id="cl-drag" label="平动阻尼" value={physics.linearDrag} min={0} max={10} step={0.01} onChange={(value) => updatePhysics("linearDrag", value)} />
-              <NumberControl id="cl-damping" label="角速度阻尼" value={physics.angularDamping} min={0} max={1} step={0.001} onChange={(value) => updatePhysics("angularDamping", value)} />
-              <NumberControl id="cl-q-position" label="位置权重 Qp" value={configuration.qPosition} min={1} max={10000} step={1} onChange={(value) => updateConfiguration("qPosition", value)} />
-              <NumberControl id="cl-q-velocity" label="速度权重 Qv" value={configuration.qVelocity} min={0} max={10000} step={0.1} onChange={(value) => updateConfiguration("qVelocity", value)} />
-              <NumberControl id="cl-r-motor" label="电机输入权重 R" value={configuration.rMotor} min={0.001} max={10000} step={0.01} onChange={(value) => updateConfiguration("rMotor", value)} />
-              <NumberControl id="cl-r-delta" label="电机变化率权重 RΔ" value={configuration.rMotorDelta} min={0} max={10000} step={0.01} onChange={(value) => updateConfiguration("rMotorDelta", value)} />
-              <NumberControl id="cl-max-velocity" label="最大速度" value={configuration.maxVelocity} min={0.2} max={50} step={0.1} unit="m/s" onChange={(value) => updateConfiguration("maxVelocity", value)} />
-              <NumberControl id="cl-max-tilt" label="最大倾角" value={configuration.maxTilt} min={5} max={60} step={1} unit="deg" onChange={(value) => updateConfiguration("maxTilt", value)} />
-              <NumberControl id="cl-max-rate" label="最大角速度" value={configuration.maxBodyRate} min={0.1} max={20} step={0.1} unit="rad/s" onChange={(value) => updateConfiguration("maxBodyRate", value)} />
-              <NumberControl id="cl-time-limit" label="单次求解预算" value={configuration.timeLimit} min={0.06} max={5} step={0.05} unit="s" onChange={(value) => updateConfiguration("timeLimit", value)} />
-              <NumberControl id="cl-iterations" label="最大迭代次数" value={configuration.maxIterations} min={5} max={150} step={1} onChange={(value) => updateConfiguration("maxIterations", Math.round(value))} />
+              <RangeControl id="cl-ix" label="惯量 Ix" value={physics.inertiaX} min={0.001} max={2} step={0.001} format={(value) => value.toFixed(3) + " kg·m²"} onChange={(value) => updatePhysics("inertiaX", value)} />
+              <RangeControl id="cl-iy" label="惯量 Iy" value={physics.inertiaY} min={0.001} max={2} step={0.001} format={(value) => value.toFixed(3) + " kg·m²"} onChange={(value) => updatePhysics("inertiaY", value)} />
+              <RangeControl id="cl-iz" label="惯量 Iz" value={physics.inertiaZ} min={0.001} max={2} step={0.001} format={(value) => value.toFixed(3) + " kg·m²"} onChange={(value) => updatePhysics("inertiaZ", value)} />
+              <RangeControl id="cl-drag" label="平动阻尼" value={physics.linearDrag} min={0} max={10} step={0.01} format={(value) => value.toFixed(2)} onChange={(value) => updatePhysics("linearDrag", value)} />
+              <RangeControl id="cl-damping" label="角速度阻尼" value={physics.angularDamping} min={0} max={1} step={0.001} format={(value) => value.toFixed(3)} onChange={(value) => updatePhysics("angularDamping", value)} />
+              <LogRangeControl id="cl-q-position" label="位置权重 Qp" value={configuration.qPosition} min={1} max={10000} step={1} format={(value) => value.toFixed(1)} onChange={(value) => updateConfiguration("qPosition", value)} />
+              <LogRangeControl id="cl-q-velocity" label="速度权重 Qv" value={configuration.qVelocity} min={0} max={10000} step={0.1} offset={1} format={(value) => value.toFixed(1)} onChange={(value) => updateConfiguration("qVelocity", value)} />
+              <LogRangeControl id="cl-r-motor" label="电机输入权重 R" value={configuration.rMotor} min={0.001} max={10000} step={0.001} format={(value) => value.toFixed(3)} onChange={(value) => updateConfiguration("rMotor", value)} />
+              <LogRangeControl id="cl-r-delta" label="电机变化率权重 RΔ" value={configuration.rMotorDelta} min={0} max={10000} step={0.01} offset={1} format={(value) => value.toFixed(3)} onChange={(value) => updateConfiguration("rMotorDelta", value)} />
+              <p className="small-hint">Qp、Qv、R、RΔ 使用对数滑块，便于跨数量级观察权重变化；随机种子保留精确数值输入，不作为连续物理参数处理。</p>
+              <RangeControl id="cl-max-velocity" label="最大速度" value={configuration.maxVelocity} min={0.2} max={50} step={0.1} format={(value) => value.toFixed(1) + " m/s"} onChange={(value) => updateConfiguration("maxVelocity", value)} />
+              <RangeControl id="cl-max-tilt" label="最大倾角" value={configuration.maxTilt} min={5} max={60} step={1} format={(value) => value.toFixed(0) + "°"} onChange={(value) => updateConfiguration("maxTilt", value)} />
+              <RangeControl id="cl-max-rate" label="最大角速度" value={configuration.maxBodyRate} min={0.1} max={20} step={0.1} format={(value) => value.toFixed(1) + " rad/s"} onChange={(value) => updateConfiguration("maxBodyRate", value)} />
+              <RangeControl id="cl-time-limit" label="单次求解预算" value={configuration.timeLimit} min={0.06} max={5} step={0.01} format={(value) => value.toFixed(2) + " s"} onChange={(value) => updateConfiguration("timeLimit", value)} />
+              <RangeControl id="cl-iterations" label="最大迭代次数" value={configuration.maxIterations} min={5} max={150} step={1} format={(value) => value.toFixed(0)} onChange={(value) => updateConfiguration("maxIterations", Math.round(value))} />
             </div>
           </details>
 
@@ -692,6 +765,39 @@ export function ClosedLoopWorkbench() {
             <div><span>当前 Roll / Pitch</span><b>{currentState.attitude[0].toFixed(2)}° / {currentState.attitude[1].toFixed(2)}°</b></div>
             <div><span>控制周期</span><b>{samples.length}</b></div>
           </div>
+          <section className="closed-loop-live-target">
+            <div className="chart-card-heading"><strong>当前状态与参考目标 · 实时几何预览</strong><span>拖动目标坐标即时更新</span></div>
+            <Plot
+              data={liveTargetData}
+              layout={{
+                ...BASE_LAYOUT,
+                height: 235,
+                margin: { l: 0, r: 0, t: 4, b: 0 },
+                showlegend: true,
+                scene: {
+                  aspectmode: "data",
+                  xaxis: { title: { text: "北 N (m)" }, gridcolor: "#34404a", color: "#9aabc0" },
+                  yaxis: { title: { text: "东 E (m)" }, gridcolor: "#34404a", color: "#9aabc0" },
+                  zaxis: { title: { text: "地 D (m)" }, gridcolor: "#34404a", color: "#9aabc0", autorange: "reversed" },
+                  bgcolor: "#111c2a",
+                },
+              }}
+              config={{ displayModeBar: false, responsive: true }}
+              useResizeHandler
+              style={{ width: "100%" }}
+            />
+            <div className="quad-nmpc-live-summary">
+              <span>目标距离 <strong>{finalDistance.toFixed(3)} m</strong></span>
+              <span>预测时域 <strong>{configuration.horizon} × {configuration.sampleTime.toFixed(3)} = {(configuration.horizon * configuration.sampleTime).toFixed(3)} s</strong></span>
+            </div>
+            <div className="closed-loop-live-metrics">
+              <div><span>名义悬停电机角速度</span><b>{nominalHoverSpeed.toFixed(1)} rad/s</b></div>
+              <div><span>最大推力 / 实际重量</span><b>{availableThrustToWeight.toFixed(2)} ×</b></div>
+              <div><span>名义悬停指令下 D 轴初始加速度</span><b>{initialDownAcceleration.toFixed(3)} m/s²</b></div>
+              <div><span>失配后的电机时间常数</span><b>{effectivePlantMotorTau.toFixed(3)} s</b></div>
+            </div>
+            <p className="small-hint">上方几何图与下方能力指标均为当前参数的即时解析预览。初始 D 轴加速度按名义悬停转速施加到含质量 / 推力失配的被控模型计算；它不是闭环 SIL 轨迹，也不包含电机动态过程。真实轨迹、扰动响应和求解器诊断只在运行 SIL 后产生。</p>
+          </section>
           {latestSolver && (
             <>
               <div className="closed-loop-solver-grid">

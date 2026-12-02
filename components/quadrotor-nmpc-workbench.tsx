@@ -272,25 +272,6 @@ function RangeControl({
   );
 }
 
-function NumberControl({
-  id, label, value, min, max, step, onChange,
-}: {
-  id: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <div className="lab-field">
-      <div className="control-row"><label htmlFor={id}>{label}</label></div>
-      <input id={id} className="field-number" type="number" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Math.min(max, Math.max(min, Number(event.target.value) || 0)))} />
-    </div>
-  );
-}
-
 const chartLayout: Partial<Layout> = {
   autosize: true,
   height: 320,
@@ -977,6 +958,49 @@ export function QuadrotorNMPCWorkbench() {
     },
   ] : [];
   const flightEstimate = flightIdResult?.estimated_parameters;
+  const targetDistance = Math.hypot(
+    config.targetNorth - currentState.position[0],
+    config.targetEast - currentState.position[1],
+    config.targetDown - currentState.position[2],
+  );
+  const hoverMotorSpeed = Math.sqrt(config.mass * 9.80665 / (4 * config.thrustCoefficient));
+  const maximumThrust = 4 * config.thrustCoefficient * config.maxMotorSpeed ** 2;
+  const thrustToWeightRatio = maximumThrust / (config.mass * 9.80665);
+  const maxHorizontalAcceleration = 9.80665 * Math.tan(config.maxTilt * Math.PI / 180);
+  const hoverMotorHeadroom = config.maxMotorSpeed > 0 ? hoverMotorSpeed / config.maxMotorSpeed : 0;
+  const targetPreviewData: Data[] = [
+    {
+      type: "scatter3d",
+      mode: "lines",
+      name: "目标误差向量",
+      x: [currentState.position[0], config.targetNorth],
+      y: [currentState.position[1], config.targetEast],
+      z: [currentState.position[2], config.targetDown],
+      line: { color: "#e9b96e", width: 5, dash: "dash" },
+    },
+    {
+      type: "scatter3d",
+      mode: "text+markers",
+      name: "当前状态",
+      x: [currentState.position[0]],
+      y: [currentState.position[1]],
+      z: [currentState.position[2]],
+      text: ["当前状态"],
+      textposition: "top center",
+      marker: { color: "#7db5ed", size: 6 },
+    },
+    {
+      type: "scatter3d",
+      mode: "text+markers",
+      name: "局部目标",
+      x: [config.targetNorth],
+      y: [config.targetEast],
+      z: [config.targetDown],
+      text: ["目标点"],
+      textposition: "top center",
+      marker: { color: "#6ed6c5", size: 7, symbol: "diamond" },
+    },
+  ];
 
   return (
     <section className="panel quadrotor-nmpc-workbench" id="quadrotor-nmpc-workbench">
@@ -995,9 +1019,9 @@ export function QuadrotorNMPCWorkbench() {
         <div className="lab-controls">
           <div className="lab-section-label">REFERENCE / LOCAL TARGET (NED)</div>
           <div className="quad-nmpc-target-grid">
-            <NumberControl id="nmpc-target-n" label="目标北向 N (m)" value={config.targetNorth} min={-20} max={20} step={0.1} onChange={(value) => updateConfig("targetNorth", value)} />
-            <NumberControl id="nmpc-target-e" label="目标东向 E (m)" value={config.targetEast} min={-20} max={20} step={0.1} onChange={(value) => updateConfig("targetEast", value)} />
-            <NumberControl id="nmpc-target-d" label="目标地向 D (m)" value={config.targetDown} min={-20} max={20} step={0.1} onChange={(value) => updateConfig("targetDown", value)} />
+            <RangeControl id="nmpc-target-n" label="目标北向 N" value={config.targetNorth} min={-20} max={20} step={0.1} format={(value) => value.toFixed(1) + " m"} onChange={(value) => updateConfig("targetNorth", value)} />
+            <RangeControl id="nmpc-target-e" label="目标东向 E" value={config.targetEast} min={-20} max={20} step={0.1} format={(value) => value.toFixed(1) + " m"} onChange={(value) => updateConfig("targetEast", value)} />
+            <RangeControl id="nmpc-target-d" label="目标地向 D" value={config.targetDown} min={-20} max={20} step={0.1} format={(value) => value.toFixed(1) + " m"} onChange={(value) => updateConfig("targetDown", value)} />
           </div>
 
           <div className="lab-section-label quad-divider">PREDICTION / COMPUTE BUDGET</div>
@@ -1064,13 +1088,14 @@ export function QuadrotorNMPCWorkbench() {
               <RangeControl id="nmpc-flight-id-motor-noise" label="电机转速噪声标准差" value={flightIdMotorNoise} min={0} max={1} step={0.02} format={(value) => value.toFixed(2) + " rad/s"} onChange={(value) => { setFlightIdMotorNoise(value); setFlightIdResult(null); setFlightIdError(""); }} />
             </details>
             <div className="quad-nmpc-id-actions">
-              <NumberControl
+              <RangeControl
                 id="nmpc-flight-id-samples"
                 label="激励样本数"
                 value={flightIdSamples}
                 min={100}
                 max={2000}
                 step={50}
+                format={(value) => value.toFixed(0) + " 个样本"}
                 onChange={(value) => { setFlightIdSamples(value); setFlightIdResult(null); setFlightIdError(""); }}
               />
               <button
@@ -1198,8 +1223,8 @@ export function QuadrotorNMPCWorkbench() {
           <div className="quad-nmpc-sil-panel">
             <div className="lab-section-label">CLOSED-LOOP SIL / MODEL MISMATCH</div>
             <div className="quad-nmpc-sil-controls">
-              <NumberControl id="nmpc-sil-steps" label="闭环采样步数" value={silSteps} min={1} max={10} step={1} onChange={(value) => { setSilSteps(value); invalidateSilResults(); }} />
-              <NumberControl id="nmpc-sil-disturbance" label="北向外部扰动力 (N)" value={silDisturbance} min={-2} max={2} step={0.05} onChange={(value) => { setSilDisturbance(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-steps" label="闭环采样步数" value={silSteps} min={1} max={10} step={1} format={(value) => value.toFixed(0) + " 步"} onChange={(value) => { setSilSteps(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-disturbance" label="北向外部扰动力" value={silDisturbance} min={-2} max={2} step={0.05} format={(value) => value.toFixed(2) + " N"} onChange={(value) => { setSilDisturbance(value); invalidateSilResults(); }} />
             </div>
             <details className="quad-nmpc-advanced quad-nmpc-sil-advanced">
               <summary>被控对象参数偏差与传感器噪声</summary>
@@ -1326,6 +1351,28 @@ export function QuadrotorNMPCWorkbench() {
 
         <div className="result-panel quad-nmpc-result">
           <div className="result-title">非线性优化诊断</div>
+          <section className="quad-nmpc-live-target">
+            <div className="chart-card-heading"><strong>目标位置与当前状态 · 实时几何预览</strong><span>拖动目标坐标即时更新</span></div>
+            <Plot
+              data={targetPreviewData}
+              layout={{ ...chartLayout, height: 235, margin: { l: 0, r: 0, t: 6, b: 0 } }}
+              config={{ displayModeBar: false, displaylogo: false, responsive: true }}
+              useResizeHandler
+              style={{ width: "100%" }}
+            />
+            <div className="quad-nmpc-live-summary">
+              <span>当前目标距离 <strong>{targetDistance.toFixed(3)} m</strong></span>
+              <span>预测时域 <strong>{config.horizon} × {config.sampleTime.toFixed(3)} = {(config.horizon * config.sampleTime).toFixed(3)} s</strong></span>
+            </div>
+            <div className="quad-nmpc-capability-preview">
+              <div><span>名义悬停电机角速度</span><b>{hoverMotorSpeed.toFixed(1)} rad/s</b></div>
+              <div><span>最大推力 / 重量</span><b>{thrustToWeightRatio.toFixed(2)} ×</b></div>
+              <div><span>最大倾角对应水平加速度</span><b>{maxHorizontalAcceleration.toFixed(2)} m/s²</b></div>
+              <div><span>悬停转速 / 最大转速</span><b>{(hoverMotorHeadroom * 100).toFixed(1)}%</b></div>
+            </div>
+            <p className="small-hint">能力指标由当前质量、推力系数、最大转速和倾角限制即时计算；水平加速度按推力方向倾斜且总推力约等于重量的简化关系估算。它们是解析预览，不是 SQP 轨迹或闭环 SIL 结果。</p>
+            <p className="small-hint">该图只显示当前状态与局部目标的几何关系，不代表 SQP 已找到可行轨迹。非线性优化和闭环 SIL 仍需显式运行，以便检查求解时间、动力学残差与控制授权。</p>
+          </section>
           {error ? <div className="error-message">{error}</div> : result ? (
             <>
               <div className="quad-nmpc-status"><span className={result.feasible ? "state-current" : "state-muted"}>{result.status}</span><span>{result.iterations} 次迭代</span><span>{result.solver_time_ms.toFixed(1)} ms</span></div>
