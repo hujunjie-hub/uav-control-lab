@@ -192,7 +192,7 @@ function exportSessionCsv(session: ClosedLoopSession) {
     sample.dynamics_max_residual,
     sample.decision_bound_max_violation,
     sample.control_authorized,
-    JSON.stringify(sample.active_constraints),
+    '"' + JSON.stringify(sample.active_constraints).replace(/"/g, '""') + '"',
   ].join(","));
   downloadFile(session.id + ".csv", [header.join(","), ...rows].join("\n"), "text/csv;charset=utf-8");
 }
@@ -715,7 +715,7 @@ export function ClosedLoopWorkbench() {
 
       <div className="closed-loop-evidence-note">
         <strong>验证边界</strong>
-        <span>控制器每周期运行 NMPC；首个电机指令交给独立参数配置的六自由度 SIL 被控模型执行，再把执行后的状态反馈给下一周期。外力只施加到被控模型，控制器不知道该扰动。两侧共用当前 RK4 物理方程实现，但可设置质量、推力系数和电机滞后失配。该结果属于软件在环仿真，不是 HIL 或真实飞行证据。</span>
+        <span>后端在每个采样点加入可复现的传感器噪声，再运行 NMPC；只有获得控制授权的首个电机指令才会施加到独立参数配置的六自由度 SIL 被控模型。外力只施加到被控模型，控制器不知道该扰动。两侧共用当前 RK4 物理方程实现，但可设置质量、惯量、推力系数和电机滞后失配。该结果属于软件在环仿真，不是 HIL 或真实飞行证据。</span>
       </div>
 
       <div className="closed-loop-chart-grid">
