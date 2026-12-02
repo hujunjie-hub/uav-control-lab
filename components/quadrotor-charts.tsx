@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import type { Data, Layout } from "plotly.js";
 
@@ -33,7 +34,21 @@ const base: Partial<Layout> = {
 };
 
 export function QuadrotorCharts({ trace }: { trace: QuadrotorSample[] }) {
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const activeIndex = Math.min(selectedIndex, Math.max(0, trace.length - 1));
+  const selected = trace[activeIndex];
+  const selectedTime = selected?.time_s ?? 0;
   const time = trace.map((sample) => sample.time_s);
+  const cursor = [{
+    type: "line" as const,
+    xref: "x" as const,
+    yref: "paper" as const,
+    x0: selectedTime,
+    x1: selectedTime,
+    y0: 0,
+    y1: 1,
+    line: { color: "#f0c36d", width: 1.5, dash: "dot" as const },
+  }];
   const north = trace.map((sample) => sample.position_ned_m[0]);
   const east = trace.map((sample) => sample.position_ned_m[1]);
   const down = trace.map((sample) => sample.position_ned_m[2]);
@@ -48,6 +63,20 @@ export function QuadrotorCharts({ trace }: { trace: QuadrotorSample[] }) {
     line: { color: "#6ed6c5", width: 5 },
     hovertemplate: "N: %{x:.3f} m<br>E: %{y:.3f} m<br>D: %{z:.3f} m<extra></extra>",
   }];
+
+  if (selected) {
+    trajectory.push({
+      type: "scatter3d",
+      mode: "markers",
+      name: "当前时刻",
+      x: [selected.position_ned_m[0]],
+      y: [selected.position_ned_m[1]],
+      z: [selected.position_ned_m[2]],
+      marker: { color: "#f0c36d", size: 5, line: { color: "#fff0c7", width: 1 } },
+      hovertemplate: "当前时刻 · t=%{text}<extra></extra>",
+      text: [`${selectedTime.toFixed(3)} s`],
+    });
+  }
 
   const attitude: Data[] = [
     { x: time, y: trace.map((sample) => sample.attitude_euler_deg[0]), type: "scatter", mode: "lines", name: "Roll φ", line: { color: "#6ed6c5", width: 2 } },
@@ -69,6 +98,34 @@ export function QuadrotorCharts({ trace }: { trace: QuadrotorSample[] }) {
   ];
 
   return (
+    <div className="quadrotor-playback panel">
+      <div className="quadrotor-playback-heading">
+        <div><span className="eyebrow">SYNCHRONIZED PLAYBACK</span><strong>拖动时间轴，联动查看同一时刻的状态</strong></div>
+        <output>{selectedTime.toFixed(3)} s</output>
+      </div>
+      <input
+        aria-label="仿真时间进度"
+        type="range"
+        min={0}
+        max={Math.max(0, trace.length - 1)}
+        step={1}
+        value={activeIndex}
+        onChange={(event) => setSelectedIndex(Number(event.target.value))}
+        disabled={trace.length < 2}
+      />
+      <div className="quadrotor-playback-range"><span>0.000 s</span><span>{trace[trace.length - 1]?.time_s.toFixed(3) ?? "0.000"} s</span></div>
+      {selected && (
+        <div className="quadrotor-playback-readouts">
+          <div><span>位置 N / E / D</span><strong>{selected.position_ned_m.map((v) => v.toFixed(2)).join(" / ")} m</strong></div>
+          <div><span>速度 N / E / D</span><strong>{selected.velocity_ned_m_s.map((v) => v.toFixed(2)).join(" / ")} m/s</strong></div>
+          <div><span>姿态 Roll / Pitch / Yaw</span><strong>{selected.attitude_euler_deg.map((v) => v.toFixed(1)).join(" / ")}°</strong></div>
+          <div><span>机体角速度 p / q / r</span><strong>{selected.body_rates_rad_s.map((v) => v.toFixed(2)).join(" / ")} rad/s</strong></div>
+          <div><span>电机转速 M1–M4</span><strong>{selected.motor_speed_rad_s.map((v) => v.toFixed(0)).join(" / ")} rad/s</strong></div>
+          <div><span>当前总推力</span><strong>{selected.total_thrust_n.toFixed(2)} N</strong></div>
+        </div>
+      )}
+      <p className="quadrotor-playback-note">黄色标记表示当前采样时刻；三维轨迹、姿态角、电机转速和总推力曲线共享同一时间游标。</p>
+    </div>
     <div className="quadrotor-chart-grid">
       <section className="chart-card quadrotor-trajectory-card">
         <div className="chart-card-heading"><strong>机体质心三维轨迹</strong><span>NED · m</span></div>
@@ -94,15 +151,15 @@ export function QuadrotorCharts({ trace }: { trace: QuadrotorSample[] }) {
       </section>
       <section className="chart-card">
         <div className="chart-card-heading"><strong>姿态角响应</strong><span>ZYX 欧拉角 · deg</span></div>
-        <Plot data={attitude} layout={{ ...base, yaxis: { ...base.yaxis, title: { text: "角度 (°)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+        <Plot data={attitude} layout={{ ...base, shapes: cursor, yaxis: { ...base.yaxis, title: { text: "角度 (°)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
       </section>
       <section className="chart-card">
         <div className="chart-card-heading"><strong>四电机转速响应</strong><span>Ωᵢ · rad/s</span></div>
-        <Plot data={motors} layout={{ ...base, yaxis: { ...base.yaxis, title: { text: "转速 (rad/s)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+        <Plot data={motors} layout={{ ...base, shapes: cursor, yaxis: { ...base.yaxis, title: { text: "转速 (rad/s)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
       </section>
       <section className="chart-card">
         <div className="chart-card-heading"><strong>总推力响应</strong><span>T · N</span></div>
-        <Plot data={thrust} layout={{ ...base, yaxis: { ...base.yaxis, title: { text: "推力 (N)" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+        <Plot data={thrust} layout={{ ...base, shapes: cursor, yaxis: { ...base.yaxis, title: { text: "推力 (N)" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
       </section>
     </div>
   );
