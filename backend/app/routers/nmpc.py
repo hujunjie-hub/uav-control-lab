@@ -68,6 +68,56 @@ def _unpack(decision: np.ndarray, horizon: int) -> tuple[np.ndarray, np.ndarray]
     return states, controls
 
 
+STATE_JACOBIAN_RELATIVE_STEP = 1e-5
+CONTROL_JACOBIAN_STEP = 1e-5
+
+
+def _finite_difference_transition_jacobians(
+    previous_state: np.ndarray,
+    control: np.ndarray,
+    physics: QuadrotorSimulationRequest,
+    sample_time: float,
+    *,
+    include_state_jacobian: bool = True,
+) -> tuple[np.ndarray | None, np.ndarray]:
+    """Approximate RK4 transition sensitivities with scale-aware forward differences."""
+    base_prediction = _rk4_step(previous_state, control, physics, sample_time)
+    state_jacobian = None
+    if include_state_jacobian:
+        state_jacobian = np.empty((STATE_DIMENSION, STATE_DIMENSION), dtype=float)
+        for state_index in range(STATE_DIMENSION):
+            step = STATE_JACOBIAN_RELATIVE_STEP * max(
+                1.0,
+                abs(float(previous_state[state_index])),
+            )
+            perturbed_state = previous_state.copy()
+            perturbed_state[state_index] += step
+            state_jacobian[:, state_index] = (
+                _rk4_step(perturbed_state, control, physics, sample_time)
+                - base_prediction
+            ) / step
+
+    control_jacobian = np.empty((STATE_DIMENSION, CONTROL_DIMENSION), dtype=float)
+    for control_index in range(CONTROL_DIMENSION):
+        perturbed_control = control.copy()
+        perturbed_control[control_index] += CONTROL_JACOBIAN_STEP
+        control_jacobian[:, control_index] = (
+            _rk4_step(previous_state, perturbed_control, physics, sample_time)
+            - base_prediction
+        ) / CONTROL_JACOBIAN_STEP
+    return state_jacobian, control_jacobian
+
+
+def _shift_warm_start_sequence(
+    control_sequence: list[list[float]],
+) -> list[list[float]]:
+    """Drop the executed first action and hold the final action to preserve horizon length."""
+    if not control_sequence:
+        return []
+    shifted = control_sequence[1:] + [control_sequence[-1]]
+    return [row.copy() for row in shifted]
+
+
 @router.post("/quadrotor-position", response_model=QuadrotorNMPCResponse)
 def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse:
     """Solve a nonlinear quadrotor position NMPC problem with RK4 multiple shooting and SLSQP."""
@@ -283,30 +333,19 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         for index in range(horizon):
             previous_state = initial_state if index == 0 else states[index - 1]
             control = controls[index]
-            base_prediction = _rk4_step(previous_state, control, physics, sample_time)
-            control_jacobian = np.empty((STATE_DIMENSION, CONTROL_DIMENSION), dtype=float)
-            for control_index in range(CONTROL_DIMENSION):
-                step = 1e-5
-                perturbed_control = control.copy()
-                perturbed_control[control_index] += step
-                control_jacobian[:, control_index] = (
-                    _rk4_step(previous_state, perturbed_control, physics, sample_time)
-                    - base_prediction
-                ) / step
+            state_jacobian, control_jacobian = _finite_difference_transition_jacobians(
+                previous_state,
+                control,
+                physics,
+                sample_time,
+                include_state_jacobian=index > 0,
+            )
 
             row = slice(index * STATE_DIMENSION, (index + 1) * STATE_DIMENSION)
             current_state_columns = slice(index * STATE_DIMENSION, (index + 1) * STATE_DIMENSION)
             jacobian[row, current_state_columns] = identity
             if index > 0:
-                state_jacobian = np.empty((STATE_DIMENSION, STATE_DIMENSION), dtype=float)
-                for state_index in range(STATE_DIMENSION):
-                    step = 1e-5 * max(1.0, abs(float(previous_state[state_index])))
-                    perturbed_state = previous_state.copy()
-                    perturbed_state[state_index] += step
-                    state_jacobian[:, state_index] = (
-                        _rk4_step(perturbed_state, control, physics, sample_time)
-                        - base_prediction
-                    ) / step
+                assert state_jacobian is not None
                 previous_state_columns = slice(
                     (index - 1) * STATE_DIMENSION,
                     index * STATE_DIMENSION,
@@ -636,11 +675,7 @@ def run_quadrotor_sil_rollout(
         ))
 
         if result.control_sequence:
-            warm_start = (
-                result.control_sequence[1:] + [result.control_sequence[-1]]
-                if len(result.control_sequence) > 1
-                else result.control_sequence
-            )
+            warm_start = _shift_warm_start_sequence(result.control_sequence)
 
     final_error = plant_state[0:3] - target_position
     completed = steps_completed == request.steps

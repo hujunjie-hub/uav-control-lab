@@ -101,13 +101,26 @@
 - [x] Document the current NMPC integration choice (one RK4 step per control interval, M=1), zero-order-held motor command, and quaternion normalization.
 - [x] Add a backend regression test for fourth-order convergence using the analytic first-order motor-lag solution.
 
+## Phase 5.3 — Multiple shooting, SQP, and warm-start traceability (implemented)
+
+- [x] Derive the multiple-shooting decision vector and distinguish free prediction nodes from the fixed measured initial state.
+- [x] Derive each RK4 dynamics defect and its local Jacobian blocks: previous-state sensitivity, identity on the next node, and current-control sensitivity.
+- [x] Explain the current backend's scale-aware forward finite differences and distinguish NMPC transition Jacobians from fixed linear MPC A_d/B_d matrices.
+- [x] Derive the SQP local QP, its Hessian approximation, linearized equalities/inequalities, active-set KKT system, and accepted step.
+- [x] Add an interactive two-step nonlinear SQP workbench with a bounded QP, active constraints, multipliers, merit-based step selection, and reset/iterate controls.
+- [x] Trace the teaching model separately from the actual SciPy SLSQP implementation; document that SLSQP does not expose its per-iteration QP/Hessian trace through the current API.
+- [x] Explain the actual SIL warm-start policy: shift the previous control sequence, repeat the terminal action, and regenerate state guesses from the latest measured state.
+- [x] Refactor finite-difference transition sensitivities into a testable helper and compare them against independent central differences.
+- [x] Add regression coverage for warm-start sequence shifting without mutating the previous solution.
+- [x] Add formula links to the decision vector, dynamics defect, transition Jacobians, finite-difference steps, SQP step/Hessian/multipliers, and warm-start sequence.
+
 ## Remaining Phase 5 audit
 
 - [ ] Continue chapter-by-chapter equation coverage beyond the five priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.
 - [ ] Compare repeated definitions across pages and backend schemas; keep one authoritative convention for units, frames, state order, and noise assumptions.
 - [ ] Add derivation checkpoints and misconception prompts at the points where learners commonly jump from one equation to the next.
 - [ ] Link the general experiment registry to derivation-specific run configurations and replay.
-- [ ] Add automated front-end interaction tests for the five derivation workbenches.
+- [ ] Add automated front-end interaction tests for the six derivation workbenches.
 
 ## Phase 6 — Advanced integrated simulation and teaching scenarios
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.

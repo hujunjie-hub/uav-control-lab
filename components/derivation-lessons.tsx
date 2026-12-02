@@ -230,3 +230,104 @@ export function Rk4DerivationLesson() {
     </section>
   );
 }
+
+
+export function NmpcSqpDerivationLesson() {
+  return (
+    <section className="panel derivation-lesson" id="nmpc-sqp-derivation">
+      <div className="panel-heading">
+        <div><div className="eyebrow">09 / MULTIPLE SHOOTING & SQP</div><h2>从 RK4 状态转移到 SQP：求解器内部究竟在做什么？</h2></div>
+        <span className="tiny-tag">NLP → QP → KKT</span>
+      </div>
+      <p className="panel-intro">前面已经得到非线性离散状态转移 F_RK4。现在要把“未来状态必须符合动力学”写成优化器可以处理的等式约束，再解释 SQP 如何反复构造局部 QP 并修正控制序列。</p>
+
+      <h3 className="subsection-title">一、为什么多重打靶要把未来状态也设为变量？</h3>
+      <MathBlock label="已知当前测量状态，优化未来 N 步" formula={"\\mathbf{X}_0=\\hat{\\mathbf{x}}_k,\\qquad \\mathbf{X}_1,\\ldots,\\mathbf{X}_N,\\qquad \\mathbf{U}_0,\\ldots,\\mathbf{U}_{N-1}"} note="X₀ 是当前采样点的状态估计，固定不参与优化；X₁…X_N 是未来预测节点；U₀…U_N−1 是未来控制输入。节点状态不是已经发生的真实状态，而是优化器要共同寻找的预测变量。" trace={{
+        prerequisites: [{ label: "RK4 非线性离散状态转移", href: "/mpc#rk4-nmpc-connection" }],
+        variables: [{ label: "状态与控制输入", href: "/reference#variable-x" }, { label: "堆叠预测状态与控制序列", href: "/reference#variable-stacked-state-control" }, { label: "NMPC 决策向量", href: "/reference#variable-nmpc-decision" }],
+        modelSource: { label: "NMPC 决策变量展开", href: nmpcCode },
+        experiment: { label: "多重打靶与 SQP 工作台", href: "/mpc#nmpc-sqp-workbench" },
+      }} />
+      <MathBlock label="多重打靶的完整决策向量" formula={"\\mathbf{z}=\\begin{bmatrix}\\mathbf{X}_1\\\\\\vdots\\\\\\mathbf{X}_N\\\\\\mathbf{U}_0\\\\\\vdots\\\\\\mathbf{U}_{N-1}\\end{bmatrix},\\qquad n_z=N(n_x+n_u)"} note="nₓ 是状态维数，nᵤ 是输入维数。显式保留预测节点，让优化器可以同时调整状态和输入；代价是变量数量增加，并且必须加入动力学等式约束把节点连接起来。" trace={{
+        variables: [{ label: "NMPC 决策向量 z", href: "/reference#variable-nmpc-decision" }],
+        modelSource: { label: "状态/控制向量打包与解包", href: nmpcCode },
+        experiment: { label: "查看决策变量与节点缺陷", href: "/mpc#nmpc-sqp-workbench" },
+      }} />
+      <MathBlock label="每个区间的多重打靶动力学等式" formula={"\\mathbf{g}_i(\\mathbf{z})=\\mathbf{X}_{i+1}-F_{\\mathrm{RK4}}(\\mathbf{X}_i,\\mathbf{U}_i)=\\mathbf{0},\\qquad i=0,\\ldots,N-1"} note="当 i=0 时，X₀ 是固定测量状态；从 i=1 开始，前一节点 Xᵢ 也属于决策向量。若节点满足模型推进，缺陷 gᵢ 就是零；优化初值可以暂时不满足该等式，SQP 会逐步把缺陷压到容差以内。" trace={{
+        variables: [{ label: "动力学缺陷 g", href: "/reference#variable-nmpc-dynamics-constraint" }, { label: "RK4 状态转移", href: "/reference#variable-rk-stage" }],
+        modelSource: { label: "dynamics_constraints()", href: nmpcCode },
+        experiment: { label: "改变初始节点缺陷", href: "/mpc#nmpc-sqp-workbench" },
+      }} />
+      <div className="assumption-note"><strong>单重打靶与多重打靶的区别</strong><span>单重打靶只把 U₀…U_N−1 作为优化变量，状态由模型递推生成；多重打靶把 X₁…X_N 也保留为变量，并用 N 组动力学等式连接。单重打靶变量更少；多重打靶变量更多，但通常更容易构造可调整的状态初值，也更适合显式呈现节点约束和局部稀疏结构。多重打靶并不意味着状态可以违反物理模型，最终仍必须满足 gᵢ=0。</span></div>
+
+      <h3 className="subsection-title">二、动力学等式的雅可比为什么是块稀疏的？</h3>
+      <MathBlock label="定义离散状态转移对状态和输入的敏感度" formula={"A_i=\\frac{\\partial F_{\\mathrm{RK4}}}{\\partial \\mathbf{X}_i},\\qquad B_i=\\frac{\\partial F_{\\mathrm{RK4}}}{\\partial \\mathbf{U}_i}"} note="Aᵢ 表示当前节点状态变化一点，下一节点会怎样变化；Bᵢ 表示当前输入变化一点，下一节点会怎样变化。它们是离散状态转移的雅可比，不是连续线性模型中预先辨识出来的 A、B 常数矩阵。" trace={{
+        variables: [{ label: "状态转移雅可比 Aᵢ、Bᵢ", href: "/reference#variable-nmpc-transition-jacobians" }],
+        modelSource: { label: "dynamics_jacobian()", href: nmpcCode },
+        experiment: { label: "查看当前点的雅可比矩阵", href: "/mpc#nmpc-sqp-workbench" },
+      }} />
+      <MathBlock label="对动力学缺陷逐项求导" formula={"\\frac{\\partial \\mathbf{g}_i}{\\partial \\mathbf{X}_{i+1}}=I,\\qquad \\frac{\\partial \\mathbf{g}_i}{\\partial \\mathbf{X}_i}=-A_i,\\qquad \\frac{\\partial \\mathbf{g}_i}{\\partial \\mathbf{U}_i}=-B_i"} note="一条动力学等式只连接前一状态、后一状态和本区间输入。因此每一行块只在相邻节点和对应控制列上非零；把所有区间堆叠起来，就形成具有局部带状结构的雅可比矩阵。第一个区间的 X₀ 固定，所以没有对应的决策变量列。" trace={{
+        variables: [{ label: "动力学缺陷雅可比 J_g", href: "/reference#variable-nmpc-dynamics-jacobian" }],
+        modelSource: { label: "dynamics_jacobian()", href: nmpcCode },
+        experiment: { label: "查看 2 步稀疏结构", href: "/mpc#nmpc-sqp-workbench" },
+      }} />
+      <MathBlock label="当前四旋翼后端的雅可比数值近似" formula={"A_i[:,j]\\approx\\frac{F(\\mathbf{X}_i+\\epsilon_j\\mathbf{e}_j,\\mathbf{U}_i)-F(\\mathbf{X}_i,\\mathbf{U}_i)}{\\epsilon_j},\\qquad B_i[:,m]\\approx\\frac{F(\\mathbf{X}_i,\\mathbf{U}_i+\\eta\\mathbf{e}_m)-F(\\mathbf{X}_i,\\mathbf{U}_i)}{\\eta}"} note="当前实现使用前向有限差分：状态扰动步长为 10⁻⁵·max(1,|Xᵢⱼ|)，控制扰动步长为 10⁻⁵。这样不必手工推导整个 RK4 复合映射的解析导数，但每次构造雅可比都需要额外调用状态转移函数；它也会受到差分步长、舍入误差和模型数值噪声影响。" trace={{
+        variables: [{ label: "有限差分步长", href: "/reference#variable-nmpc-fd-step" }],
+        modelSource: { label: "_finite_difference_transition_jacobians()", href: nmpcCode },
+        experiment: { label: "比较节点扰动与雅可比响应", href: "/mpc#nmpc-sqp-workbench" },
+      }} />
+      <div className="assumption-note"><strong>不要把两种 A、B 混为一谈</strong><span>线性 MPC 的 A_d、B_d 是离散线性状态空间模型的矩阵；NMPC 的 Aᵢ、Bᵢ 是在当前预测轨迹每个节点处，对非线性离散映射 F_RK4 求出的局部导数。它们会随节点状态、输入和模型参数变化。</span></div>
+
+      <h3 className="subsection-title">三、SQP 如何把非线性规划变成一系列 QP？</h3>
+      <MathBlock label="原始 NMPC 非线性规划" formula={"\\begin{aligned}\\min_{\\mathbf{z}}\\quad&J(\\mathbf{z})\\\\\\text{s.t.}\\quad&\\mathbf{g}(\\mathbf{z})=\\mathbf{0}\\\\&\\mathbf{h}(\\mathbf{z})\\geq\\mathbf{0}\\\\&\\mathbf{l}\\leq\\mathbf{z}\\leq\\mathbf{u}\\end{aligned}"} note="J 是有限时域代价；g 是多重打靶动力学等式；h 是速度、倾角、角速度等非线性状态约束；l、u 是状态和电机输入边界。这里通常是非凸非线性规划，不再是一次性就能写成固定 QP 的线性 MPC。" />
+      <MathBlock label="在第 j 次迭代点附近线性化约束、二次近似目标" formula={"\\begin{aligned}\\min_{\\mathbf{d}}\\quad&\\nabla J(\\mathbf{z}^{(j)})^T\\mathbf{d}+\\frac12\\mathbf{d}^TB_j\\mathbf{d}\\\\\\text{s.t.}\\quad&\\mathbf{g}(\\mathbf{z}^{(j)})+J_g(\\mathbf{z}^{(j)})\\mathbf{d}=0\\\\&\\mathbf{h}(\\mathbf{z}^{(j)})+J_h(\\mathbf{z}^{(j)})\\mathbf{d}\\geq0\\\\&\\mathbf{l}-\\mathbf{z}^{(j)}\\leq\\mathbf{d}\\leq\\mathbf{u}-\\mathbf{z}^{(j)}\\end{aligned}"} note="d 是本轮要求的修正量；Bⱼ 是拉格朗日函数 Hessian 的正定近似或准牛顿近似。SQP 并不是把整个非线性模型永久线性化，而是在当前迭代点建立一个局部 QP，求出修正方向后再回到原始非线性函数重新计算。" trace={{
+        variables: [{ label: "SQP 修正步 d", href: "/reference#variable-sqp-step" }, { label: "SQP Hessian 近似 B", href: "/reference#variable-sqp-hessian" }, { label: "动力学缺陷雅可比", href: "/reference#variable-nmpc-dynamics-jacobian" }],
+        modelSource: { label: "SciPy SLSQP 调用与约束接口", href: nmpcCode },
+        experiment: { label: "执行一次 SQP 教学迭代", href: "/mpc#nmpc-sqp-workbench" },
+      }} />
+      <MathBlock label="活动集对应的 QP KKT 线性系统" formula={"\\begin{bmatrix}B_j&J_g^T&C_A^T\\\\J_g&0&0\\\\C_A&0&0\\end{bmatrix}\\begin{bmatrix}\\mathbf{d}\\\\\\boldsymbol{\\lambda}\\\\\\boldsymbol{\\mu}_A\\end{bmatrix}=\\begin{bmatrix}-\\nabla J\\\\-\\mathbf{g}\\\\\\mathbf{b}_A\\end{bmatrix}"} note="C_A 是本轮被判定为活动的线性不等式边界；λ 是动力学等式乘子；μ_A 是活动不等式乘子。求解这组线性方程得到 d 和乘子。还要检查其余不等式、乘子符号和互补条件，才能确认该活动集对应可行的 QP 解。" trace={{
+        variables: [{ label: "QP 乘子 λ、μ", href: "/reference#variable-sqp-multipliers" }],
+        prerequisites: [{ label: "KKT 四组条件", href: "/mpc#optimization-foundations" }],
+        experiment: { label: "查看 QP 活动边界和乘子", href: "/mpc#nmpc-sqp-workbench" },
+      }} />
+      <MathBlock label="接受修正步并进入下一次线性化" formula={"\\mathbf{z}^{(j+1)}=\\mathbf{z}^{(j)}+\\alpha_j\\mathbf{d}^{(j)},\\qquad 0<\\alpha_j\\leq1"} note="αⱼ 是线搜索或步长控制系数。完整 SQP 迭代会检查目标下降、约束违反和数值稳定性，再决定是否接受全部或部分修正；接受后重新计算非线性动力学、约束和雅可比，直到收敛或触发迭代/时间限制。" />
+
+      <h3 className="subsection-title">四、映射回当前项目：求解器到底做了哪些计算？</h3>
+      <div className="derivation-table-wrap">
+        <table className="reference-table nmpc-sqp-code-table">
+          <thead><tr><th>数学对象</th><th>当前代码实现</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td>决策向量 z</td><td><code>_unpack()</code></td><td>前半部分是 N 个 17 维状态节点；后半部分是 N 个 4 维电机输入，并用 100 做数值尺度变换</td></tr>
+            <tr><td>目标函数 J</td><td><code>objective()</code></td><td>位置、速度、姿态、角速度、电机偏差与电机变化率代价；终端项额外加权</td></tr>
+            <tr><td>目标梯度 ∇J</td><td><code>objective_jacobian()</code></td><td>由代码显式计算解析梯度，不交给 SLSQP 默认差分</td></tr>
+            <tr><td>动力学等式 g</td><td><code>dynamics_constraints()</code></td><td>逐区间调用 RK4，计算预测节点与模型推进结果之差</td></tr>
+            <tr><td>动力学雅可比 J_g</td><td><code>dynamics_jacobian()</code></td><td>调用有限差分求 Aᵢ、Bᵢ，再按局部块结构写入矩阵</td></tr>
+            <tr><td>状态不等式 h</td><td><code>state_constraints()</code></td><td>速度范数、倾角和机体角速度边界</td></tr>
+            <tr><td>状态约束雅可比</td><td><code>state_constraints_jacobian()</code></td><td>对当前三类状态约束显式写出导数</td></tr>
+            <tr><td>SQP 外层</td><td><code>minimize(method="SLSQP")</code></td><td>SciPy SLSQP 管理内部 QP 子问题与迭代；当前 API 不返回每轮 QP Hessian、活动集或完整乘子轨迹</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <MathBlock label="当前默认预测规模（N=10）" formula={"n_z=N(17+4)=210,\\qquad n_{\\mathrm{eq}}=17N=170,\\qquad n_{\\mathrm{ineq}}=3N=30"} note="这 30 个状态不等式分别对应每个预测节点的速度范数、倾角和角速度约束；除此之外还有状态变量和电机输入的上下界。N 最大为 15 时，决策变量为 315 个，动力学等式为 255 个。" trace={{
+        variables: [{ label: "NMPC 决策向量", href: "/reference#variable-nmpc-decision" }, { label: "动力学约束", href: "/reference#variable-nmpc-dynamics-constraint" }],
+        modelSource: { label: "QuadrotorNMPCRequest 与 SLSQP", href: nmpcCode },
+        experiment: { label: "运行六自由度 NMPC", href: "/mpc#quadrotor-nmpc-workbench" },
+      }} />
+      <div className="assumption-note"><strong>当前实现的真实边界</strong><span>当前 SLSQP 接口使用稠密 NumPy 雅可比数组，虽然数学结构具有块稀疏性，但还没有把稀疏结构交给稀疏 NLP/QP 求解器；SLSQP 内部 QP 和 Hessian 近似也没有暴露给前端。因此教学工作台会透明展示一个小型、可复核的 SQP 子问题，不会伪称它是 SciPy 内部迭代日志。</span></div>
+
+      <h3 className="subsection-title">五、Warm Start：上一轮结果如何成为下一轮初值？</h3>
+      <MathBlock label="控制序列向前平移一格" formula={"\\mathbf{U}_k^*=[u_k^*,u_{k+1}^*,\\ldots,u_{k+N-1}^*]\\quad\\Longrightarrow\\quad\\mathbf{U}_{k+1}^{(0)}=[u_{k+1}^*,\\ldots,u_{k+N-1}^*,u_{k+N-1}^*]"} note="本轮首个控制量已经执行，所以从下一轮初值中删除它；其余控制量向前平移；末端重复上一轮最后一个控制量，以维持预测长度 N。该操作只是提供更好的初始猜测，不是把旧控制序列当作新一轮的固定答案。" trace={{
+        variables: [{ label: "Warm Start 控制序列", href: "/reference#variable-nmpc-warm-start" }],
+        modelSource: { label: "_shift_warm_start_sequence()", href: nmpcCode },
+        experiment: { label: "查看控制序列平移", href: "/mpc#nmpc-sqp-workbench" },
+      }} />
+      <MathBlock label="状态初值从新测量状态重新滚动生成" formula={"\\mathbf{X}_{k+1}^{(0)}=\\operatorname{Rollout}(\\hat{\\mathbf{x}}_{k+1},\\mathbf{U}_{k+1}^{(0)},F_{\\mathrm{RK4}})"} note="当前 SIL 每个采样点先生成带噪声的状态测量，再把新测量状态和移位后的控制序列送入求解器；后端从新状态开始逐步调用 RK4，重建状态节点初值。随后优化器仍会重新调整全部状态与控制节点。" trace={{
+        variables: [{ label: "新测量状态", href: "/reference#variable-x" }, { label: "Warm Start 控制序列", href: "/reference#variable-nmpc-warm-start" }],
+        modelSource: { label: "run_quadrotor_sil_rollout()", href: nmpcCode },
+        experiment: { label: "运行闭环 SIL 滚动求解", href: "/workspace" },
+      }} />
+      <div className="assumption-note"><strong>Warm Start 什么时候可能失效？</strong><span>目标突然改变、外部扰动很大、状态测量跳变、模型参数失配或上一轮本身不可行时，移位序列可能成为很差的初值。它能减少重复求解的起步工作，但不能保证更快收敛，也不能保证新一轮解与旧序列重叠部分相同。</span></div>
+      <div className="assumption-note"><strong>数值求解与真实控制必须分开</strong><span>当前项目将 SLSQP 用于软件教学仿真。时间预算超限、动力学残差超限或约束不可行时，后端不授权电机指令并停止当前仿真步；这不是硬实时保证，也不是目标硬件部署能力。</span></div>
+    </section>
+  );
+}

@@ -17,7 +17,7 @@
 
 > TypeScript 7 已发布，但其原生编译器包不再提供旧版 JavaScript Compiler API，部分 ESLint/TypeScript 工具链仍依赖该 API。因此当前基线采用兼容的 TypeScript 6.0.3；待工具链完整兼容后再升级。Next.js、FastAPI 的版本以本文件及对应依赖清单为准，不使用 RC/Canary。
 
-产品定位与非目标见 [产品定位与建设范围](docs/PRODUCT_SCOPE.md)，十阶段课程依赖与完成标准见 [学习体系](docs/LEARNING_CURRICULUM.md)。本项目不建设 MCU/RTOS/固件部署、HIL 或真实飞行验证链路；教学仿真和交互质量优先。 五条核心数学推导及公式追溯规范见 [推导与公式追溯](docs/DERIVATION_TRACEABILITY.md)。
+产品定位与非目标见 [产品定位与建设范围](docs/PRODUCT_SCOPE.md)，十阶段课程依赖与完成标准见 [学习体系](docs/LEARNING_CURRICULUM.md)。本项目不建设 MCU/RTOS/固件部署、HIL 或真实飞行验证链路；教学仿真和交互质量优先。 六条核心数学推导及公式追溯规范见 [推导与公式追溯](docs/DERIVATION_TRACEABILITY.md)。
 
 ## 当前包含
 
@@ -26,7 +26,8 @@
 - 十阶段递进式知识体系、基础理论、四旋翼物理建模、系统响应与线性化、系统辨识、离散化、约束优化、MPC/NMPC、闭环仿真、公式索引与学习记录
 - 可交互的系统辨识、ZOH/RK4 对比与 OSQP 线性 MPC 实验室
 - RK4 Butcher 四阶条件推导、k₁～k₄ 中间状态/斜率展示、Euler/RK2/RK4 收敛阶比较及 NMPC 多重打靶连接
-- 牛顿—欧拉、含噪最小二乘统计、ZOH 矩阵指数、经典 RK4、MPC QP 的完整推导与中间计算工作台
+- NMPC 多重打靶决策向量、动力学缺陷块雅可比、SQP 局部 QP/KKT 活动集、线搜索与 Warm Start 平移的交互推导工作台
+- 牛顿—欧拉、含噪最小二乘统计、ZOH 矩阵指数、经典 RK4、MPC QP、NMPC 多重打靶与 SQP 的完整推导和中间计算工作台
 - 核心公式追溯：前置概念、变量索引、后端模型实现与关联实验的直接链接
 - 本地实验历史、模型版本登记、参数比较与数据导出
 - 可编辑知识卡片、掌握状态和个人推导笔记

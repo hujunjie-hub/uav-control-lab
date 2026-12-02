@@ -5,7 +5,8 @@ import { LearningContext } from "@/components/learning-context";
 import { MathBlock } from "@/components/math-block";
 import { MpcWorkbench } from "@/components/mpc-workbench";
 import { QuadrotorNMPCWorkbench } from "@/components/quadrotor-nmpc-workbench";
-import { QpDerivationLesson } from "@/components/derivation-lessons";
+import { NmpcSqpDerivationLesson, QpDerivationLesson } from "@/components/derivation-lessons";
+import { NmpcSqpWorkbench } from "@/components/nmpc-sqp-workbench";
 
 const flow = ["状态估计 xₖ", "生成局部参考", "预测 N 步状态", "求解约束优化", "只执行首个 uₖ", "下一采样点重算"];
 
@@ -86,6 +87,8 @@ export default function MpcPage() {
         <p className="panel-intro">当前工作台使用 SciPy SLSQP（SQP）求解多重打靶问题，并以 RK4 推进六自由度模型。求解时间和失败诊断用于教学与算法对比，不代表硬实时能力。</p>
       </section>
 
+      <NmpcSqpDerivationLesson />
+      <NmpcSqpWorkbench />
       <QuadrotorNMPCWorkbench />
 
       <div className="two-col-grid">

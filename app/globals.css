@@ -511,3 +511,50 @@
 }
 
 .rk4-error-table{min-width:650px}
+
+
+/* Multiple-shooting and SQP derivation workbench */
+.nmpc-sqp-workbench{margin-top:16px}
+.nmpc-sqp-layout{grid-template-columns:minmax(230px,.68fr) minmax(0,1.32fr);align-items:start}
+.nmpc-sqp-layout .lab-controls,.nmpc-sqp-layout .result-panel{min-width:0}
+.nmpc-sqp-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.nmpc-sqp-metrics>div{min-width:0;padding:10px;background:#0f1b29;border:1px solid #293c50;border-radius:6px}
+.nmpc-sqp-metrics span{display:block;margin-bottom:6px;color:#8196aa;font-size:8px;line-height:1.45}
+.nmpc-sqp-metrics b{display:block;color:#d2e0e8;font:11px var(--mono);overflow-wrap:anywhere}
+.nmpc-sqp-state-table-wrap,.nmpc-sqp-table-wrap,.nmpc-sqp-warm-table-wrap{width:100%;overflow-x:auto;margin-top:10px}
+.nmpc-sqp-state-table{min-width:490px}
+.nmpc-sqp-jacobian-table{min-width:350px}
+.nmpc-sqp-warm-table{min-width:360px}
+.nmpc-sqp-nonzero{color:#a9e4d8;background:#1a343a;font-family:var(--mono)}
+.nmpc-sqp-zero{color:#53677c;font-family:var(--mono)}
+.nmpc-sqp-detail-grid{margin-top:14px}
+.nmpc-sqp-vector{padding:13px 12px;background:#0f1b29;border:1px solid #30465b;border-radius:6px;color:#a6dfd4;font:12px/1.7 var(--mono);overflow-wrap:anywhere}
+.nmpc-sqp-equation-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.nmpc-sqp-equation-pair>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;background:#0f1b29;border:1px solid #293c50;border-radius:6px}
+.nmpc-sqp-equation-pair span{font-size:9px;color:#8fa4b8}
+.nmpc-sqp-equation-pair b{font:10px var(--mono);color:#e1bd83}
+.nmpc-sqp-qp-panel{margin-top:14px}
+.nmpc-sqp-qp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.nmpc-sqp-equation{padding:11px 12px;margin:8px 0;background:#0f1b29;border:1px solid #2a3e53;border-radius:6px;color:#dce7ef;font:11px/1.8 var(--mono);overflow-x:auto;white-space:nowrap}
+.nmpc-sqp-kkt{white-space:normal;overflow-wrap:anywhere;min-height:100px;display:flex;align-items:center}
+.nmpc-sqp-kkt-metrics{grid-template-columns:1fr 1fr;margin-top:10px}
+.nmpc-sqp-compare-row{display:grid;grid-template-columns:1fr auto;gap:5px 12px;padding:10px 0;border-bottom:1px solid #293c50}
+.nmpc-sqp-compare-row:last-of-type{border-bottom:0}
+.nmpc-sqp-compare-row span{font-size:9px;color:#8fa3b6}
+.nmpc-sqp-compare-row b{font:11px var(--mono);color:#a7dfd5}
+.nmpc-sqp-compare-row strong{grid-column:1/-1;font-size:9px;color:#c1cfda;font-weight:500}
+.nmpc-sqp-code-table{min-width:690px}
+.nmpc-sqp-code-table td:first-child{white-space:nowrap;color:#a9ddd3}
+.nmpc-sqp-code-table code{font:9px var(--mono);color:#e0c18d;white-space:nowrap}
+@media(max-width:1050px){
+  .nmpc-sqp-layout{grid-template-columns:1fr}
+  .nmpc-sqp-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .nmpc-sqp-qp-grid,.nmpc-sqp-detail-grid{grid-template-columns:1fr}
+  .nmpc-sqp-equation-pair{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .nmpc-sqp-metrics,.nmpc-sqp-kkt-metrics{grid-template-columns:1fr 1fr}
+  .nmpc-sqp-compare-row{grid-template-columns:1fr auto}
+}

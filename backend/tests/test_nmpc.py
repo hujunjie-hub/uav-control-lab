@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.routers import nmpc as nmpc_router
+from app.schemas import QuadrotorNMPCRequest
 
 from app.main import app
 
@@ -42,6 +43,89 @@ def default_nmpc_payload():
         "time_limit_s": 5.0,
         "max_iterations": 20,
     }
+
+
+def test_nmpc_rk4_transition_jacobians_match_central_difference():
+    request = QuadrotorNMPCRequest(**default_nmpc_payload())
+    hover_speed = np.sqrt(
+        request.mass_kg * nmpc_router.GRAVITY_M_S2
+        / (4.0 * request.thrust_coefficient_n_per_rad_s2)
+    )
+    physics = nmpc_router._make_physics_request(request)
+    state = nmpc_router._initial_state(request, hover_speed)
+    state[0:3] = [0.3, -0.2, 0.1]
+    state[3:6] = [0.4, -0.3, 0.2]
+    state[10:13] = [0.1, -0.05, 0.03]
+    control = np.asarray([0.72, 0.74, 0.70, 0.73], dtype=float)
+
+    state_jacobian, control_jacobian = nmpc_router._finite_difference_transition_jacobians(
+        state,
+        control,
+        physics,
+        request.sample_time_s,
+    )
+    assert state_jacobian is not None
+    base_prediction = nmpc_router._rk4_step(
+        state,
+        control,
+        physics,
+        request.sample_time_s,
+    )
+
+    for index in range(nmpc_router.STATE_DIMENSION):
+        step = 2e-5 * max(1.0, abs(float(state[index])))
+        plus = state.copy()
+        minus = state.copy()
+        plus[index] += step
+        minus[index] -= step
+        central = (
+            nmpc_router._rk4_step(plus, control, physics, request.sample_time_s)
+            - nmpc_router._rk4_step(minus, control, physics, request.sample_time_s)
+        ) / (2.0 * step)
+        np.testing.assert_allclose(
+            state_jacobian[:, index],
+            central,
+            rtol=5e-3,
+            atol=5e-4,
+        )
+
+    for index in range(nmpc_router.CONTROL_DIMENSION):
+        step = 2e-5
+        plus = control.copy()
+        minus = control.copy()
+        plus[index] += step
+        minus[index] -= step
+        central = (
+            nmpc_router._rk4_step(state, plus, physics, request.sample_time_s)
+            - nmpc_router._rk4_step(state, minus, physics, request.sample_time_s)
+        ) / (2.0 * step)
+        np.testing.assert_allclose(
+            control_jacobian[:, index],
+            central,
+            rtol=5e-3,
+            atol=5e-4,
+        )
+
+    assert np.all(np.isfinite(base_prediction))
+
+
+def test_warm_start_shift_drops_executed_action_and_holds_terminal_action():
+    sequence = [
+        [0.50, 0.51, 0.52, 0.53],
+        [0.54, 0.55, 0.56, 0.57],
+        [0.58, 0.59, 0.60, 0.61],
+    ]
+    original = [row.copy() for row in sequence]
+
+    shifted = nmpc_router._shift_warm_start_sequence(sequence)
+
+    assert shifted == [sequence[1], sequence[2], sequence[2]]
+    assert sequence == original
+    assert len(shifted) == len(sequence)
+    assert nmpc_router._shift_warm_start_sequence([[0.7, 0.7, 0.7, 0.7]]) == [
+        [0.7, 0.7, 0.7, 0.7]
+    ]
+    assert nmpc_router._shift_warm_start_sequence([]) == []
 
 
 def test_quadrotor_nmpc_hover_equilibrium_returns_hover_commands():

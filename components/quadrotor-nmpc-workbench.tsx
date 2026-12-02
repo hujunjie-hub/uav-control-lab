@@ -470,7 +470,7 @@ export function QuadrotorNMPCWorkbench() {
   ] : [];
 
   return (
-    <section className="panel quadrotor-nmpc-workbench">
+    <section className="panel quadrotor-nmpc-workbench" id="quadrotor-nmpc-workbench">
       <div className="panel-heading">
         <div><div className="eyebrow">NONLINEAR MPC / RK4 MULTIPLE SHOOTING</div><h2>四旋翼六自由度 NMPC</h2></div>
         <span className="tiny-tag">17 states · 4 motor inputs · SQP</span>

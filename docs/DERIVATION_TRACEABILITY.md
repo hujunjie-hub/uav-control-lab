@@ -25,6 +25,7 @@ The platform remains a teaching and software-simulation environment. Hardware de
 | ZOH | LTI differential equation → variation-of-constants solution → input integral → variable substitution → augmented matrix exponential | Change sample time; inspect A_d, B_d, and the augmented exponential for a double integrator | backend/app/routers/discretization.py |
 | MPC H/q | Stacked prediction → quadratic tracking cost → substitution → quadratic expansion → QP coefficients → inequality conversion | Change sample time, initial state, reference, and Q/R; inspect Ā, B̄, H, and q | backend/app/routers/mpc.py |
 | RK4 | Taylor matching → explicit stage structure → Butcher order conditions → solve b=[1,2,2,1]/6 → local/global error | Inspect k₁–k₄ predicted states and slopes; vary Tₛ and substeps; compare Euler/RK2/RK4 and observed convergence order | backend/app/routers/quadrotor.py; backend/app/routers/nmpc.py |
+| NMPC multiple shooting / SQP | Stack future states and controls → RK4 defect constraints → transition Jacobians → local QP → KKT active set → SQP step/line search → shifted warm start | Inspect decision-vector dimensions, node defects, block-sparse Jacobian, QP step/multipliers, and shifted controls; compare the teaching QP with the real SLSQP interface | backend/app/routers/nmpc.py; components/nmpc-sqp-workbench.tsx |
 
 ## Equation trace contract
 
@@ -39,7 +40,7 @@ The MathBlock trace metadata renders these links. Dictionary row IDs use the var
 
 ## Coverage status
 
-The current implementation covers five priority derivation chains and their key equations. This is a focused baseline, not proof that every formula in every chapter has been audited. Remaining work:
+The current implementation covers six priority derivation chains and their key equations. This is a focused baseline, not proof that every formula in every chapter has been audited. Remaining work:
 
 - audit all major equations in foundations, dynamics, propulsion identification, RK4 implementation edge cases, MPC, NMPC, and closed-loop simulation;
 - reconcile repeated symbol definitions against backend request/response schemas;
@@ -54,5 +55,8 @@ The current implementation covers five priority derivation chains and their key 
 - The ZOH example is exact for the displayed LTI double integrator under a constant input during each sample interval. It is not a claim that all sampled physical systems are exact under arbitrary intra-sample input variation.
 - The RK4 workbench uses a one-dimensional nonlinear translation model with regularized quadratic drag. Its reference is a refined RK4 numerical solution, not an analytical truth; convergence order is meaningful only in the asymptotic region.
 - The quadrotor implementation applies classical RK4 and normalizes the quaternion after each step; this projection is an engineering invariant correction outside the four RK stages.
+- The NMPC/SQP workbench uses a two-step scalar nonlinear model, a positive diagonal Hessian approximation, and an enumerated box-constraint active set; it teaches the SQP subproblem and is not a replica of SciPy SLSQP internals.
+- The NMPC backend computes the objective gradient and state-constraint Jacobian explicitly, while RK4 transition sensitivities use scale-aware forward finite differences; tests compare these sensitivities with independent central differences.
+- Receding-horizon warm start shifts the previous control sequence and regenerates state-node guesses from the new measured initial state.
 - The QP workbench uses a two-step double-integrator example, equal stage weights, and an explicit ½ objective convention. The current backend additionally weights the terminal state by 5; the workbench shows the coefficient construction rather than claiming identical numeric coefficients. It also displays the corresponding OSQP P=2H and q=2q scaling.
 - All synthetic and numerical outputs remain teaching evidence; they are not measured aircraft data or hardware acceptance results.

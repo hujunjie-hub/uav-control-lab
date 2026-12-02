@@ -44,7 +44,16 @@ const variables = [
   { id: "stacked-state-control", symbol: "X, U", name: "堆叠预测状态与控制序列", meaning: "X 堆叠预测窗口内各步状态；U 堆叠待优化的控制输入序列。", units: "各分量单位", domain: "线性 MPC" },
   { id: "prediction-matrices", symbol: "Ā, B̄", name: "堆叠预测矩阵", meaning: "Ā 把当前状态映射为未来状态序列；B̄ 把未来控制序列映射为未来状态变化。", units: "依状态与输入定义", domain: "线性 MPC" },
   { id: "stacked-weights", symbol: "Q̄, R̄", name: "堆叠代价权重", meaning: "Q̄ 汇总各预测步状态误差权重；R̄ 汇总各控制步输入权重。", units: "依代价函数定义", domain: "线性 MPC" },
-  { id: "reference-stack", symbol: "X_r", name: "参考状态堆叠向量", meaning: "把预测窗口内每一步的参考状态按时间顺序堆叠形成的向量。", units: "与状态分量一致", domain: "线性 MPC" }
+  { id: "reference-stack", symbol: "X_r", name: "参考状态堆叠向量", meaning: "把预测窗口内每一步的参考状态按时间顺序堆叠形成的向量。", units: "与状态分量一致", domain: "线性 MPC" },
+  { id: "nmpc-decision", symbol: "z = [X₁…X_N, U₀…U_N−1]", name: "NMPC 堆叠决策向量", meaning: "多重打靶把所有未来状态节点和控制节点按固定顺序打包；当前四旋翼后端先存 N 个 17 维状态，再存 N 个 4 维电机输入的缩放值。", units: "混合状态与输入单位", domain: "非线性 MPC / 多重打靶" },
+  { id: "nmpc-dynamics-constraint", symbol: "g_i = X_{i+1} − F(X_i,U_i)", name: "多重打靶动力学缺陷", meaning: "相邻预测状态与 RK4 模型推进结果之差；优化收敛时应接近零。首个区间的 X₀ 是固定测量状态。", units: "与状态分量一致", domain: "非线性 MPC" },
+  { id: "nmpc-transition-jacobians", symbol: "A_i = ∂F/∂X_i, B_i = ∂F/∂U_i", name: "离散状态转移雅可比", meaning: "非线性 RK4 状态转移在当前预测节点处对状态和输入的局部敏感度；随节点状态、输入和模型参数变化，不是固定的线性系统 A_d、B_d。", units: "状态比 / 输入比", domain: "NMPC / SQP" },
+  { id: "nmpc-dynamics-jacobian", symbol: "J_g = ∂g/∂z", name: "多重打靶动力学雅可比", meaning: "由每个区间的 −A_i、单位阵 I 和 −B_i 组成的块稀疏矩阵；当前 SLSQP 接口以稠密 NumPy 数组传入。", units: "约束比 / 决策变量比", domain: "NMPC / SQP" },
+  { id: "nmpc-fd-step", symbol: "ε_j, η_m", name: "有限差分扰动步长", meaning: "当前后端用前向差分估计 RK4 状态转移对状态和电机输入的雅可比；状态步长为 10⁻⁵·max(1,|x_j|)，控制步长为 10⁻⁵。", units: "与被扰动变量一致", domain: "数值微分" },
+  { id: "sqp-step", symbol: "d^(j)", name: "SQP 决策修正步", meaning: "第 j 次 SQP 局部 QP 求出的决策变量变化量；经线搜索系数 α 缩放后更新当前非线性规划迭代点。", units: "与决策向量分量一致", domain: "序列二次规划" },
+  { id: "sqp-hessian", symbol: "B_j", name: "SQP Hessian 近似", meaning: "局部 QP 目标的二次项矩阵，近似拉格朗日函数关于决策变量的 Hessian；可由准牛顿方法更新，当前 SLSQP 内部矩阵不向 API 暴露。", units: "依目标与决策变量定义", domain: "序列二次规划" },
+  { id: "sqp-multipliers", symbol: "λ, μ", name: "QP 等式与不等式乘子", meaning: "λ 对应活动等式约束，μ 对应活动不等式约束；与修正步共同满足 QP 的 KKT 条件。", units: "依目标与约束定义", domain: "QP / SQP" },
+  { id: "nmpc-warm-start", symbol: "U_(k+1)^(0)", name: "NMPC Warm Start 控制初值", meaning: "将上一轮最优控制序列删除已执行的首项、其余向前平移，并重复末端控制量保持预测长度；新状态节点再从当前测量状态重新滚动生成。", units: "归一化电机指令", domain: "滚动 NMPC" }
 ];
 
 export function ReferenceDictionary() {
