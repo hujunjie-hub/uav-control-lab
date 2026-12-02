@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Data, Layout } from "plotly.js";
 import { Download, History, Play, RefreshCw, RotateCcw, Save, UploadCloud } from "lucide-react";
 import {
@@ -261,6 +261,7 @@ export function ClosedLoopWorkbench() {
   const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
   const [sessions, setSessions] = useState<ClosedLoopSession[]>([]);
   const [comparisonSessionIds, setComparisonSessionIds] = useState<[string, string]>(["", ""]);
+  const [requestedSessionId, setRequestedSessionId] = useState("");
   const [lastSession, setLastSession] = useState<ClosedLoopSession | null>(null);
   const [currentState, setCurrentState] = useState<FlightState>(() => createInitialState(DEFAULT_PHYSICS));
   const [latestSolver, setLatestSolver] = useState<ClosedLoopSample | null>(null);
@@ -279,6 +280,7 @@ export function ClosedLoopWorkbench() {
       const storedSessions = readClosedLoopSessions();
       setSessions(storedSessions);
       setComparisonSessionIds([storedSessions[1]?.id ?? "", storedSessions[0]?.id ?? ""]);
+      setRequestedSessionId(new URLSearchParams(window.location.search).get("session") ?? "");
     } catch {
       setNotice("读取本地模型库或实验数据失败；可以继续运行新实验。");
     }
@@ -657,7 +659,7 @@ export function ClosedLoopWorkbench() {
     setNotice("");
   }
 
-  function loadSession(session: ClosedLoopSession) {
+  const loadSession = useCallback((session: ClosedLoopSession) => {
     setLastSession(session);
     setSelectedSampleIndex(Math.max(0, session.samples.length - 1));
     setLatestSolver(session.samples[session.samples.length - 1] ?? null);
@@ -679,7 +681,18 @@ export function ClosedLoopWorkbench() {
     }
     setNotice("已载入 " + session.id + " 的本地回放。回放数据不会重新运行求解器。");
     setError("");
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!requestedSessionId) return;
+    const requestedSession = sessions.find((session) => session.id === requestedSessionId);
+    if (!requestedSession) return;
+    loadSession(requestedSession);
+    setRequestedSessionId("");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("session");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, [requestedSessionId, sessions, loadSession]);
 
   function updateComparisonSession(slot: 0 | 1, sessionId: string) {
     setComparisonSessionIds((previous) => {
