@@ -269,7 +269,6 @@ export function QuadrotorMotorIdentificationLab() {
   const [maxParameterDriftPercent, setMaxParameterDriftPercent] = useState(10);
   const [validationBusy, setValidationBusy] = useState(false);
   const [validationError, setValidationError] = useState("");
-  const [validationResult, setValidationResult] = useState<ValidationResponse | null>(null);
   const [validationHistory, setValidationHistory] = useState<ValidationResponse[]>([]);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
@@ -355,7 +354,6 @@ export function QuadrotorMotorIdentificationLab() {
 
   async function importValidationCsv(file: File) {
     setValidationError("");
-    setValidationResult(null);
     try {
       const parsed = parseBenchCsv(await file.text(), validationMaxMotorSpeed);
       setValidationDataset(parsed.dataset);
@@ -424,7 +422,6 @@ export function QuadrotorMotorIdentificationLab() {
         throw new Error(typeof body?.detail === "string" ? body.detail : "独立验证 API 返回 " + response.status);
       }
       const validated = body as ValidationResponse;
-      setValidationResult(validated);
       setValidationHistory((previous) => [...previous, validated]);
       setValidationDataset(null);
       setValidationFileName("");
