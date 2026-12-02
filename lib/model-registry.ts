@@ -128,7 +128,7 @@ function readLegacyArxModels(): ModelVersion[] {
           seed: config.seed ?? null,
         },
         parameters: finiteNumberRecord(legacy.coefficients),
-        parameterStd: normalizePropulsionStd(legacy.parameterStd),
+        parameterStd: finiteNumberRecord(legacy.parameterStd),
         metrics: finiteNumberRecord(legacy.metrics),
       }];
     });
@@ -176,7 +176,7 @@ function readLegacyPropulsionModel(): ModelVersion[] {
       validationStatus: legacy.validationStatus || "待独立验证",
       operatingConditions: legacy.operatingConditions || {},
       parameters,
-      parameterStd: finiteNumberRecord(legacy.parameterStd),
+      parameterStd: normalizePropulsionStd(legacy.parameterStd),
       metrics: finiteNumberRecord(legacy.metrics),
     }];
   } catch {
