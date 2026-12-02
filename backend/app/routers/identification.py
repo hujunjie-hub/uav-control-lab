@@ -10,7 +10,6 @@ from app.schemas import (
     QuadrotorMotorIdentificationRequest,
     QuadrotorMotorIdentificationResponse,
     QuadrotorMotorParameterEstimate,
-    QuadrotorMotorReferenceParameters,
     QuadrotorMotorMetricSummary,
     QuadrotorMotorParameterDrift,
     QuadrotorMotorValidationDatasetResult,
