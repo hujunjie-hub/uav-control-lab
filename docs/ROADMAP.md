@@ -46,6 +46,10 @@
 - Searchable symbol/units dictionary with copy actions.
 
 ## Phase 5 — Engineering integration
+- Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.
+- X-layout four-motor thrust/reaction-torque mapping and first-order motor response.
+- Quaternion attitude integration, RK4 simulation, hover-feasibility diagnostics, and interactive 3D trajectory/state plots.
+- Next increments: aerodynamic identification, rotor gyroscopic effects, actuator saturation/delay, ground effect, and independent model validation.
 - FMS reference trajectory vs MPC local reference.
 - Prediction horizon, sample rate, control rate, sensor delay, and compute budget.
 - Host → SIL → target RTOS → hardware-in-the-loop → controlled flight validation.
