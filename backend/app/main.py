@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import discretization, identification, mpc
+from app.routers import discretization, identification, mpc, quadrotor
 
 app = FastAPI(
     title="UAV Control Lab API",
@@ -20,6 +20,7 @@ app.add_middleware(
 app.include_router(identification.router, prefix="/api/v1")
 app.include_router(discretization.router, prefix="/api/v1")
 app.include_router(mpc.router, prefix="/api/v1")
+app.include_router(quadrotor.router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health")
