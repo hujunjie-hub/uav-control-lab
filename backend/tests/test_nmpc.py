@@ -84,14 +84,15 @@ def test_quadrotor_nmpc_rejects_wrong_warm_start_horizon():
 def test_quadrotor_nmpc_tracks_a_small_north_position_reference():
     payload = default_nmpc_payload()
     payload["sample_time_s"] = 0.02
-    payload["horizon"] = 10
+    payload["horizon"] = 5
     payload["target_position_ned_m"] = [0.1, 0.0, 0.0]
-    payload["q_position"] = 100.0
-    payload["q_velocity"] = 2.0
-    payload["r_motor"] = 0.1
-    payload["r_motor_delta"] = 0.2
+    payload["q_position"] = 1000.0
+    payload["q_velocity"] = 0.1
+    payload["q_attitude"] = 1.0
+    payload["r_motor"] = 0.01
+    payload["r_motor_delta"] = 0.01
     payload["time_limit_s"] = 5.0
-    payload["max_iterations"] = 80
+    payload["max_iterations"] = 40
 
     response = client.post("/api/v1/nmpc/quadrotor-position", json=payload)
 
