@@ -11,7 +11,7 @@ export default function WorkspacePage() {
         action={<span className="build-status"><span className="status-dot" /> SIL 实验链路</span>}
       />
       <div className="info-strip">
-        <span>先在系统辨识实验室保存 kf、km、τm，再载入本工作台。控制器使用名义模型求解；被控模型可加入参数失配与外力扰动。每周期只执行首个电机指令，并把被控模型执行后的状态反馈给下一周期。</span>
+        <span>先在系统辨识实验室保存 kf、km、τm，再载入本工作台。控制器使用名义模型求解；后端在每个周期加入可复现的传感器噪声，并在被控模型上施加参数失配与外力扰动。只有获授权的首个电机指令会被执行，随后将被控模型状态反馈给下一周期。</span>
       </div>
       <ClosedLoopWorkbench />
     </>
