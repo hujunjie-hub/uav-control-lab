@@ -290,7 +290,7 @@ export function QuadrotorWorkbench() {
           <MathBlock label="平动动力学（NED）" formula={String.raw`\dot{\boldsymbol p}_n=\boldsymbol v_n,\quad \dot{\boldsymbol v}_n=g\boldsymbol e_3-\frac{T}{m}R_{nb}\boldsymbol e_3-\frac{c_v}{m}\boldsymbol v_n`} note="T 是四电机总推力；Rnb 将机体系向量旋转到 NED 世界系；机体推力沿 −Zb，因此重力项为 +g e3。" />
           <MathBlock label="转动动力学（刚体欧拉方程）" formula={String.raw`J\dot{\boldsymbol\omega}=\boldsymbol\tau-\boldsymbol\omega\times(J\boldsymbol\omega)-c_\omega\boldsymbol\omega`} note="J 为机体惯量矩阵；ω=[p,q,r]ᵀ 为机体系角速度；τ 为四电机合成力矩。" />
           <MathBlock label="电机一阶动态与推力模型" formula={String.raw`\dot\Omega_i=\frac{u_i\Omega_{\max}-\Omega_i}{\tau_m},\qquad T_i=k_f\Omega_i^2`} note="uᵢ 是归一化目标转速；Ωᵢ 是实际电机角速度；τm 描述电机转速响应滞后。" />
-          <MathBlock label="四元数姿态运动学" formula={String.raw`\dot q=\frac{1}{2}q\otimes[0,\boldsymbol\omega]^T,\qquad \|q\|=1`} note="内部使用单位四元数避免欧拉角俯仰 ±90° 附近的运动学奇异；欧拉角只用于显示。" />
+          <MathBlock label="X 型四电机分配矩阵" formula={String.raw`\begin{bmatrix}T\\\tau_x\\\tau_y\\\tau_z\end{bmatrix}=\begin{bmatrix}k_f&k_f&k_f&k_f\\-\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}\\\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}\\-k_m&k_m&-k_m&k_m\end{bmatrix}\begin{bmatrix}\Omega_1^2\\\Omega_2^2\\\Omega_3^2\\\Omega_4^2\end{bmatrix}`} note="电机顺序为前右、后右、后左、前左；该矩阵采用本项目定义的旋翼自转符号 [+,-,+,-]，反扭矩符号 [-,+,-,+]。" />\n          <MathBlock label="四元数姿态运动学" formula={String.raw`\dot q=\frac{1}{2}q\otimes\begin{bmatrix}0\\\boldsymbol\omega\end{bmatrix},\qquad \|q\|=1`} note="q 为标量在前的单位四元数；内部积分避免欧拉角俯仰 ±90° 附近的运动学奇异；欧拉角只用于显示。" />
         </div>
       </div>
 
