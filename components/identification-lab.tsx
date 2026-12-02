@@ -153,6 +153,10 @@ export function IdentificationLab() {
       const modelRaw = window.localStorage.getItem(MODEL_STORAGE_KEY);
       const savedModels = modelRaw ? JSON.parse(modelRaw) as { sourceRunId: string }[] : [];
       if (Array.isArray(savedModels)) setSavedModelRunIds(savedModels.map((model) => model.sourceRunId));
+    } catch {
+      window.localStorage.removeItem(MODEL_STORAGE_KEY);
+    }
+    try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as RunRecord[];
