@@ -83,21 +83,21 @@ const DEFAULT_CONFIG: Config = {
   linearDrag: 0.12,
   angularDamping: 0.002,
   sampleTime: 0.01,
-  horizon: 8,
-  targetNorth: 1,
+  horizon: 5,
+  targetNorth: 0.1,
   targetEast: 0,
   targetDown: 0,
-  qPosition: 20,
-  qVelocity: 4,
-  qAttitude: 12,
-  qBodyRates: 1,
-  rMotor: 0.5,
-  rMotorDelta: 2,
+  qPosition: 100,
+  qVelocity: 1,
+  qAttitude: 4,
+  qBodyRates: 0.5,
+  rMotor: 0.05,
+  rMotorDelta: 0.2,
   maxVelocity: 5,
   maxTilt: 25,
   maxBodyRate: 4,
-  timeLimit: 2,
-  maxIterations: 40,
+  timeLimit: 5,
+  maxIterations: 20,
 };
 
 const IDENTIFIED_PARAMETERS_STORAGE_KEY = "uav-control-lab:quadrotor-identified-parameters:v1";
@@ -388,7 +388,7 @@ export function QuadrotorNMPCWorkbench() {
           <RangeControl id="nmpc-iterations" label="SQP 最大迭代次数" value={config.maxIterations} min={5} max={150} step={5} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("maxIterations", value)} />
 
           <div className="lab-section-label quad-divider">COST WEIGHTS</div>
-          <RangeControl id="nmpc-q-position" label="位置误差权重 Qp" value={config.qPosition} min={1} max={100} step={1} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("qPosition", value)} />
+          <RangeControl id="nmpc-q-position" label="位置误差权重 Qp" value={config.qPosition} min={1} max={1000} step={5} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("qPosition", value)} />
           <RangeControl id="nmpc-q-velocity" label="速度误差权重 Qv" value={config.qVelocity} min={0} max={30} step={0.5} format={(value) => value.toFixed(1)} onChange={(value) => updateConfig("qVelocity", value)} />
           <RangeControl id="nmpc-q-attitude" label="姿态误差权重 Qatt" value={config.qAttitude} min={1} max={100} step={1} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("qAttitude", value)} />
           <RangeControl id="nmpc-r-motor" label="电机输入权重 R" value={config.rMotor} min={0.01} max={5} step={0.05} format={(value) => value.toFixed(2)} onChange={(value) => updateConfig("rMotor", value)} />
@@ -411,7 +411,7 @@ export function QuadrotorNMPCWorkbench() {
             <button className="primary-button" onClick={solve} disabled={busy}><Play size={15} />{busy ? "SQP 求解中…" : "求解非线性 MPC"}</button>
             <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />重置实验</button>
           </div>
-          <p className="small-hint">控制输入是四个电机的归一化目标转速，不是 PWM。当前求解器为 SciPy SLSQP（SQP）+ RK4 多重打靶；计算预算超限或约束不可行时，不返回可执行首控制量。</p>
+          <p className="small-hint">控制输入是四个电机的归一化目标转速，不是 PWM。当前求解器为 SciPy SLSQP（SQP）+ RK4 多重打靶；初始控制序列由目标方向生成启发式差动，再由 SQP 优化。时间预算是求解后判定阈值，不是硬实时中断。预算超限或约束不可行时，不返回可执行首控制量。</p>
         </div>
 
         <div className="result-panel quad-nmpc-result">
