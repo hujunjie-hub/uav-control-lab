@@ -244,6 +244,11 @@ def identify_quadrotor_motor_parameters(
     )
     yaw_regressor = -squared_speeds @ ROTOR_SPIN_SIGNS
     yaw_ols = _fit_gain_and_bias(yaw_regressor, measured_yaw_torque, "yaw torque")
+    if thrust_ols["gain"] <= 0.0 or yaw_ols["gain"] <= 0.0:
+        raise HTTPException(
+            status_code=422,
+            detail="identified thrust and reaction-torque coefficients must be positive; check sensor signs and excitation",
+        )
 
     deviation = speeds[:-1] - target_speeds
     next_deviation = speeds[1:] - target_speeds
