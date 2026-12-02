@@ -25,7 +25,7 @@ const excitationLabels = {
   multisine: "多正弦",
 };
 
-function exportRun(run: RunRecord & { input: number[]; output: number[]; result: RunRecord["result"] & { predicted: number[]; residual: number[] } }) {
+function exportRun(run: RunRecord) {
   const rows = [
     ["k", "time_s", "input_u", "measured_y", "predicted_y", "residual"],
     ...run.input.map((value, index) => [
@@ -133,7 +133,7 @@ export function ExperimentRegistry() {
                   <td className="mono-cell">{run.result.b.toFixed(5)}</td>
                   <td className="mono-cell">{run.result.rmse.toFixed(5)}</td>
                   <td className="mono-cell">{run.result.r2.toFixed(4)}</td>
-                  <td><button className="icon-button" aria-label={`导出实验 ${run.id}`} title="导出 CSV" onClick={() => exportRun(run as Parameters<typeof exportRun>[0])}><Download size={14} /></button></td>
+                  <td><button className="icon-button" aria-label={`导出实验 ${run.id}`} title="导出 CSV" onClick={() => exportRun(run)}><Download size={14} /></button></td>
                 </tr>
               ))}
             </tbody>
