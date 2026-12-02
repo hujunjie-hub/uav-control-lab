@@ -54,6 +54,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - Transcription: multiple shooting; all predicted state nodes and motor inputs are decision variables, with RK4 dynamics equality constraints between nodes.
 - Solver: SciPy SLSQP (SQP) baseline. The API checks dynamics residuals, velocity norm, tilt, body-rate and motor bounds. An iteration-boundary callback stops SLSQP after the configured soft deadline; any deadline overrun or infeasible result sets `control_authorized=false`, returns no motor command, and tells the caller to invoke the existing flight-controller failsafe.
 - Warm start accepts a shifted motor-command sequence. The deadline is best-effort because SLSQP cannot be interrupted inside an iteration; this is not a hard-real-time guarantee. Any timeout or failed feasibility check returns no motor command and explicitly delegates to the existing flight-controller failsafe.
+- `backend/scripts/benchmark_nmpc_slsqp.py` records a reproducible SLSQP baseline before alternative solver integration. Warm-start benchmark mode repeats the same problem with the previous feasible sequence; it is explicitly not a closed-loop timing result.
 - Closed-loop SIL re-solves at each sample using noisy measurements, then applies only the authorized first input to a plant with separately scaled physical parameters and an external disturbance. It reports actual/measured trajectories and aborts before applying an unauthorized input. SIL is not HIL or real-flight evidence.
 
 ## Quadrotor physics conventions
