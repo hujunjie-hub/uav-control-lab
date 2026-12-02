@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { Activity, RotateCcw, StepForward } from "lucide-react";
+import { VariableLinks } from "@/components/variable-links";
 
-type Config = { target: number; drag: number; defect: number };
+type Config = { target: number; nonlinearDrag: number; initialDefectAmplitude: number };
 type QpSolution = {
   step: number[];
   equalityMultipliers: number[];
@@ -17,14 +18,14 @@ type Analysis = {
   jacobian: number[][];
   qp: QpSolution | null;
   nextDecision: number[];
-  alpha: number;
+  lineSearchStep: number;
   nextResiduals: number[];
   currentMerit: number;
   nextMerit: number;
   linearizedResidual: number;
 };
 
-const INITIAL_CONFIG: Config = { target: 1.2, drag: 0.35, defect: 0.2 };
+const INITIAL_CONFIG: Config = { target: 1.2, nonlinearDrag: 0.35, initialDefectAmplitude: 0.2 };
 const X0 = 0.25;
 const STEP = 0.25;
 const STATE_LIMIT = 2.0;
@@ -35,15 +36,15 @@ const Q_TERMINAL = 8.0;
 const R_CONTROL = 0.5;
 const MERIT_PENALTY = 10.0;
 
-function transition(state: number, control: number, drag: number) {
-  return state + STEP * (control - drag * state * state);
+function transition(state: number, control: number, nonlinearDrag: number) {
+  return state + STEP * (control - nonlinearDrag * state * state);
 }
 
 function residuals(decision: number[], config: Config) {
   const [x1, x2, u0, u1] = decision;
   return [
-    x1 - transition(X0, u0, config.drag),
-    x2 - transition(x1, u1, config.drag),
+    x1 - transition(X0, u0, config.nonlinearDrag),
+    x2 - transition(x1, u1, config.nonlinearDrag),
   ];
 }
 
@@ -62,8 +63,8 @@ function merit(decision: number[], config: Config) {
 function initialDecision(config: Config) {
   const u0 = 0.55;
   const u1 = 0.55;
-  const x1 = transition(X0, u0, config.drag) + config.defect;
-  const x2 = transition(x1, u1, config.drag) + config.defect;
+  const x1 = transition(X0, u0, config.nonlinearDrag) + config.initialDefectAmplitude;
+  const x2 = transition(x1, u1, config.nonlinearDrag) + config.initialDefectAmplitude;
   return [x1, x2, u0, u1];
 }
 
@@ -103,7 +104,7 @@ function solveBoundedEqualityQp(decision: number[], config: Config): {
   const g = residuals(decision, config);
   const jacobian = [
     [1, 0, -STEP, 0],
-    [-(1 - 2 * STEP * config.drag * x1), 1, 0, -STEP],
+    [-(1 - 2 * STEP * config.nonlinearDrag * x1), 1, 0, -STEP],
   ];
   const hessian = [
     [Q1, 0, 0, 0],
@@ -200,16 +201,16 @@ function analyseIteration(decision: number[], config: Config): Analysis {
   const { qp, jacobian, residuals: g } = solveBoundedEqualityQp(decision, config);
   const currentMerit = merit(decision, config);
   let nextDecision = decision;
-  let alpha = 0;
+  let lineSearchStep = 0;
   let nextMerit = currentMerit;
   if (qp) {
     const candidates = [1, 0.5, 0.25, 0.125, 0.0625];
-    for (const candidateAlpha of candidates) {
-      const candidate = decision.map((value, index) => value + candidateAlpha * qp.step[index]);
+    for (const candidateLineSearchStep of candidates) {
+      const candidate = decision.map((value, index) => value + candidateLineSearchStep * qp.step[index]);
       const candidateMerit = merit(candidate, config);
       if (candidateMerit < nextMerit - 1e-10) {
         nextDecision = candidate;
-        alpha = candidateAlpha;
+        lineSearchStep = candidateLineSearchStep;
         nextMerit = candidateMerit;
       }
     }
@@ -226,7 +227,7 @@ function analyseIteration(decision: number[], config: Config): Analysis {
     jacobian,
     qp,
     nextDecision,
-    alpha,
+    lineSearchStep,
     nextResiduals,
     currentMerit,
     nextMerit,
@@ -264,10 +265,13 @@ function SqpConvergenceChart({ history }: { history: SqpHistorySample[] }) {
           <svg viewBox="0 0 560 120" role="img" aria-label="SQP merit 函数随迭代次数变化">
             {[22, 58, 94].map((y) => <line key={y} x1="28" y1={y} x2="528" y2={y} className="chart-grid-line" />)}
             <path d={pathFor("merit")} className="sqp-merit-line" />
-            {history.map((item,index) => {
-              const values=history.map((entry)=>entry.merit), maxValue=Math.max(1e-8,...values), minValue=Math.min(0,...values), span=Math.max(1e-8,maxValue-minValue);
-              const x=28+(history.length<=1?0:index/(history.length-1)*500);
-              const y=94-((item.merit-minValue)/span)*72;
+            {history.map((item, index) => {
+              const values = history.map((entry) => entry.merit);
+              const maxValue = Math.max(1e-8, ...values);
+              const minValue = Math.min(0, ...values);
+              const span = Math.max(1e-8, maxValue - minValue);
+              const x = 28 + (history.length <= 1 ? 0 : index / (history.length - 1) * 500);
+              const y = 94 - ((item.merit - minValue) / span) * 72;
               return <circle key={item.iteration} cx={x} cy={y} r="3.5" className="sqp-merit-point" />;
             })}
             <text x="28" y="113" className="rk4-chart-label">0</text>
@@ -279,10 +283,13 @@ function SqpConvergenceChart({ history }: { history: SqpHistorySample[] }) {
           <svg viewBox="0 0 560 120" role="img" aria-label="SQP 最大动力学缺陷随迭代次数变化">
             {[22, 58, 94].map((y) => <line key={y} x1="28" y1={y} x2="528" y2={y} className="chart-grid-line" />)}
             <path d={pathFor("defect")} className="sqp-defect-line" />
-            {history.map((item,index) => {
-              const values=history.map((entry)=>entry.defect), maxValue=Math.max(1e-8,...values), minValue=Math.min(0,...values), span=Math.max(1e-8,maxValue-minValue);
-              const x=28+(history.length<=1?0:index/(history.length-1)*500);
-              const y=94-((item.defect-minValue)/span)*72;
+            {history.map((item, index) => {
+              const values = history.map((entry) => entry.defect);
+              const maxValue = Math.max(1e-8, ...values);
+              const minValue = Math.min(0, ...values);
+              const span = Math.max(1e-8, maxValue - minValue);
+              const x = 28 + (history.length <= 1 ? 0 : index / (history.length - 1) * 500);
+              const y = 94 - ((item.defect - minValue) / span) * 72;
               return <circle key={item.iteration} cx={x} cy={y} r="3.5" className="sqp-defect-point" />;
             })}
             <text x="28" y="113" className="rk4-chart-label">0</text>
@@ -290,7 +297,7 @@ function SqpConvergenceChart({ history }: { history: SqpHistorySample[] }) {
           </svg>
         </div>
       </div>
-      <p className="small-hint">参数滑块改变时，迭代轨迹重置到新的初始猜测；每点击一次“下一次 SQP 迭代”，追加一组真实教学算法计算出的 merit 与动力学残差。它不是用动画伪造的收敛曲线。</p>
+      <p className="small-hint">参数滑块改变时，迭代轨迹重置到新的初始猜测；每点击一次“下一次 SQP 迭代”，追加一组实际教学算法计算出的 merit 与动力学残差。它不是用动画伪造的收敛曲线。</p>
     </section>
   );
 }
@@ -365,7 +372,7 @@ export function NmpcSqpWorkbench() {
   }
 
   function applyIteration() {
-    if (!analysis.qp || analysis.alpha === 0 || iteration >= 8) return;
+    if (!analysis.qp || analysis.lineSearchStep === 0 || iteration >= 8) return;
     const next = analysis.nextDecision;
     const nextHistory = {
       iteration: iteration + 1,
@@ -393,12 +400,13 @@ export function NmpcSqpWorkbench() {
           <div className="result-title">模型与初始猜测</div>
           <ParameterSlider label="目标状态 r" value={config.target} min={0.3} max={1.5} step={0.05}
             format={(value) => value.toFixed(2)} onChange={(value) => updateConfig({ target: value })} />
-          <ParameterSlider label="非线性阻力系数 α" value={config.drag} min={0.1} max={0.7} step={0.02}
-            format={(value) => value.toFixed(2)} onChange={(value) => updateConfig({ drag: value })} />
-          <ParameterSlider label="初始节点缺陷 δ" value={config.defect} min={0} max={0.3} step={0.01}
-            format={(value) => value.toFixed(2)} onChange={(value) => updateConfig({ defect: value })} />
+          <ParameterSlider label="非线性阻力系数 c_nl" value={config.nonlinearDrag} min={0.1} max={0.7} step={0.02}
+            format={(value) => value.toFixed(2)} onChange={(value) => updateConfig({ nonlinearDrag: value })} />
+          <ParameterSlider label="初始节点缺陷幅值 δ₀" value={config.initialDefectAmplitude} min={0} max={0.3} step={0.01}
+            format={(value) => value.toFixed(2)} onChange={(value) => updateConfig({ initialDefectAmplitude: value })} />
+          <VariableLinks items={[{ id: "reference-stack", label: "r" }, { id: "nonlinear-drag-factor", label: "c_nl" }, { id: "shooting-defect-amplitude", label: "δ₀" }, { id: "sqp-line-search", label: "α_j" }, { id: "sqp-step", label: "d_j" }, { id: "lagrange-multiplier", label: "λ、μ" }]} />
           <div className="button-row">
-            <button className="primary-button" onClick={applyIteration} disabled={!analysis.qp || analysis.alpha === 0 || iteration >= 8}>
+            <button className="primary-button" onClick={applyIteration} disabled={!analysis.qp || analysis.lineSearchStep === 0 || iteration >= 8}>
               <StepForward size={14} /> 下一次 SQP 迭代
             </button>
             <button className="ghost-button" onClick={reset}>
@@ -414,7 +422,7 @@ export function NmpcSqpWorkbench() {
             <div><span>原目标函数 J(zʲ)</span><b>{fmt(analysis.objective, 5)}</b></div>
             <div><span>最大动力学缺陷 ‖g‖∞</span><b>{fmt(Math.max(...analysis.residuals.map(Math.abs)), 6)}</b></div>
             <div><span>QP 线性化等式残差</span><b>{fmt(analysis.linearizedResidual, 8)}</b></div>
-            <div><span>线搜索步长 α</span><b>{fmt(analysis.alpha, 3)}</b></div>
+            <div><span>线搜索步长 α_j</span><b>{fmt(analysis.lineSearchStep, 3)}</b></div>
           </div>
           <div className="nmpc-sqp-state-table-wrap">
             <table className="reference-table nmpc-sqp-state-table">
@@ -437,7 +445,7 @@ export function NmpcSqpWorkbench() {
             <span>更新后缺陷 ‖g⁺‖∞ <b>{fmt(Math.max(...analysis.nextResiduals.map(Math.abs)), 6)}</b></span>
           </div>
           {!analysis.qp ? <p className="small-hint">当前线性化 QP 没有找到满足盒约束的活动集解；调整目标或初始节点缺陷后重试。</p>
-            : analysis.alpha === 0 ? <p className="small-hint">当前点已没有找到能降低教学 merit 的步长；这不等同于真实 NMPC 的全局最优证明。</p>
+            : analysis.lineSearchStep === 0 ? <p className="small-hint">当前点已没有找到能降低教学 merit 的步长；这不等同于真实 NMPC 的全局最优证明。</p>
               : <p className="small-hint">活动边界：{analysis.qp.activeConstraints.length
                 ? analysis.qp.activeConstraints.map((index) => activeConstraintNames[index]).join("、")
                 : "无"}；等式乘子 λ = [{analysis.qp.equalityMultipliers.map((value) => fmt(value, 4)).join(", ")}]；活动不等式乘子 μ = [{analysis.qp.inequalityMultipliers.map((value) => fmt(value, 4)).join(", ")}]。</p>}
@@ -450,6 +458,9 @@ export function NmpcSqpWorkbench() {
         <div className="result-panel">
           <div className="workbench-section-heading"><div><div className="eyebrow">DECISION VECTOR</div><h3>多重打靶决策变量</h3></div><Activity size={17} /></div>
           <p className="small-hint">状态节点 x₁、x₂ 与控制输入 u₀、u₁ 同时作为优化变量。x₀ 是已测量的初始状态，不属于决策向量。</p>
+          <div className="nmpc-sqp-equation">F(x,u)=x+0.25(u−c_nl x²)</div>
+          <p className="small-hint">c_nl 是本标量教学模型的无量纲非线性阻力系数；δ₀ 是人为加入的初始节点缺陷；二者都不是四旋翼实机参数。</p>
+          <p className="small-hint"><a href="/reference#variable-nonlinear-drag-factor">c_nl 定义</a> · <a href="/reference#variable-shooting-defect-amplitude">δ₀ 定义</a> · <a href="/reference#variable-sqp-line-search">α_j 定义</a></p>
           <div className="nmpc-sqp-vector">zʲ = [{decision.map((value) => fmt(value, 3)).join("，")}]ᵀ</div>
           <div className="nmpc-sqp-equation-pair">
             <div><span>g₀ = x₁ − F(x₀,u₀)</span><b>{fmt(analysis.residuals[0], 6)}</b></div>
