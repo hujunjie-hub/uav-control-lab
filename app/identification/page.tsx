@@ -6,7 +6,7 @@ import { QuadrotorMotorIdentificationLab } from "@/components/quadrotor-motor-id
 
 export default function IdentificationPage() {
   return <><PageHeading eyebrow="SYSTEM IDENTIFICATION / DATA TO MODEL" title="系统辨识实验室" description="从输入激励与输出响应中估计模型参数。重点检查激励是否充分、噪声如何进入、模型是否可辨识，以及残差是否仍有结构。" />
-    <div className="info-strip"><Info size={16} /><span>当前提供可交互的 ARX(1,1) 教学实验。所有曲线来自本次可复现的合成数据；真实四旋翼辨识需要接入经过时间同步、单位校验和安全审查的飞行数据。</span></div>
+    <div className="info-strip"><Info size={16} /><span>ARX(1,1) 教学实验使用可复现合成数据；四旋翼推进系统辨识支持合成数据和同步台架 CSV 导入。只有完成传感器标定、时间同步与独立验证的台架结果，才可进一步用于物理模型；质量、惯量和气动参数的飞行日志辨识仍在后续阶段。</span></div>
     <section className="panel"><div className="panel-heading"><div><div className="eyebrow">INTERACTIVE EXPERIMENT 01</div><h2>带噪声的一阶模型参数辨识</h2></div><span className="tiny-tag">最小二乘 · ARX(1,1)</span></div><p className="panel-intro">分别调整激励类型、采样点数、过程噪声和测量噪声。运行后同时检查输入、测量输出、模型预测、一步残差和参数不确定度；相同随机种子可复现实验。</p>
       <MathBlock label="状态方程（过程噪声）" formula={String.raw`x_{k+1}=a x_k+b u_k+c+w_k`} note="xₖ：系统真实状态；uₖ：输入激励；a、b：待估动态参数；c：常值偏置；wₖ：过程噪声，作用于系统状态演化。" />
       <MathBlock label="测量方程（传感器噪声）" formula={String.raw`y_k=x_k+v_k`} note="yₖ：传感器测量值；vₖ：测量噪声。普通 ARX 最小二乘直接使用测量输出作为回归量，因此测量噪声可能引入误差变量偏差。" />
