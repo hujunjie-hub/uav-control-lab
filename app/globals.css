@@ -115,3 +115,18 @@
 .knowledge-title-input{margin-bottom:3px}
 @media(max-width:900px){.editable-knowledge-list{grid-template-columns:1fr}}
 @media(max-width:560px){.knowledge-updated{width:100%;margin-left:0}}
+
+/* Interactive learning progress */
+.learning-progress-panel{margin-bottom:16px}
+.learning-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.learning-progress-heading h2{font-size:15px;margin:0}
+.learning-progress-heading strong{font:20px var(--mono);color:#9be0d3}
+.learning-total-track{height:5px;margin-top:14px}
+.learning-progress-panel>p{margin:9px 0 0;color:#7f94a9;font-size:9px}
+.phase-progress{display:flex;align-items:center;gap:9px;margin:12px 0}
+.phase-progress .progress-track{flex:1}
+.phase-progress small{font:8px var(--mono);color:#7892a8;min-width:28px;text-align:right}
+.topic-item input{width:13px;height:13px;margin:0;accent-color:#6ed6c5;flex:none}
+.topic-complete span{color:#6f988f;text-decoration:line-through;text-decoration-color:#527c73}
+.phase-module-link{display:inline-flex;align-items:center;gap:4px;margin-left:auto;color:#8fd9cd;font-size:9px;white-space:nowrap}
+@media(max-width:700px){.phase-output{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.phase-module-link{margin-left:0}}
