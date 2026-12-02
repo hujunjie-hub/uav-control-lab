@@ -168,3 +168,21 @@
 @media(max-width:1050px){.quadrotor-frame-note{grid-template-columns:1fr 1fr}.quadrotor-controls{grid-template-columns:1fr}}
 @media(max-width:700px){.quadrotor-chart-grid{grid-template-columns:1fr}.quadrotor-chart-grid .quadrotor-trajectory-card,.quadrotor-chart-grid .chart-card:last-child{grid-column:auto}}
 @media(max-width:560px){.quadrotor-frame-note{grid-template-columns:1fr 1fr}.quad-final-state{grid-template-columns:1fr}.quad-motor-actions{flex-direction:column;align-items:stretch}}
+
+/* Reproducible quadrotor simulation history */
+.quad-run-actions{justify-content:flex-start;gap:7px;margin-top:13px}
+.quad-run-actions .primary-button,.quad-run-actions .ghost-button{font-size:8px;padding:8px 9px}
+.quad-save-notice{margin-top:8px}
+.quad-history-panel{margin-top:16px}
+.quad-history-list{display:flex;flex-direction:column;gap:8px}
+.quad-history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f1b29;border:1px solid #293c50;border-radius:7px;padding:11px 12px}
+.quad-history-meta{display:flex;flex-direction:column;gap:5px;min-width:0}
+.quad-history-meta strong{font:10px var(--mono);color:#b8e4db}
+.quad-history-meta span{font-size:9px;color:#8297aa}
+.quad-history-meta small{font-size:8px;line-height:1.5;color:#6f859a}
+.quad-history-actions{display:flex;align-items:center;gap:6px;flex:none}
+.quad-history-actions .ghost-button{font-size:8px;padding:7px 9px}
+.quad-history-panel .history-empty{display:flex;align-items:center;flex-direction:column;gap:8px}
+.quad-history-panel .history-empty svg{color:#78bdb1}
+.quad-history-panel .history-empty p{max-width:480px;line-height:1.7;margin:0}
+@media(max-width:700px){.quad-history-item{align-items:flex-start;flex-direction:column}.quad-history-actions{width:100%;justify-content:flex-end}}
