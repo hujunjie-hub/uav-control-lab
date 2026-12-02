@@ -106,7 +106,7 @@ export const curriculumStages: CurriculumStage[] = [
     "layer": "物理建模",
     "title": "系统响应与局部线性化",
     "duration": "建议 1 周",
-    "href": "/foundations#dynamic-response",
+    "href": "/dynamics",
     "prerequisite": "阶段 02：连续时间物理模型",
     "purpose": "从微分方程理解系统响应、时间常数、稳定性和局部线性化，为系统辨识与线性 MPC 建立桥梁。",
     "topics": [
