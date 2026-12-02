@@ -429,11 +429,15 @@ class QuadrotorSILSample(BaseModel):
     measured_position_ned_m: list[float]
     actual_velocity_ned_m_s: list[float]
     actual_attitude_euler_deg: list[float]
+    actual_body_rates_rad_s: list[float]
     actual_motor_speeds_rad_s: list[float]
     first_motor_commands: list[float] | None
     solver_status: str
     solver_time_ms: float
+    objective: float | None
     dynamics_max_residual: float
+    decision_bound_max_violation: float
+    active_constraints: list[str]
     control_authorized: bool
 
 
