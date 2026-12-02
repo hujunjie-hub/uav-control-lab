@@ -29,6 +29,14 @@ uvicorn app.main:app --reload --port 8000
 
 ARX 端点使用 `numpy.linalg.lstsq` 估计 `y[k+1] = a*y[k] + b*u[k] + c`，并拒绝秩亏回归矩阵。ZOH 端点使用增广矩阵指数计算 `Ad` 和 `Bd`。
 
+SLSQP 求解器基线测试（记录冷启动/Warm Start、预测时域、可行率、超时率、P50/P95 和动力学残差）：
+
+```bash
+python scripts/benchmark_nmpc_slsqp.py --repeats 5 --horizons 4,8,12,15 --targets 0.5,1.0,2.0
+```
+
+结果写入仓库根目录 `artifacts/nmpc-benchmarks/`，同时输出 JSON 与 CSV。测试方法和公平比较要求见 [NMPC 求解器基线规范](../docs/NMPC_SOLVER_BENCHMARK.md)。
+
 运行测试：
 
 ```bash
