@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Play, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Download, History, Play, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
 import { MathBlock } from "@/components/math-block";
 import { QuadrotorCharts, type QuadrotorSample } from "@/components/quadrotor-charts";
 
@@ -87,12 +87,77 @@ const DEFAULT_CONFIG: Config = {
 };
 
 const MOTOR_LABELS = ["M1 前右", "M2 后右", "M3 后左", "M4 前左"];
+const HISTORY_STORAGE_KEY = "uav-control-lab:quadrotor-simulations:v1";
+const MAX_SAVED_RUNS = 5;
+
+type SavedRun = {
+  id: string;
+  createdAt: string;
+  config: Config;
+  result: SimulationResponse;
+};
+
+function downloadBlob(filename: string, content: string, mimeType: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportSimulationCsv(run: SavedRun) {
+  const header = [
+    "time_s", "north_m", "east_m", "down_m",
+    "velocity_north_m_s", "velocity_east_m_s", "velocity_down_m_s",
+    "roll_deg", "pitch_deg", "yaw_deg",
+    "body_p_rad_s", "body_q_rad_s", "body_r_rad_s",
+    "motor_1_rad_s", "motor_2_rad_s", "motor_3_rad_s", "motor_4_rad_s",
+    "motor_1_thrust_n", "motor_2_thrust_n", "motor_3_thrust_n", "motor_4_thrust_n",
+    "total_thrust_n", "torque_x_nm", "torque_y_nm", "torque_z_nm",
+  ];
+  const rows = run.result.trace.map((sample) => [
+    sample.time_s,
+    ...sample.position_ned_m,
+    ...sample.velocity_ned_m_s,
+    ...sample.attitude_euler_deg,
+    ...sample.body_rates_rad_s,
+    ...sample.motor_speed_rad_s,
+    ...sample.motor_thrust_n,
+    sample.total_thrust_n,
+    ...sample.body_torque_nm,
+  ].map((value) => Number(value).toFixed(9)));
+  const csv = "\\uFEFF" + [header.join(","), ...rows.map((row) => row.join(","))].join("\\n");
+  downloadBlob(`${run.id}.csv`, csv, "text/csv;charset=utf-8");
+}
+
+function exportSimulationJson(run: SavedRun) {
+  downloadBlob(`${run.id}.json`, JSON.stringify(run, null, 2), "application/json;charset=utf-8");
+}
 
 export function QuadrotorWorkbench() {
   const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
   const [result, setResult] = useState<SimulationResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [history, setHistory] = useState<SavedRun[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [saveNotice, setSaveNotice] = useState("");
+
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+      const saved = raw ? JSON.parse(raw) as SavedRun[] : [];
+      setHistory(Array.isArray(saved) ? saved.slice(0, MAX_SAVED_RUNS) : []);
+    } catch {
+      window.localStorage.removeItem(HISTORY_STORAGE_KEY);
+      setHistory([]);
+    } finally {
+      setHistoryLoaded(true);
+    }
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const requiredHoverCommand = Math.sqrt(
     config.mass * 9.80665 / (4 * config.thrustCoefficient),
@@ -103,6 +168,7 @@ export function QuadrotorWorkbench() {
     setConfig((previous) => ({ ...previous, [key]: value }));
     setResult(null);
     setError("");
+    setSaveNotice("");
   }
 
   function updateMotor(index: number, value: number) {
@@ -112,6 +178,7 @@ export function QuadrotorWorkbench() {
     }));
     setResult(null);
     setError("");
+    setSaveNotice("");
   }
 
   function setHover() {
@@ -167,10 +234,48 @@ export function QuadrotorWorkbench() {
     }
   }
 
+  function saveCurrentRun() {
+    if (!result || !historyLoaded) return;
+    const run: SavedRun = {
+      id: `QSIM-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      config: { ...config, motorCommands: [...config.motorCommands] },
+      result,
+    };
+    const next = [run, ...history].slice(0, MAX_SAVED_RUNS);
+    try {
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+      setHistory(next);
+      setSaveNotice("本次仿真已保存到当前浏览器，可从历史记录重新载入。");
+    } catch {
+      setSaveNotice("保存失败：浏览器本地存储空间不足。请先导出旧记录或删除历史记录。");
+    }
+  }
+
+  function loadSavedRun(run: SavedRun) {
+    setConfig({ ...run.config, motorCommands: [...run.config.motorCommands] });
+    setResult(run.result);
+    setError("");
+    setSaveNotice(`已载入 ${run.id}，参数与仿真曲线均来自保存时的快照。`);
+  }
+
+  function deleteSavedRun(id: string) {
+    if (!window.confirm("确定删除这条本地仿真记录吗？")) return;
+    const next = history.filter((run) => run.id !== id);
+    try {
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+      setHistory(next);
+      setSaveNotice("仿真记录已从当前浏览器删除。");
+    } catch {
+      setSaveNotice("删除记录失败，请检查浏览器本地存储。");
+    }
+  }
+
   function reset() {
     setConfig(DEFAULT_CONFIG);
     setResult(null);
     setError("");
+    setSaveNotice("");
   }
 
   return (
@@ -267,6 +372,22 @@ export function QuadrotorWorkbench() {
                 <div><span>末端机体系角速度 p / q / r</span><strong>{result.final_body_rates_rad_s.map((value) => value.toFixed(3)).join(" / ")} rad/s</strong></div>
               </div>
               <p className="small-hint">{result.message}</p>
+              <div className="result-actions quad-run-actions">
+                <button className="primary-button" onClick={saveCurrentRun} disabled={!historyLoaded}><Save size={14} />保存实验记录</button>
+                <button className="ghost-button" onClick={() => exportSimulationCsv({
+                  id: `QSIM-EXPORT-${Date.now()}`,
+                  createdAt: new Date().toISOString(),
+                  config,
+                  result,
+                })}><Download size={13} />导出 CSV</button>
+                <button className="ghost-button" onClick={() => exportSimulationJson({
+                  id: `QSIM-EXPORT-${Date.now()}`,
+                  createdAt: new Date().toISOString(),
+                  config,
+                  result,
+                })}><Download size={13} />导出完整 JSON</button>
+              </div>
+              {saveNotice && <p className="small-hint quad-save-notice">{saveNotice}</p>}
             </>
           ) : (
             <div className="empty-result"><div className="empty-glyph">6-DOF</div><p>调整机体参数和四电机指令</p><span>运行仿真后查看轨迹、姿态、转速和推力响应</span></div>
@@ -283,6 +404,36 @@ export function QuadrotorWorkbench() {
           <QuadrotorCharts trace={result.trace} />
         </>
       )}
+
+      <section className="panel quad-history-panel">
+        <div className="panel-heading">
+          <div><div className="eyebrow">LOCAL SIMULATION HISTORY</div><h2>六自由度仿真记录</h2></div>
+          <span className="tiny-tag">{historyLoaded ? `${history.length} / ${MAX_SAVED_RUNS} 条` : "读取中…"}</span>
+        </div>
+        {!historyLoaded ? (
+          <div className="history-empty">正在读取本地仿真记录…</div>
+        ) : history.length === 0 ? (
+          <div className="history-empty"><History size={18} /><p>还没有保存的仿真记录。运行仿真后，可以保存参数、完整状态曲线和模型假设。</p></div>
+        ) : (
+          <div className="quad-history-list">
+            {history.map((run) => (
+              <div className="quad-history-item" key={run.id}>
+                <div className="quad-history-meta">
+                  <strong>{run.id}</strong>
+                  <span>{new Date(run.createdAt).toLocaleString()}</span>
+                  <small>m={run.config.mass.toFixed(2)} kg · Δt={run.config.sampleTime.toFixed(3)} s · {run.result.integration_steps} 步 · Roll/Pitch/Yaw {run.result.final_attitude_euler_deg.map((value) => value.toFixed(1)).join(" / ")}°</small>
+                </div>
+                <div className="quad-history-actions">
+                  <button className="ghost-button" onClick={() => loadSavedRun(run)}>载入</button>
+                  <button className="icon-button" title="导出 CSV" aria-label={`导出 ${run.id} CSV`} onClick={() => exportSimulationCsv(run)}><Download size={13} /></button>
+                  <button className="icon-button" title="删除记录" aria-label={`删除 ${run.id}`} onClick={() => deleteSavedRun(run.id)}><Trash2 size={13} /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="registry-footnote">最多保留最近 {MAX_SAVED_RUNS} 条仿真记录，保存在当前浏览器本地。完整 JSON 可用于迁移和复现实验；本地记录不是云端备份。</div>
+      </section>
 
       <div className="quad-equation-section">
         <div className="workbench-section-heading"><div><div className="eyebrow">NONLINEAR EQUATIONS OF MOTION</div><h3>模型方程与物理意义</h3></div></div>
