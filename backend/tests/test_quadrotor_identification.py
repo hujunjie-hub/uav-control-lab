@@ -8,14 +8,11 @@ from app.main import app
 client = TestClient(app)
 
 
-def make_motor_dataset(seed=42, noise_ratio=0.0, rpm_measurement_noise_ratio=None):
+def make_motor_dataset(seed=42, noise_ratio=0.0, rpm_measurement_noise_ratio=None, kf=8.5e-6, km=1.6e-7, tau=0.04):
     rng = np.random.default_rng(seed)
     transitions = 400
     sample_time = 0.01
     max_speed = 900.0
-    kf = 8.5e-6
-    km = 1.6e-7
-    tau = 0.04
     commands = np.zeros((transitions, 4))
     levels = np.array([0.35, 0.5, 0.65, 0.8, 0.95])
     for index in range(transitions):
@@ -197,3 +194,122 @@ def test_quadrotor_motor_identification_reports_iv_comparison_when_ols_selected(
     assert body["ols_parameters"]["thrust_coefficient_n_per_rad_s2"] == body["thrust_coefficient_n_per_rad_s2"]
     assert body["iv_parameters"] is not None
     assert body["iv_instrument_strength"]["burn_in_samples"] > 0
+
+
+
+def make_validation_payload(datasets, max_parameter_drift_percent=10.0):
+    return {
+        "reference_run_id": "CAL-REFERENCE-001",
+        "reference_parameters": {
+            "thrust_coefficient_n_per_rad_s2": 8.5e-6,
+            "torque_coefficient_nm_per_rad_s2": 1.6e-7,
+            "motor_time_constant_s": 0.04,
+            "thrust_sensor_bias_n": 0.0,
+            "yaw_torque_sensor_bias_nm": 0.0,
+        },
+        "datasets": datasets,
+        "max_parameter_drift_percent": max_parameter_drift_percent,
+    }
+
+
+def validation_dataset(run_id, data, label="nominal", voltage=16.0, temperature=25.0, payload=0.0):
+    return {
+        "run_id": run_id,
+        "condition": {
+            "label": label,
+            "battery_voltage_v": voltage,
+            "motor_temperature_c": temperature,
+            "payload_mass_kg": payload,
+            "propeller_id": "test-5x3",
+        },
+        "data": data,
+    }
+
+
+def test_quadrotor_motor_validation_uses_independent_holdout_run_without_refitting_reference():
+    holdout = make_motor_dataset(seed=202, noise_ratio=0.0)
+    payload = make_validation_payload([
+        validation_dataset("HOLDOUT-202", holdout),
+    ])
+
+    response = client.post(
+        "/api/v1/identification/quadrotor-motors/validate",
+        json=payload,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    result = body["results"][0]
+    assert body["reference_run_id"] == "CAL-REFERENCE-001"
+    assert result["assessment"] == "parameter_drift_within_limit"
+    assert result["estimated_parameters"] is not None
+    assert abs(result["parameter_drift_percent"]["thrust_coefficient_percent"]) < 1e-6
+    assert abs(result["parameter_drift_percent"]["torque_coefficient_percent"]) < 1e-6
+    assert abs(result["parameter_drift_percent"]["motor_time_constant_percent"]) < 1e-6
+    assert result["reference_prediction_metrics"]["motor_speed"]["rmse"] < 1e-8
+    assert result["reference_prediction_metrics"]["thrust"]["rmse"] < 1e-8
+    assert result["reference_prediction_metrics"]["yaw_torque"]["rmse"] < 1e-9
+
+
+def test_quadrotor_motor_validation_detects_parameter_drift_across_operating_conditions():
+    changed_condition = make_motor_dataset(
+        seed=303,
+        noise_ratio=0.0,
+        kf=8.5e-6 * 1.15,
+        km=1.6e-7 * 0.86,
+        tau=0.04 * 1.20,
+    )
+    payload = make_validation_payload([
+        validation_dataset(
+            "HOT-HIGH-PAYLOAD-303",
+            changed_condition,
+            label="hot / high payload",
+            voltage=14.2,
+            temperature=78.0,
+            payload=1.8,
+        ),
+    ])
+
+    response = client.post(
+        "/api/v1/identification/quadrotor-motors/validate",
+        json=payload,
+    )
+
+    assert response.status_code == 200
+    result = response.json()["results"][0]
+    assert result["assessment"] == "parameter_drift_exceeds_limit"
+    assert abs(result["parameter_drift_percent"]["thrust_coefficient_percent"] - 15.0) < 1e-5
+    assert abs(result["parameter_drift_percent"]["torque_coefficient_percent"] + 14.0) < 1e-5
+    assert abs(result["parameter_drift_percent"]["motor_time_constant_percent"] - 20.0) < 1e-5
+    assert result["reference_prediction_metrics"]["thrust"]["rmse"] > 0
+    assert result["warnings"]
+
+
+def test_quadrotor_motor_validation_rejects_reusing_reference_run_id():
+    payload = make_validation_payload([
+        validation_dataset("CAL-REFERENCE-001", make_motor_dataset(seed=404)),
+    ])
+
+    response = client.post(
+        "/api/v1/identification/quadrotor-motors/validate",
+        json=payload,
+    )
+
+    assert response.status_code == 422
+    assert "independent of the reference" in response.json()["detail"]
+
+
+def test_quadrotor_motor_validation_rejects_duplicate_holdout_run_ids():
+    data = make_motor_dataset(seed=505)
+    payload = make_validation_payload([
+        validation_dataset("HOLDOUT-DUPLICATE", data),
+        validation_dataset("HOLDOUT-DUPLICATE", make_motor_dataset(seed=506)),
+    ])
+
+    response = client.post(
+        "/api/v1/identification/quadrotor-motors/validate",
+        json=payload,
+    )
+
+    assert response.status_code == 422
+    assert "unique run ID" in response.json()["detail"]
