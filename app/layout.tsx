@@ -4,8 +4,8 @@ import "./globals.css";
 import { AppShell } from "@/components/app-shell";
 
 export const metadata: Metadata = {
-  title: "UAV Control Lab | 无人机控制工程实验室",
-  description: "面向四旋翼无人机的系统辨识、MPC 理论学习与工程实验工作台。",
+  title: "UAV Control Lab | 无人机控制知识体系与交互实验平台",
+  description: "从数学工具、系统建模、系统辨识到 MPC/NMPC 与闭环仿真的递进式无人机控制教学平台。",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
