@@ -288,7 +288,6 @@ def identify_quadrotor_motor_parameters(
     decay_factor_iv = None
     time_constant_iv = None
     time_constant_std_iv = None
-    predicted_speeds_iv = None
 
     try:
         # IV for motor lag: previous command changes instrument the noisy current RPM.
@@ -379,10 +378,6 @@ def identify_quadrotor_motor_parameters(
                 "IV 工具变量偏弱（至少一个第一阶段 F 统计量低于 10）或参数符号不符合物理约束；"
                 "不要将 IV 结果直接用于飞行模型。请增加独立电机激励并检查同步采样。"
             )
-        predicted_speeds_iv = (
-            decay_factor_iv * speeds[:-1]
-            + (1.0 - decay_factor_iv) * target_speeds
-        )
     except (ValueError, FloatingPointError, np.linalg.LinAlgError) as error:
         warnings.append(f"IV 估计未能形成可靠结果：{error}")
         iv_parameters = None
@@ -429,9 +424,6 @@ def identify_quadrotor_motor_parameters(
             "yaw": yaw_ols["gain_std"],
             "tau": time_constant_std_ols,
         }
-        if not iv_reliable and warnings:
-            pass
-
     predicted_speeds = (
         selected_decay * speeds[:-1]
         + (1.0 - selected_decay) * target_speeds
