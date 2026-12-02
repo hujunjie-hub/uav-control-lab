@@ -195,7 +195,16 @@
 - [ ] Compare repeated definitions across pages and backend schemas; keep one authoritative convention for units, frames, state order, and noise assumptions.
 - [ ] Add derivation checkpoints and misconception prompts at the points where learners commonly jump from one equation to the next.
 - [ ] Link the general experiment registry to derivation-specific run configurations and replay.
-- [ ] Add automated front-end interaction tests for the six derivation workbenches.
+- [x] Add automated front-end interaction tests for the six derivation workbenches; run them in CI against the production Next.js server.
+
+## Phase 5.8 — Browser-level teaching interaction tests (implemented)
+
+- [x] Exercise the Newton–Euler, statistics/OLS, ZOH, QP H/q, RK4 and NMPC/SQP workbenches in a real Chromium browser.
+- [x] Verify a learner input change causes the corresponding numerical output to change, rather than only changing the slider label.
+- [x] Verify the stage knowledge checkpoint accepts a correct answer and exposes its explanation.
+- [x] Run the browser tests after the production build in GitHub Actions; preserve traces on failure.
+
+The browser runner is installed as a CI-only development tool so the application dependency lock remains unchanged. For local runs, install `@playwright/test` without saving it, install Chromium, then run `npm run test:e2e`.
 
 ## Phase 6 — Advanced integrated simulation and teaching scenarios
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.

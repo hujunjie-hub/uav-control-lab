@@ -134,6 +134,18 @@ pytest
 
 Supabase 项目尚未创建。数据库 schema、认证策略和 RLS 将在确认目标项目后单独实施；不要把 service role key 放入前端或提交到 Git。
 
+## 前端交互测试
+
+在已执行 `npm ci` 且完成生产构建后，可运行六个核心推导工作台的真实浏览器交互测试：
+
+```bash
+npm install --no-save --package-lock=false @playwright/test
+npx playwright install chromium
+npm run test:e2e
+```
+
+测试会启动生产版 Next.js 服务，并检查输入滑块是否驱动数值结果更新，以及阶段知识检查的作答反馈。CI 自动安装 Playwright 与 Chromium；该测试工具不加入运行时依赖，也不改变锁文件。
+
 ## 工程约束
 
 - 原始辨识数据不可覆盖。
