@@ -469,6 +469,19 @@ class QuadrotorMotorReferenceParameters(BaseModel):
     thrust_sensor_bias_n: float = 0.0
     yaw_torque_sensor_bias_nm: float = 0.0
 
+    @model_validator(mode="after")
+    def validate_finite_parameters(self):
+        values = [
+            self.thrust_coefficient_n_per_rad_s2,
+            self.torque_coefficient_nm_per_rad_s2,
+            self.motor_time_constant_s,
+            self.thrust_sensor_bias_n,
+            self.yaw_torque_sensor_bias_nm,
+        ]
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("reference propulsion parameters must be finite")
+        return self
+
 
 class QuadrotorMotorOperatingCondition(BaseModel):
     label: str = Field(min_length=1, max_length=80)
@@ -477,6 +490,19 @@ class QuadrotorMotorOperatingCondition(BaseModel):
     payload_mass_kg: float | None = Field(default=None, ge=0, le=100)
     propeller_id: str | None = Field(default=None, max_length=100)
     notes: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def validate_finite_condition(self):
+        values = [
+            value for value in (
+                self.battery_voltage_v,
+                self.motor_temperature_c,
+                self.payload_mass_kg,
+            ) if value is not None
+        ]
+        if not self.label.strip() or not all(math.isfinite(value) for value in values):
+            raise ValueError("operating condition label and numeric metadata must be valid and finite")
+        return self
 
 
 class QuadrotorMotorValidationDataset(BaseModel):
@@ -493,8 +519,11 @@ class QuadrotorMotorValidationRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_independent_runs(self):
-        run_ids = [dataset.run_id for dataset in self.datasets]
-        if self.reference_run_id in run_ids:
+        reference_id = self.reference_run_id.strip()
+        run_ids = [dataset.run_id.strip() for dataset in self.datasets]
+        if not reference_id or any(not run_id for run_id in run_ids):
+            raise ValueError("reference and validation run IDs must not be blank")
+        if reference_id in run_ids:
             raise ValueError("validation run IDs must be independent of the reference calibration run")
         if len(set(run_ids)) != len(run_ids):
             raise ValueError("each validation dataset must have a unique run ID")
