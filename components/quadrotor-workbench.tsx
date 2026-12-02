@@ -434,11 +434,12 @@ export function QuadrotorWorkbench() {
         </div>
         <div className="quad-live-preview-grid">
           <div className="quad-live-motor-map">
-            <svg viewBox="0 0 320 220" role="img" aria-label="X 型四旋翼电机布局与实时单电机推力">
+            <svg viewBox="0 0 320 245" role="img" aria-label="X 型四旋翼电机布局与实时单电机推力，M1 前右、M2 后右、M3 后左、M4 前左">
+              <text x="160" y="16" textAnchor="middle" fill="#a9bac3" fontSize="9" fontWeight="700">FRONT ↑</text>
               <path d="M 72 42 L 248 178 M 248 42 L 72 178" stroke="#8a969f" strokeWidth="9" strokeLinecap="round" opacity=".72" />
               <path d="M 160 110 L 72 42 M 160 110 L 248 42 M 160 110 L 248 178 M 160 110 L 72 178" stroke="#d2d8dc" strokeWidth="3" opacity=".75" />
               {livePreview.motorThrusts.map((thrust, index) => {
-                const points = [{ x: 72, y: 42 }, { x: 248, y: 42 }, { x: 248, y: 178 }, { x: 72, y: 178 }];
+                const points = [{ x: 248, y: 42 }, { x: 248, y: 178 }, { x: 72, y: 178 }, { x: 72, y: 42 }];
                 const point = points[index];
                 const radius = 13 + 12 * config.motorCommands[index];
                 return (
@@ -452,7 +453,7 @@ export function QuadrotorWorkbench() {
               })}
               <circle cx="160" cy="110" r="17" fill="#18232b" stroke="#d2d8dc" strokeWidth="2" />
               <text x="160" y="114" textAnchor="middle" fill="#e8eef1" fontSize="10">CG</text>
-              <text x="160" y="205" textAnchor="middle" fill="#8396a2" fontSize="9">机体俯视 · FRD · 电机顺序 M1 → M4</text>
+              <text x="160" y="238" textAnchor="middle" fill="#8396a2" fontSize="9">机体俯视 · FRD · M1 前右 → M4 前左</text>
             </svg>
           </div>
           <div className="quad-live-metrics">
