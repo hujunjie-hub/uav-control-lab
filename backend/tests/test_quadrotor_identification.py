@@ -103,3 +103,39 @@ def test_quadrotor_motor_identification_rejects_inconsistent_sample_lengths():
     response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
 
     assert response.status_code == 422
+
+
+def test_quadrotor_motor_identification_rejects_missing_yaw_differential_excitation():
+    payload = make_motor_dataset()
+    shared_commands = [0.35, 0.5, 0.65, 0.8, 0.95]
+    for index in range(len(payload["motor_commands"])):
+        value = shared_commands[(index // 4) % len(shared_commands)]
+        payload["motor_commands"][index] = [value] * 4
+    speed = [657.0, 657.0, 657.0, 657.0]
+    payload["motor_speeds_rad_s"] = [speed.copy() for _ in range(401)]
+    payload["total_thrust_n"] = [8.5e-6 * 4 * 657.0**2] * 401
+    payload["yaw_torque_nm"] = [0.0] * 401
+
+    response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
+
+    assert response.status_code == 422
+    assert "yaw torque excitation is insufficient" in response.json()["detail"]
+
+
+def test_quadrotor_motor_identification_rejects_wrong_yaw_sensor_sign():
+    payload = make_motor_dataset()
+    payload["yaw_torque_nm"] = [-value for value in payload["yaw_torque_nm"]]
+
+    response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
+
+    assert response.status_code == 422
+    assert "must be positive" in response.json()["detail"]
+
+
+def test_quadrotor_motor_identification_rejects_non_normalized_commands():
+    payload = make_motor_dataset()
+    payload["motor_commands"][0][0] = 1.1
+
+    response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
+
+    assert response.status_code == 422
