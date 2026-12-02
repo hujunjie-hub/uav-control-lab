@@ -47,6 +47,16 @@ const variableLinksComponent = read("components/variable-links.tsx");
 if (!variableLinksComponent.includes("/reference#variable-")) {
   errors.push("VariableLinks must navigate to the variable dictionary.");
 }
+const sqpWorkbench = read("components/nmpc-sqp-workbench.tsx");
+if (!dictionary.includes('symbol: "α_m"') || !dictionary.includes('symbol: "α_j"')) {
+  errors.push("Motor decay α_m and SQP line-search α_j must have distinct dictionary entries.");
+}
+if (!sqpWorkbench.includes("非线性阻力系数 c_nl") || !sqpWorkbench.includes("线搜索步长 α_j")) {
+  errors.push("The scalar NMPC workbench must display its disambiguated c_nl and α_j notation.");
+}
+if (sqpWorkbench.includes("config.drag") || sqpWorkbench.includes("analysis.alpha")) {
+  errors.push("The SQP workbench still contains ambiguous legacy drag/alpha identifiers.");
+}
 
 const equationFiles = [
   "app/foundations/page.tsx",

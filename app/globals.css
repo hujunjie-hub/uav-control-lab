@@ -675,3 +675,9 @@
 .workbench-variable-links>div{display:flex;flex-wrap:wrap;gap:5px}
 .workbench-variable-links a{display:inline-flex;padding:3px 6px;border:1px solid #2b4855;border-radius:4px;background:#142833;color:#9bcfc5;font-size:8px;line-height:1.4;text-decoration:none}
 .workbench-variable-links a:hover{border-color:#4e827d;color:#d0fff4}
+
+
+.reference-convention-note{display:grid;gap:5px;margin:10px 0 12px;padding:10px 12px;border:1px solid #2c4c59;border-radius:6px;background:#122431}
+.reference-convention-note strong{font-size:9px;color:#a8d8cf}
+.reference-convention-note p{margin:0;color:#91a8b8;font-size:9px;line-height:1.8}
+.reference-convention-note a{color:#b4e7dc;text-decoration:underline;text-decoration-color:#557d78;text-underline-offset:2px}

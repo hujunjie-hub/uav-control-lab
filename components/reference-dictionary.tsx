@@ -117,6 +117,20 @@ export function ReferenceDictionary() {
     <section className="panel">
       <div className="panel-heading"><div><div className="eyebrow">VARIABLE DICTIONARY</div><h2>变量、单位与定义</h2></div><span className="tiny-tag">{filtered.length} / {variables.length}</span></div>
       <p className="panel-intro">公式中的变量链接会直接定位到这里。坐标系、单位和连续/离散时间域是变量定义的一部分，不应只记住符号。</p>
+      <div className="reference-convention-note">
+        <strong>容易混淆的符号</strong>
+        <p>
+          <a href="#variable-alpha">αₘ</a> 电机离散衰减，
+          <a href="#variable-sqp-line-search">αⱼ</a> SQP 线搜索；
+          <a href="#variable-linear-drag">cᵥ</a> 线性平动阻尼，
+          <a href="#variable-quadratic-drag">c_d</a> 四旋翼二次阻力，
+          <a href="#variable-nonlinear-drag-factor">cₙₗ</a> 标量 NMPC 教学模型阻力；
+          <a href="#variable-omega">ω=[p,q,r]ᵀ</a> 机体系角速度，
+          <a href="#variable-natural-frequency">ωₙ</a> 二阶系统自然频率；
+          <a href="#variable-delta-state">δx</a> 状态偏差，
+          <a href="#variable-shooting-defect-amplitude">δ₀</a> 打靶节点缺陷。
+        </p>
+      </div>
       <label className="experiment-search reference-search"><Search size={15} /><input aria-label="搜索变量索引" placeholder="搜索符号、名称、物理意义、单位或时间域…" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <div className="table-wrap">
         <table className="reference-table">
