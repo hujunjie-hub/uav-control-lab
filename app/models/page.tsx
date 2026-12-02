@@ -1,16 +1,26 @@
 import { PageHeading } from "@/components/page-heading";
+import { LearningContext } from "@/components/learning-context";
 import { ModelRegistry } from "@/components/model-registry";
 import { QuadrotorWorkbench } from "@/components/quadrotor-workbench";
 
 export default function ModelsPage() {
-  return <>
-    <PageHeading
-      eyebrow="MODEL REGISTRY / VERSION CONTROL"
-      title="四旋翼物理建模与模型库"
-      description="从六自由度刚体动力学、电机推力与力矩分配开始，建立系统辨识、MPC 和 NMPC 共用的四旋翼物理模型；辨识模型版本独立登记，不覆盖历史结果。"
-    />
-    <div className="info-strip"><span>模型版本必须与数据来源和工况绑定。当前登记的是教学合成数据模型，不能直接用于真实飞控；需要独立数据验证后才能提高验证等级。</span></div>
-    <QuadrotorWorkbench />
-    <ModelRegistry />
-  </>;
+  return (
+    <>
+      <PageHeading
+        eyebrow="PHYSICAL MODELLING / MODEL REGISTRY"
+        title="四旋翼物理模型与模型库"
+        description="从坐标约定、六自由度刚体动力学、电机响应和推力/力矩关系建立连续时间模型，并将模型假设与参数版本清晰记录。"
+      />
+      <LearningContext
+        position="阶段 02 · 物理建模"
+        prerequisite="数学工具、系统边界、NED/FRD 坐标与姿态表示"
+        outcome="带完整变量定义、坐标约定和假设的连续时间非线性模型"
+        nextLabel="系统响应与局部线性化"
+        nextHref="/foundations#dynamic-response"
+      />
+      <div className="info-strip"><span>模型库用于教学推导、数值实验和软件仿真。每个模型都应记录参数来源、适用工况与验证边界；仿真结果不等同于真实飞行性能。</span></div>
+      <QuadrotorWorkbench />
+      <ModelRegistry />
+    </>
+  );
 }
