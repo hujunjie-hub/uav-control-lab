@@ -92,7 +92,7 @@ def test_quadrotor_nmpc_tracks_a_small_north_position_reference():
     payload["r_motor"] = 0.01
     payload["r_motor_delta"] = 0.01
     payload["time_limit_s"] = 5.0
-    payload["max_iterations"] = 40
+    payload["max_iterations"] = 20
 
     response = client.post("/api/v1/nmpc/quadrotor-position", json=payload)
 
