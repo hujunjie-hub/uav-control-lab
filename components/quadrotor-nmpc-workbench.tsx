@@ -889,6 +889,7 @@ export function QuadrotorNMPCWorkbench() {
       z: [config.targetDown],
       marker: { size: 6, symbol: "diamond" },
     },
+  ] : [];
 
   const flightMassConvergenceData: Data[] = flightIdResult ? [
     {
@@ -951,8 +952,6 @@ export function QuadrotorNMPCWorkbench() {
       line: { dash: "dash" },
     },
   ] : [];
-  ] : [];
-
   return (
     <section className="panel quadrotor-nmpc-workbench" id="quadrotor-nmpc-workbench">
       <div className="panel-heading">
