@@ -29,7 +29,7 @@ export function NewtonEulerLesson() {
       }} />
       <MathBlock label="把各项力放到同一坐标系" formula={"m\\dot{\\mathbf v}^{\\,n}=R_b^n\\begin{bmatrix}0\\\\0\\\\-T\\end{bmatrix}+m\\begin{bmatrix}0\\\\0\\\\g\\end{bmatrix}-c_v\\mathbf v^{\\,n}+\\mathbf F_d^{\\,n}"} note="FRD 的 z 轴向下为正，旋翼推力沿机体 −z 轴；R_b^n 把机体系向量转换到 NED。NED 重力沿 D 轴为正；c_v 是简化线性平动阻尼系数（N·s/m）；F_dⁿ 是外部 NED 扰动力。" trace={{
         prerequisites: [{ label: "旋转矩阵与姿态表示", href: "/foundations#coordinate-frames" }],
-        variables: [{ label: "质量 m", href: "/reference#variable-mass" }, { label: "总推力 T", href: "/reference#variable-thrust" }, { label: "平动阻尼 c_v", href: "/reference#variable-linear-drag" }, { label: "旋转矩阵 R_b^n", href: "/reference#variable-rotation" }, { label: "重力 gⁿ", href: "/reference#variable-gravity" }, { label: "力 F", href: "/reference#variable-force" }],
+        variables: [{ label: "质量 m", href: "/reference#variable-mass" }, { label: "总推力 T", href: "/reference#variable-thrust" }, { label: "平动阻尼 c_v", href: "/reference#variable-linear-drag" }, { label: "旋转矩阵 R_b^n", href: "/reference#variable-rotation" }, { label: "重力 gⁿ", href: "/reference#variable-gravity" }, { label: "欧拉角 φ、θ、ψ", href: "/reference#variable-euler-angles" }, { label: "力 F", href: "/reference#variable-force" }],
         modelSource: { label: "仿真器平动状态导数", href: modelCode }, experiment: { label: "改变姿态与外力", href: "#newton-euler-workbench" },
       }} />
       <MathBlock label="整理为加速度方程" formula={"\\dot{\\mathbf v}^{\\,n}=\\begin{bmatrix}0\\\\0\\\\g\\end{bmatrix}-\\frac{T}{m}R_b^n\\mathbf e_3-\\frac{c_v}{m}\\mathbf v^{\\,n}+\\frac{1}{m}\\mathbf F_d^{\\,n},\\quad \\mathbf e_3=\\begin{bmatrix}0\\\\0\\\\1\\end{bmatrix}"} note="每一项单位都是 m/s²。悬停且姿态水平、无外力和速度时，T=mg，推力项与重力项抵消；倾斜后推力投影产生水平加速度，同时减少垂直方向的支撑分量。"  trace={equationTraces.newtonEulerTranslation} />
@@ -66,7 +66,7 @@ export function StatisticsDerivationLesson() {
       <p className="panel-intro">先明确真实状态、过程噪声和传感器测量，再把模型写成线性回归。最小二乘只负责在给定回归结构下拟合参数；参数是否无偏，还取决于噪声是否满足统计假设。</p>
       <MathBlock label="真实状态演化与传感器测量" formula={"x_{k+1}=a x_k+b u_k+c+w_k,\\quad y_k=x_k+v_k"} note="wₖ：过程噪声，进入状态演化；vₖ：测量噪声，进入传感器读数。二者应分别建模。此处 a、b、c 是离散 ARX(1,1) 教学模型参数。" trace={{
         prerequisites: [{ label: "随机模型与两类噪声", href: "/foundations#mathematical-tools" }, { label: "状态、输入与测量", href: "/foundations#system-description" }],
-        variables: [{ label: "过程噪声 / 测量噪声", href: "/reference#variable-w-v" }, { label: "控制输入 u", href: "/reference#variable-u" }],
+        variables: [{ label: "过程噪声 / 测量噪声", href: "/reference#variable-w-v" }, { label: "噪声标准差 σw、σv", href: "/reference#variable-noise-std" }, { label: "控制输入 u", href: "/reference#variable-u" }],
         modelSource: { label: "辨识 API 与回归实现", href: "https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/identification.py" },
         experiment: { label: "带噪声辨识工作台", href: "#statistics-derivation-workbench" },
       }} />

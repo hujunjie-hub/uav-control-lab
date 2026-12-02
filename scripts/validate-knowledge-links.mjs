@@ -29,6 +29,25 @@ if (missingInlineVariableIds.length) {
   errors.push(`Inline derivation traces reference missing dictionary IDs: ${missingInlineVariableIds.join(", ")}`);
 }
 
+const workbenchFiles = [
+  ["components/derivation-workbenches.tsx", 5],
+  ["components/nmpc-sqp-workbench.tsx", 1],
+];
+for (const [path, expectedLinks] of workbenchFiles) {
+  const source = read(path);
+  const links = [...source.matchAll(/<VariableLinks items=\{/g)];
+  if (links.length !== expectedLinks) {
+    errors.push(`${path}: expected ${expectedLinks} workbench variable-link groups, found ${links.length}.`);
+  }
+  const variableIds = [...source.matchAll(/\{ id: "([^"]+)", label:/g)].map((match) => match[1]);
+  const missing = [...new Set(variableIds.filter((id) => !dictionaryIdSet.has(id)))];
+  if (missing.length) errors.push(`${path}: workbench links reference missing dictionary IDs: ${missing.join(", ")}`);
+}
+const variableLinksComponent = read("components/variable-links.tsx");
+if (!variableLinksComponent.includes("/reference#variable-")) {
+  errors.push("VariableLinks must navigate to the variable dictionary.");
+}
+
 const equationFiles = [
   "app/foundations/page.tsx",
   "app/models/page.tsx",

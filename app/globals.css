@@ -668,3 +668,10 @@
   .knowledge-checkpoint>summary{grid-template-columns:28px minmax(0,1fr);gap:8px}
   .knowledge-checkpoint-summary-state{grid-column:2}
 }
+
+
+.workbench-variable-links{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:9px 0 2px;padding-top:8px;border-top:1px solid #263b50}
+.workbench-variable-links>span{font:8px var(--mono);letter-spacing:.4px;color:#6fa99f}
+.workbench-variable-links>div{display:flex;flex-wrap:wrap;gap:5px}
+.workbench-variable-links a{display:inline-flex;padding:3px 6px;border:1px solid #2b4855;border-radius:4px;background:#142833;color:#9bcfc5;font-size:8px;line-height:1.4;text-decoration:none}
+.workbench-variable-links a:hover{border-color:#4e827d;color:#d0fff4}

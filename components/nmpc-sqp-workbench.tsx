@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Activity, RotateCcw, StepForward } from "lucide-react";
+import { VariableLinks } from "@/components/variable-links";
 
 type Config = { target: number; drag: number; defect: number };
 type QpSolution = {
@@ -321,10 +322,11 @@ export function NmpcSqpWorkbench() {
           <div className="result-title">模型与初始猜测</div>
           <ParameterSlider label="目标状态 r" value={config.target} min={0.3} max={1.5} step={0.05}
             format={(value) => value.toFixed(2)} onChange={(value) => updateConfig({ target: value })} />
-          <ParameterSlider label="非线性阻力系数 α" value={config.drag} min={0.1} max={0.7} step={0.02}
+          <ParameterSlider label="非线性阻力系数 c_nl" value={config.drag} min={0.1} max={0.7} step={0.02}
             format={(value) => value.toFixed(2)} onChange={(value) => updateConfig({ drag: value })} />
-          <ParameterSlider label="初始节点缺陷 δ" value={config.defect} min={0} max={0.3} step={0.01}
+          <ParameterSlider label="初始节点缺陷幅值 δ₀" value={config.defect} min={0} max={0.3} step={0.01}
             format={(value) => value.toFixed(2)} onChange={(value) => updateConfig({ defect: value })} />
+          <VariableLinks items={[{ id: "reference-stack", label: "r" }, { id: "nonlinear-drag-factor", label: "c_nl" }, { id: "shooting-defect-amplitude", label: "δ₀" }, { id: "sqp-line-search", label: "α_j" }, { id: "sqp-step", label: "d_j" }, { id: "lagrange-multiplier", label: "λ、μ" }]} />
           <div className="button-row">
             <button className="primary-button" onClick={applyIteration} disabled={!analysis.qp || analysis.alpha === 0 || iteration >= 8}>
               <StepForward size={14} /> 下一次 SQP 迭代
@@ -342,7 +344,7 @@ export function NmpcSqpWorkbench() {
             <div><span>原目标函数 J(zʲ)</span><b>{fmt(analysis.objective, 5)}</b></div>
             <div><span>最大动力学缺陷 ‖g‖∞</span><b>{fmt(Math.max(...analysis.residuals.map(Math.abs)), 6)}</b></div>
             <div><span>QP 线性化等式残差</span><b>{fmt(analysis.linearizedResidual, 8)}</b></div>
-            <div><span>线搜索步长 α</span><b>{fmt(analysis.alpha, 3)}</b></div>
+            <div><span>线搜索步长 α_j</span><b>{fmt(analysis.alpha, 3)}</b></div>
           </div>
           <div className="nmpc-sqp-state-table-wrap">
             <table className="reference-table nmpc-sqp-state-table">
@@ -376,6 +378,9 @@ export function NmpcSqpWorkbench() {
         <div className="result-panel">
           <div className="workbench-section-heading"><div><div className="eyebrow">DECISION VECTOR</div><h3>多重打靶决策变量</h3></div><Activity size={17} /></div>
           <p className="small-hint">状态节点 x₁、x₂ 与控制输入 u₀、u₁ 同时作为优化变量。x₀ 是已测量的初始状态，不属于决策向量。</p>
+          <div className="nmpc-sqp-equation">F(x,u)=x+0.25(u−c_nl x²)</div>
+          <p className="small-hint">c_nl 是本标量教学模型的无量纲非线性阻力系数；δ₀ 是人为加入的初始节点缺陷；二者都不是四旋翼实机参数。</p>
+          <p className="small-hint"><a href="/reference#variable-nonlinear-drag-factor">c_nl 定义</a> · <a href="/reference#variable-shooting-defect-amplitude">δ₀ 定义</a> · <a href="/reference#variable-sqp-line-search">α_j 定义</a></p>
           <div className="nmpc-sqp-vector">zʲ = [{decision.map((value) => fmt(value, 3)).join("，")}]ᵀ</div>
           <div className="nmpc-sqp-equation-pair">
             <div><span>g₀ = x₁ − F(x₀,u₀)</span><b>{fmt(analysis.residuals[0], 6)}</b></div>

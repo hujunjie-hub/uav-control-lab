@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { VariableLinks } from "@/components/variable-links";
 
 type SliderProps = {
   id: string;
@@ -129,6 +130,7 @@ export function NewtonEulerWorkbench() {
           <SliderControl id="ne-taux" label="力矩 τₓ" value={config.tauX} min={-0.15} max={0.15} step={0.005} format={(v) => v.toFixed(3) + " N·m"} onChange={(v) => update("tauX", v)} />
           <SliderControl id="ne-tauy" label="力矩 τᵧ" value={config.tauY} min={-0.15} max={0.15} step={0.005} format={(v) => v.toFixed(3) + " N·m"} onChange={(v) => update("tauY", v)} />
           <SliderControl id="ne-tauz" label="力矩 τ_z" value={config.tauZ} min={-0.15} max={0.15} step={0.005} format={(v) => v.toFixed(3) + " N·m"} onChange={(v) => update("tauZ", v)} />
+          <VariableLinks items={[{ id: "mass", label: "m" }, { id: "thrust", label: "T" }, { id: "euler-angles", label: "φ、θ、ψ" }, { id: "disturbance", label: "d" }, { id: "inertia", label: "I" }, { id: "omega", label: "p、q、r" }, { id: "torque", label: "τ" }]} />
           <button className="ghost-button" onClick={() => setConfig(NEWTON_DEFAULTS)}>恢复初始工况</button>
         </div>
 
@@ -288,6 +290,7 @@ export function StatisticsDerivationWorkbench() {
           <SliderControl id="stat-measurement-noise" label="测量噪声标准差 σv" value={config.measurementNoise} min={0} max={0.12} step={0.005} format={(v) => v.toFixed(3)} onChange={(v) => update("measurementNoise", v)} />
           <div className="field-inline"><label className="field-label" htmlFor="stat-seed">随机种子</label><input id="stat-seed" className="field-number" type="number" min={1} max={999999} value={config.seed} onChange={(event) => update("seed", Math.min(999999, Math.max(1, Number(event.target.value) || 1)))} /></div>
           <button className="ghost-button" onClick={() => update("seed", config.seed + 1)}>生成下一组噪声样本</button>
+          <VariableLinks items={[{ id: "sample-count", label: "n" }, { id: "noise-std", label: "σw、σv" }, { id: "theta", label: "θ" }, { id: "phi", label: "Φ" }, { id: "epsilon", label: "ε" }]} />
           <p className="small-hint">真实状态由过程噪声驱动，传感器读数再叠加测量噪声。输入为确定性分段 PRBS；同一参数与随机种子可复现。</p>
         </div>
         <div className="derivation-results">
@@ -355,6 +358,7 @@ export function ZohDerivationWorkbench() {
       <div className="derivation-layout zoh-layout">
         <div className="derivation-controls">
           <SliderControl id="zoh-sample-time" label="采样周期 Tₛ" value={sampleTime} min={0.05} max={0.8} step={0.05} format={(v) => v.toFixed(2) + " s"} onChange={setSampleTime} />
+          <VariableLinks items={[{ id: "ts", label: "Tₛ" }, { id: "a-b", label: "A、B" }, { id: "ad-bd", label: "A_d、B_d" }]} />
           <div className="derivation-result-block">
             <strong>连续模型</strong>
             <p>状态 x = [位置 p，速度 v]ᵀ，输入 u = 加速度。</p>
@@ -439,6 +443,7 @@ export function QpMatrixWorkbench() {
           <SliderControl id="qp-q-position" label="位置权重 Qp" value={config.qPosition} min={1} max={40} step={1} format={(v) => v.toFixed(0)} onChange={(v) => update("qPosition", v)} />
           <SliderControl id="qp-q-velocity" label="速度权重 Qv" value={config.qVelocity} min={0} max={10} step={0.5} format={(v) => v.toFixed(1)} onChange={(v) => update("qVelocity", v)} />
           <SliderControl id="qp-r" label="控制权重 R" value={config.r} min={0.05} max={5} step={0.05} format={(v) => v.toFixed(2)} onChange={(v) => update("r", v)} />
+          <VariableLinks items={[{ id: "ts", label: "Tₛ" }, { id: "x", label: "x" }, { id: "velocity", label: "v" }, { id: "reference-stack", label: "r" }, { id: "q-r-p", label: "Q、R、P" }, { id: "hessian", label: "H" }, { id: "gradient", label: "q" }]} />
         </div>
         <div className="derivation-results">
           <div className="derivation-step-heading"><b>01</b><strong>先由单步模型构造堆叠预测矩阵</strong></div>
@@ -751,6 +756,7 @@ export function Rk4DerivationWorkbench() {
           <div className="lab-section-label derivation-control-divider">SAMPLING & INTEGRATION</div>
           <SliderControl id="rk4-sample-time" label="控制区间 Tₛ" value={sampleTime} min={0.02} max={0.2} step={0.01} format={(value) => value.toFixed(2) + " s"} onChange={setSampleTime} />
           <SliderControl id="rk4-substeps" label="每个控制区间子步数 M" value={substeps} min={1} max={10} step={1} format={(value) => value.toFixed(0)} onChange={setSubsteps} />
+          <VariableLinks items={[{ id: "mass", label: "m" }, { id: "force", label: "F" }, { id: "quadratic-drag", label: "c_d" }, { id: "velocity", label: "v₀" }, { id: "ts", label: "Tₛ" }, { id: "rk-substeps", label: "M" }]} />
           <div className="derivation-equation-output">积分步长 h = Tₛ / M = {result.step.toFixed(5)} s</div>
           <p className="small-hint">共模拟 {RK4_CONTROL_INTERVALS} 个控制区间，保持总区间数不变。M 加倍时，h 减半；RK4 每个子步需要 4 次连续模型求值。</p>
         </div>

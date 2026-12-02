@@ -135,7 +135,7 @@ The MathBlock trace metadata renders these links. Dictionary row IDs use the var
 
 ## Coverage status
 
-The current implementation links the core equations in foundations, dynamics, identification, discretization, MPC/NMPC, the formula index, and all 57 derivation-lesson formulas. A shared trace registry and a CI validation script check registry keys, inline derivation links, and variable dictionary IDs. The same validator checks curriculum dependency edges and stage checkpoint alignment. This is a focused first-pass audit, not proof that every equation in every simulator and workbench has been audited. Remaining work:
+The six derivation workbenches now expose direct variable-dictionary links for their controls and key numerical quantities. CI validates these links alongside inline derivation traces. The notation audit separates motor decay αₘ from SQP line-search αⱼ and keeps the scalar teaching-model drag cₙₗ distinct from physical quadrotor drag coefficients. The current implementation links the core equations in foundations, dynamics, identification, discretization, MPC/NMPC, the formula index, and all 57 derivation-lesson formulas. A shared trace registry and a CI validation script check registry keys, inline derivation links, and variable dictionary IDs. The same validator checks curriculum dependency edges and stage checkpoint alignment. This is a focused first-pass audit, not proof that every equation in every simulator and workbench has been audited. Remaining work:
 
 - audit all major equations in foundations, dynamics, propulsion identification, RK4 implementation edge cases, MPC, NMPC, and closed-loop simulation;
 - reconcile repeated symbol definitions against backend request/response schemas;

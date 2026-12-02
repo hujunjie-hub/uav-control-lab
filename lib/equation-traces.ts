@@ -130,7 +130,7 @@ export const equationTraces = {
   },
   motorLag: {
     prerequisites: [concept("一阶系统与 ZOH 假设", "/dynamics"), concept("采样周期", "/discretization")],
-    variables: [variable("rotor-speed", "旋翼转速 Ωᵢ"), variable("alpha", "离散衰减 α"), variable("max-rotor-speed", "最大转速 Ωmax"), variable("ts", "采样周期 Tₛ"), variable("time-constant", "时间常数 τₘ")],
+    variables: [variable("rotor-speed", "旋翼转速 Ωᵢ"), variable("alpha", "电机离散衰减系数 α_m"), variable("max-rotor-speed", "最大转速 Ωmax"), variable("ts", "采样周期 Tₛ"), variable("time-constant", "时间常数 τₘ")],
     modelSource: model("推进系统辨识模型", "backend/app/routers/identification.py"),
     experiment: experiment("推进系统参数辨识", "/identification"),
   },
@@ -355,8 +355,8 @@ export const equationTraces = {
   },
   sqpIteration: {
     prerequisites: [concept("SQP 局部 QP 与 KKT", "/mpc#nmpc-sqp-derivation")],
-    variables: [variable("nmpc-decision", "NMPC 决策向量 z"), variable("sqp-step", "SQP 修正步 d"), variable("sqp-hessian", "Hessian 近似 B"), variable("lagrange-multiplier", "约束乘子")],
+    variables: [variable("nmpc-decision", "NMPC 决策向量 z"), variable("sqp-step", "SQP 修正步 d"), variable("sqp-line-search", "线搜索步长 αⱼ"), variable("sqp-hessian", "Hessian 近似 B"), variable("lagrange-multiplier", "约束乘子")],
     modelSource: model("SLSQP 非线性优化调用", "backend/app/routers/nmpc.py"),
-    experiment: experiment("SQP 迭代与线搜索", "/mpc#nmpc-sqp-derivation"),
+    experiment: experiment("SQP 迭代与线搜索", "/mpc#nmpc-sqp-workbench"),
   },
 } satisfies Record<string, EquationTraceData>;

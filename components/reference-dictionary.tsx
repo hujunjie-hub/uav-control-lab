@@ -72,7 +72,7 @@ const variables = [
   { id: "decision", symbol: "z", name: "优化决策变量", meaning: "优化器要选择的未知量；在 QP 中通常是控制序列，在多重打靶 NMPC 中还包括未来状态节点。", units: "依决策量定义", domain: "约束优化" },
   { id: "constraints", symbol: "g(z), h(z)", name: "不等式与等式约束函数", meaning: "g(z)≤0 表示不等式约束，h(z)=0 表示等式约束；与测量函数 h(x) 是不同语境下的符号复用。", units: "约束残差单位", domain: "约束优化" },
   { id: "constraint-sets", symbol: "𝒳, 𝒰", name: "状态与输入可行集合", meaning: "𝒳 定义允许的状态范围，𝒰 定义允许的控制输入范围；硬约束要求预测轨迹每一步都留在集合内。", units: "由状态/输入分量定义", domain: "MPC 约束" },
-  { id: "alpha", symbol: "α", name: "电机离散衰减系数", meaning: "一阶电机模型在一个采样区间内保留的初始转速误差比例；α=e^(−Tₛ/τₘ)，在稳定一阶模型中位于 0 与 1 之间。", units: "无量纲", domain: "离散电机模型" },
+  { id: "alpha", symbol: "α_m", name: "电机离散衰减系数", meaning: "一阶电机模型在一个采样区间内保留的初始转速误差比例；α_m=e^(−Tₛ/τₘ)，在稳定一阶模型中位于 0 与 1 之间。", units: "无量纲", domain: "离散电机模型" },
   { id: "rotor-speed", symbol: "Ωᵢ", name: "第 i 个旋翼角速度", meaning: "第 i 个电机/旋翼的实际角速度；推力和反扭矩在简化模型中与其平方成正比。", units: "rad/s", domain: "推进系统" },
   { id: "max-rotor-speed", symbol: "Ω_max", name: "最大旋翼角速度", meaning: "推进系统标定或模型约束给出的最大转速；归一化指令 u 乘以该值形成电机目标转速。", units: "rad/s", domain: "推进系统" },
   { id: "thrust-coefficient", symbol: "k_f", name: "推力系数", meaning: "把旋翼角速度平方映射为推力的系数；必须注明单位、桨叶/电机/电压工况与标定来源。", units: "N/(rad/s)²", domain: "推进系统辨识" },
@@ -85,7 +85,12 @@ const variables = [
   { id: "arx-data", symbol: "Y, Φ", name: "ARX 回归数据与设计矩阵", meaning: "Y 堆叠待预测输出，Φ 每行包含上一时刻测量输出、输入和常值项；若回归量含测量噪声，OLS 可能违反外生性。", units: "依输出和回归量定义", domain: "系统辨识" },
   { id: "angular-frequency", symbol: "ω", name: "角频率/机体角速度语境", meaning: "必须结合上下文区分二阶系统自然角频率 ω_n 与四旋翼机体系角速度向量 ω=[p,q,r]ᵀ。", units: "rad/s", domain: "动态系统 / 刚体运动" },
   { id: "running-cost", symbol: "ℓ(x,u)", name: "MPC 阶段运行代价", meaning: "每个预测步对状态误差、输入幅值或输入变化量进行惩罚的代价项。", units: "依权重和量纲定义", domain: "MPC / NMPC" },
-  { id: "terminal-cost", symbol: "V_f(x)", name: "MPC 终端代价", meaning: "对预测窗口末端状态施加的代价；它影响有限时域终端效应，不自动等同于真实无限时域 cost-to-go。", units: "依权重和量纲定义", domain: "MPC / NMPC" }
+  { id: "terminal-cost", symbol: "V_f(x)", name: "MPC 终端代价", meaning: "对预测窗口末端状态施加的代价；它影响有限时域终端效应，不自动等同于真实无限时域 cost-to-go。", units: "依权重和量纲定义", domain: "MPC / NMPC" },
+  { id: "sqp-line-search", symbol: "α_j", name: "SQP 线搜索步长", meaning: "第 j 次 SQP 迭代接受修正方向 dʲ 的比例，zʲ⁺¹=zʲ+αⱼdʲ；与电机离散衰减系数 α_m 完全不同。", units: "无量纲，0<αⱼ≤1", domain: "SQP 数值优化" },
+  { id: "nonlinear-drag-factor", symbol: "c_nl", name: "标量 NMPC 教学模型非线性阻力系数", meaning: "两步标量示例 F(x,u)=x+h(u−c_nl x²) 中的非线性阻力系数；它是教学模型参数，不是四旋翼真实气动阻力系数。", units: "无量纲（本标量示例）", domain: "NMPC 教学模型" },
+  { id: "shooting-defect-amplitude", symbol: "δ₀", name: "初始节点缺陷幅值", meaning: "在多重打靶教学示例中人为加入初始状态节点猜测的偏差，用来观察动力学等式残差和 SQP 修正过程；不是状态扰动变量 δx。", units: "与标量状态 x 相同", domain: "多重打靶教学模型" },
+  { id: "euler-angles", symbol: "φ, θ, ψ", name: "滚转、俯仰与偏航欧拉角", meaning: "用于描述姿态的三个角度；本工作台以度为交互输入，构造机体到 NED 的旋转矩阵时转换为弧度。", units: "deg（界面）/ rad（计算）", domain: "姿态表示" },
+  { id: "noise-std", symbol: "σ_w, σ_v", name: "过程噪声与测量噪声标准差", meaning: "分别表示过程噪声 w 和测量噪声 v 的标准差；只有在噪声分布和单位已说明时，标准差才有明确统计解释。", units: "与对应状态/测量相同", domain: "统计辨识实验" }
 ];
 
 export function ReferenceDictionary() {

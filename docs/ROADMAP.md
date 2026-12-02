@@ -198,7 +198,18 @@
 
 
 
-- [ ] Continue chapter-by-chapter equation coverage beyond the five priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.
+## Phase 5.9 — Interactive workbench symbol consistency (implemented)
+
+- [x] Audit all six derivation workbenches for reused symbols with different meanings.
+- [x] Separate motor decay αₘ from SQP line-search αⱼ; rename the scalar NMPC teaching-model drag factor to cₙₗ.
+- [x] Give the initial multiple-shooting defect its own δ₀ definition, distinct from state perturbation δx.
+- [x] Add variable-dictionary links to the controls of all six workbenches.
+- [x] Add missing definitions for Euler angles and process/measurement noise standard deviations.
+- [x] Extend CI to validate every workbench variable link against the dictionary.
+
+## Remaining Phase 5 audit
+
+- [ ] Continue chapter-by-chapter equation coverage beyond the six priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.
 - [ ] Compare repeated definitions across pages and backend schemas; keep one authoritative convention for units, frames, state order, and noise assumptions.
 - [ ] Add derivation checkpoints and misconception prompts at the points where learners commonly jump from one equation to the next.
 - [ ] Link the general experiment registry to derivation-specific run configurations and replay.
