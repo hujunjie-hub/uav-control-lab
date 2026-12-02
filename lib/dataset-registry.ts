@@ -201,24 +201,26 @@ export async function saveDatasetVersion(input: CreateDatasetVersionInput): Prom
   const canonicalData = JSON.stringify({
     sampleTime: input.sampleTime,
     timeStartS: input.timeStartS,
+    maxMotorSpeedRadS: input.maxMotorSpeedRadS,
     data: input.data,
   });
   const contentHash = await sha256(canonicalData);
-  const sourceChecksum = input.rawCsvText ? await sha256(input.rawCsvText) : undefined;
-  const existing = readDatasetVersions().find((version) => version.contentHash === contentHash);
-  if (existing) {
-    if (existing.role !== input.role && input.role !== "derived") {
-      throw new Error("该数据内容已经登记为" + (existing.role === "calibration" ? "校准" : "独立验证") + "数据，不能通过更换编号重复使用。");
-    }
-    if (input.role !== "derived") return existing;
-    if (
-      existing.role === "derived"
-      && JSON.stringify(existing.parentDatasetIds ?? []) === JSON.stringify(input.parentDatasetIds ?? [])
-      && existing.transformation?.type === input.transformation?.type
-      && existing.transformation?.startSample === input.transformation?.startSample
-      && existing.transformation?.endSampleExclusive === input.transformation?.endSampleExclusive
-    ) return existing;
+  const sourceChecksum = input.rawCsvText !== undefined ? await sha256(input.rawCsvText) : undefined;
+  const matchingVersions = readDatasetVersions().filter((version) => version.contentHash === contentHash);
+  const conflictingRole = matchingVersions.find((version) =>
+    input.role !== "derived" && version.role !== input.role,
+  );
+  if (conflictingRole) {
+    throw new Error("该数据内容已经登记为" + (conflictingRole.role === "calibration" ? "校准" : conflictingRole.role === "validation" ? "独立验证" : "派生") + "数据，不能通过更换批次编号重复使用。");
   }
+  const exactSource = matchingVersions.find((version) =>
+    version.role === input.role
+    && version.sourceChecksum === sourceChecksum
+    && JSON.stringify(version.parentDatasetIds ?? []) === JSON.stringify(input.parentDatasetIds ?? [])
+    && version.transformation?.startSample === input.transformation?.startSample
+    && version.transformation?.endSampleExclusive === input.transformation?.endSampleExclusive
+  );
+  if (exactSource) return exactSource;
 
   const createdAt = input.createdAt ?? new Date().toISOString();
   const id = input.id ?? "DS-" + Date.now().toString(36).toUpperCase() + "-" + contentHash.slice(0, 8).toUpperCase();
