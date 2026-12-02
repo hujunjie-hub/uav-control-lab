@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Database, Download, Play, RotateCcw, Trash2 } from "lucide-react";
 import { IdentificationCharts } from "@/components/identification-charts";
+import { saveModelVersion } from "@/lib/model-registry";
 
 type Excitation = "prbs" | "step" | "multisine";
 type Config = {
@@ -251,6 +252,29 @@ export function IdentificationLab() {
         },
       };
       window.localStorage.setItem(MODEL_STORAGE_KEY, JSON.stringify([model, ...models].slice(0, 50)));
+      saveModelVersion({
+        schemaVersion: 1,
+        id: model.id,
+        kind: "arx-identification",
+        title: model.modelType,
+        sourceRunId: model.sourceRunId,
+        createdAt: model.createdAt,
+        source: "系统辨识实验",
+        dataSource: model.dataKind,
+        validationStatus: model.validationStatus,
+        operatingConditions: {
+          excitation: model.config.excitation,
+          samples: model.config.samples,
+          sampleTime: model.config.sampleTime,
+          amplitude: model.config.amplitude,
+          processNoise: model.config.processNoise,
+          measurementNoise: model.config.measurementNoise,
+          seed: model.config.seed,
+        },
+        parameters: model.coefficients,
+        parameterStd: model.parameterStd,
+        metrics: model.metrics,
+      });
       setSavedModelRunIds((previous) => [...previous, current.id]);
       setModelNotice("已保存为本地模型版本；该合成数据模型仍需独立验证。");
     } catch {
