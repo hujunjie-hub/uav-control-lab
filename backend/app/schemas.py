@@ -1,5 +1,7 @@
 import math
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -182,6 +184,7 @@ class QuadrotorSimulationResponse(BaseModel):
 
 
 class QuadrotorMotorIdentificationRequest(BaseModel):
+    estimator: Literal["ols", "iv"] = "ols"
     sample_time_s: float = Field(gt=0, le=0.1)
     max_motor_speed_rad_s: float = Field(gt=100, le=3000)
     motor_commands: list[list[float]] = Field(min_length=8, max_length=2000)
@@ -230,8 +233,27 @@ class QuadrotorMotorParameterStd(BaseModel):
     motor_time_constant_s: float
 
 
+class QuadrotorMotorParameterEstimate(BaseModel):
+    thrust_coefficient_n_per_rad_s2: float
+    torque_coefficient_nm_per_rad_s2: float
+    motor_time_constant_s: float
+
+
+class QuadrotorMotorInstrumentStrength(BaseModel):
+    motor_time_constant_first_stage_f: float
+    thrust_first_stage_f: float
+    yaw_torque_first_stage_f: float
+    burn_in_samples: int
+
+
 class QuadrotorMotorIdentificationResponse(BaseModel):
     status: str
+    estimator: Literal["ols", "iv"]
+    ols_parameters: QuadrotorMotorParameterEstimate
+    iv_parameters: QuadrotorMotorParameterEstimate | None
+    iv_instrument_strength: QuadrotorMotorInstrumentStrength | None
+    iv_reliable: bool
+    warnings: list[str]
     samples: int
     motor_transitions: int
     thrust_coefficient_n_per_rad_s2: float
