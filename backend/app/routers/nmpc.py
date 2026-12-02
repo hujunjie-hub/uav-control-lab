@@ -578,29 +578,47 @@ def run_quadrotor_sil_rollout(
     nominal_physics = _make_physics_request(controller)
     disturbance = np.asarray(request.disturbance_force_ned_n, dtype=float)
     plant_physics = nominal_physics.model_copy(update={
-        "mass_kg": controller.mass_kg * request.plant_mass_scale,
-        "inertia_kg_m2": [
-            value * request.plant_inertia_scale
-            for value in controller.inertia_kg_m2
-        ],
+        "mass_kg": (
+            request.plant_mass_kg_override
+            if request.plant_mass_kg_override is not None
+            else controller.mass_kg * request.plant_mass_scale
+        ),
+        "inertia_kg_m2": (
+            request.plant_inertia_kg_m2_override
+            if request.plant_inertia_kg_m2_override is not None
+            else [
+                value * request.plant_inertia_scale
+                for value in controller.inertia_kg_m2
+            ]
+        ),
         "thrust_coefficient_n_per_rad_s2": (
-            controller.thrust_coefficient_n_per_rad_s2
+            request.plant_thrust_coefficient_n_per_rad_s2_override
+            if request.plant_thrust_coefficient_n_per_rad_s2_override is not None
+            else controller.thrust_coefficient_n_per_rad_s2
             * request.plant_thrust_coefficient_scale
         ),
         "torque_coefficient_nm_per_rad_s2": (
-            controller.torque_coefficient_nm_per_rad_s2
+            request.plant_torque_coefficient_nm_per_rad_s2_override
+            if request.plant_torque_coefficient_nm_per_rad_s2_override is not None
+            else controller.torque_coefficient_nm_per_rad_s2
             * request.plant_torque_coefficient_scale
         ),
         "motor_time_constant_s": (
-            controller.motor_time_constant_s
+            request.plant_motor_time_constant_s_override
+            if request.plant_motor_time_constant_s_override is not None
+            else controller.motor_time_constant_s
             * request.plant_motor_time_constant_scale
         ),
         "linear_drag_n_s_per_m": (
-            controller.linear_drag_n_s_per_m
+            request.plant_linear_drag_n_s_per_m_override
+            if request.plant_linear_drag_n_s_per_m_override is not None
+            else controller.linear_drag_n_s_per_m
             * request.plant_linear_drag_scale
         ),
         "angular_damping_nm_s_per_rad": (
-            controller.angular_damping_nm_s_per_rad
+            request.plant_angular_damping_nm_s_per_rad_override
+            if request.plant_angular_damping_nm_s_per_rad_override is not None
+            else controller.angular_damping_nm_s_per_rad
             * request.plant_angular_damping_scale
         ),
         "external_force_ned_n": (

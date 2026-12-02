@@ -106,6 +106,79 @@ type SILBenchmarkResponse = {
   };
 };
 
+type PlantTruthOverride = {
+  mass: number;
+  inertia: number[];
+  thrustCoefficient: number;
+  torqueCoefficient: number;
+  motorTimeConstant: number;
+  linearDrag: number;
+  angularDamping: number;
+};
+
+type FlightDynamicsIdentificationResponse = {
+  status: string;
+  identifiable: boolean;
+  safe_to_apply: boolean;
+  samples: number;
+  sample_time_s: number;
+  estimated_parameters: {
+    mass_kg: number;
+    inertia_kg_m2: number[];
+    linear_drag_n_s_per_m: number;
+    angular_damping_nm_s_per_rad: number;
+    motor_time_constant_s: number;
+  } | null;
+  truth_parameters: {
+    mass_kg: number;
+    inertia_kg_m2: number[];
+    thrust_coefficient_n_per_rad_s2: number;
+    torque_coefficient_nm_per_rad_s2: number;
+    motor_time_constant_s: number;
+    linear_drag_n_s_per_m: number;
+    angular_damping_nm_s_per_rad: number;
+  };
+  parameter_std: {
+    mass_kg: number;
+    inertia_kg_m2: number[];
+    linear_drag_n_s_per_m: number;
+    angular_damping_nm_s_per_rad: number;
+    motor_time_constant_s: number;
+  } | null;
+  diagnostics: {
+    translational_rmse_m_s2: number;
+    translational_r2: number;
+    translational_condition_number: number;
+    angular_torque_rmse_nm: number;
+    angular_r2: number;
+    angular_condition_number: number;
+    motor_speed_rmse_rad_s: number;
+    motor_speed_r2: number;
+    motor_condition_number: number;
+    motor_excitation_rms_rad_s: number;
+    maximum_tilt_deg: number;
+  };
+  convergence: {
+    sample_count: number;
+    time_s: number;
+    mass_kg: number | null;
+    inertia_kg_m2: number[] | null;
+    linear_drag_n_s_per_m: number | null;
+    angular_damping_nm_s_per_rad: number | null;
+    motor_time_constant_s: number | null;
+  }[];
+  trace: {
+    time_s: number;
+    position_ned_m: number[];
+    attitude_euler_deg: number[];
+    body_rates_rad_s: number[];
+    motor_commands: number[];
+  }[];
+  calibration_note: string;
+  warnings: string[];
+  message: string;
+};
+
 type NMPCResponse = {
   status: string;
   feasible: boolean;
@@ -261,6 +334,15 @@ export function QuadrotorNMPCWorkbench() {
   const [silBenchmarkBusy, setSilBenchmarkBusy] = useState(false);
   const [silBenchmarkError, setSilBenchmarkError] = useState("");
   const [silBenchmarkResult, setSilBenchmarkResult] = useState<SILBenchmarkResponse | null>(null);
+  const [flightIdSamples, setFlightIdSamples] = useState(400);
+  const [flightIdVelocityNoise, setFlightIdVelocityNoise] = useState(0.0005);
+  const [flightIdAttitudeNoise, setFlightIdAttitudeNoise] = useState(0.02);
+  const [flightIdBodyRateNoise, setFlightIdBodyRateNoise] = useState(0.0005);
+  const [flightIdMotorNoise, setFlightIdMotorNoise] = useState(0.1);
+  const [flightIdBusy, setFlightIdBusy] = useState(false);
+  const [flightIdError, setFlightIdError] = useState("");
+  const [flightIdResult, setFlightIdResult] = useState<FlightDynamicsIdentificationResponse | null>(null);
+  const [plantTruthOverride, setPlantTruthOverride] = useState<PlantTruthOverride | null>(null);
   const [plantMassScale, setPlantMassScale] = useState(1.02);
   const [plantInertiaScale, setPlantInertiaScale] = useState(1.03);
   const [plantThrustScale, setPlantThrustScale] = useState(0.98);
@@ -284,6 +366,8 @@ export function QuadrotorNMPCWorkbench() {
     setSilResult(null);
     setSilBenchmarkError("");
     setSilBenchmarkResult(null);
+    setFlightIdError("");
+    setFlightIdResult(null);
   }
 
   function loadIdentifiedParameters() {
@@ -328,6 +412,8 @@ export function QuadrotorNMPCWorkbench() {
       setSilBenchmarkResult(null);
       setSilError("");
       setSilBenchmarkError("");
+      setFlightIdError("");
+      setFlightIdResult(null);
       setNotice(
         "已载入 " + (draft.id ?? "辨识记录")
         + (draft.validationStatus === "synthetic-only"
@@ -379,6 +465,8 @@ export function QuadrotorNMPCWorkbench() {
     setSilBenchmarkResult(null);
     setSilError("");
     setSilBenchmarkError("");
+    setFlightIdResult(null);
+    setFlightIdError("");
   }
 
   function buildSilRequest(useWarmStart: boolean, initialWarmStart: number[][] | null) {
@@ -397,11 +485,18 @@ export function QuadrotorNMPCWorkbench() {
       plant_motor_time_constant_scale: plantMotorTimeScale,
       plant_linear_drag_scale: plantLinearDragScale,
       plant_angular_damping_scale: plantAngularDampingScale,
+      plant_mass_kg_override: plantTruthOverride?.mass,
+      plant_inertia_kg_m2_override: plantTruthOverride?.inertia,
+      plant_thrust_coefficient_n_per_rad_s2_override: plantTruthOverride?.thrustCoefficient,
+      plant_torque_coefficient_nm_per_rad_s2_override: plantTruthOverride?.torqueCoefficient,
+      plant_motor_time_constant_s_override: plantTruthOverride?.motorTimeConstant,
+      plant_linear_drag_n_s_per_m_override: plantTruthOverride?.linearDrag,
+      plant_angular_damping_nm_s_per_rad_override: plantTruthOverride?.angularDamping,
       sensor_noise_position_std_m: sensorPositionNoise,
-      sensor_noise_velocity_std_m_s: sensorVelocityNoise,
-      sensor_noise_attitude_std_deg: sensorAttitudeNoise,
-      sensor_noise_body_rate_std_rad_s: sensorBodyRateNoise,
-      sensor_noise_motor_speed_std_rad_s: sensorMotorSpeedNoise,
+      sensor_noise_velocity_std_m_s: flightIdVelocityNoise,
+      sensor_noise_attitude_std_deg: flightIdAttitudeNoise,
+      sensor_noise_body_rate_std_rad_s: flightIdBodyRateNoise,
+      sensor_noise_motor_speed_std_rad_s: flightIdMotorNoise,
       random_seed: 42,
     };
   }
@@ -428,6 +523,106 @@ export function QuadrotorNMPCWorkbench() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function buildFlightDynamicsIdentificationRequest() {
+    return {
+      controller: {
+        ...buildControllerPayload(),
+        warm_start_motor_commands: null,
+      },
+      samples: flightIdSamples,
+      random_seed: 42,
+      plant_mass_scale: plantMassScale,
+      plant_inertia_scale: plantInertiaScale,
+      plant_thrust_coefficient_scale: plantThrustScale,
+      plant_torque_coefficient_scale: plantTorqueScale,
+      plant_motor_time_constant_scale: plantMotorTimeScale,
+      plant_linear_drag_scale: plantLinearDragScale,
+      plant_angular_damping_scale: plantAngularDampingScale,
+      plant_mass_kg_override: plantTruthOverride?.mass,
+      plant_inertia_kg_m2_override: plantTruthOverride?.inertia,
+      plant_thrust_coefficient_n_per_rad_s2_override: plantTruthOverride?.thrustCoefficient,
+      plant_torque_coefficient_nm_per_rad_s2_override: plantTruthOverride?.torqueCoefficient,
+      plant_motor_time_constant_s_override: plantTruthOverride?.motorTimeConstant,
+      plant_linear_drag_n_s_per_m_override: plantTruthOverride?.linearDrag,
+      plant_angular_damping_nm_s_per_rad_override: plantTruthOverride?.angularDamping,
+      sensor_noise_velocity_std_m_s: sensorVelocityNoise,
+      sensor_noise_attitude_std_deg: sensorAttitudeNoise,
+      sensor_noise_body_rate_std_rad_s: sensorBodyRateNoise,
+      sensor_noise_motor_speed_std_rad_s: sensorMotorSpeedNoise,
+    };
+  }
+
+  async function runFlightDynamicsIdentification() {
+    setFlightIdBusy(true);
+    setFlightIdError("");
+    setFlightIdResult(null);
+    try {
+      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+      const response = await fetch(base + "/identification/quadrotor-flight-dynamics-sil", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildFlightDynamicsIdentificationRequest()),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof body?.detail === "string" ? body.detail : "飞行动力学辨识 API 返回 " + response.status);
+      }
+      setFlightIdResult(body as FlightDynamicsIdentificationResponse);
+    } catch (cause) {
+      setFlightIdError(cause instanceof Error ? cause.message : "飞行动力学 RLS 辨识失败");
+    } finally {
+      setFlightIdBusy(false);
+    }
+  }
+
+  function applyFlightDynamicsIdentification() {
+    const estimate = flightIdResult?.estimated_parameters;
+    if (!flightIdResult?.safe_to_apply || !estimate) return;
+    const physicalPlant: PlantTruthOverride = plantTruthOverride ?? {
+      mass: config.mass * plantMassScale,
+      inertia: [
+        config.inertiaX * plantInertiaScale,
+        config.inertiaY * plantInertiaScale,
+        config.inertiaZ * plantInertiaScale,
+      ],
+      thrustCoefficient: config.thrustCoefficient * plantThrustScale,
+      torqueCoefficient: config.torqueCoefficient * plantTorqueScale,
+      motorTimeConstant: config.motorTimeConstant * plantMotorTimeScale,
+      linearDrag: config.linearDrag * plantLinearDragScale,
+      angularDamping: config.angularDamping * plantAngularDampingScale,
+    };
+    const nextConfig: Config = {
+      ...config,
+      mass: estimate.mass_kg,
+      inertiaX: estimate.inertia_kg_m2[0],
+      inertiaY: estimate.inertia_kg_m2[1],
+      inertiaZ: estimate.inertia_kg_m2[2],
+      motorTimeConstant: estimate.motor_time_constant_s,
+      linearDrag: estimate.linear_drag_n_s_per_m,
+      angularDamping: estimate.angular_damping_nm_s_per_rad,
+    };
+    setPlantTruthOverride(physicalPlant);
+    setPlantMassScale(Math.min(1.5, Math.max(0.5, physicalPlant.mass / nextConfig.mass)));
+    setPlantInertiaScale(Math.min(1.5, Math.max(0.5, (
+      physicalPlant.inertia[0] / nextConfig.inertiaX
+      + physicalPlant.inertia[1] / nextConfig.inertiaY
+      + physicalPlant.inertia[2] / nextConfig.inertiaZ
+    ) / 3)));
+    setPlantThrustScale(physicalPlant.thrustCoefficient / nextConfig.thrustCoefficient);
+    setPlantTorqueScale(physicalPlant.torqueCoefficient / nextConfig.torqueCoefficient);
+    setPlantMotorTimeScale(Math.min(1.5, Math.max(0.5, physicalPlant.motorTimeConstant / nextConfig.motorTimeConstant)));
+    setPlantLinearDragScale(Math.min(1.5, Math.max(0.5, physicalPlant.linearDrag / Math.max(nextConfig.linearDrag, 1e-9))));
+    setPlantAngularDampingScale(Math.min(1.5, Math.max(0.5, physicalPlant.angularDamping / Math.max(nextConfig.angularDamping, 1e-9))));
+    setConfig(nextConfig);
+    setCurrentState(createInitialState(nextConfig));
+    setWarmStart(null);
+    setResult(null);
+    setError("");
+    setSilResult(null);
+    setSilBenchmarkResult(null);
+    setNotice("已将通过质量门槛的 RLS 参数应用到 NMPC 控制模型。被控对象的绝对物理参数已锁定，因此更新前后仍是同一个仿真对象；kf/km 保持已标定值不变。");
   }
 
   async function runClosedLoopSIL() {
@@ -517,6 +712,15 @@ export function QuadrotorNMPCWorkbench() {
     setSilBenchmarkBusy(false);
     setSilBenchmarkError("");
     setSilBenchmarkResult(null);
+    setFlightIdSamples(400);
+    setFlightIdVelocityNoise(0.0005);
+    setFlightIdAttitudeNoise(0.02);
+    setFlightIdBodyRateNoise(0.0005);
+    setFlightIdMotorNoise(0.1);
+    setFlightIdBusy(false);
+    setFlightIdError("");
+    setFlightIdResult(null);
+    setPlantTruthOverride(null);
     setSilSteps(3);
     setSilDisturbance(0.05);
     setPlantMassScale(1.02);
@@ -685,6 +889,68 @@ export function QuadrotorNMPCWorkbench() {
       z: [config.targetDown],
       marker: { size: 6, symbol: "diamond" },
     },
+
+  const flightMassConvergenceData: Data[] = flightIdResult ? [
+    {
+      type: "scatter",
+      mode: "lines",
+      name: "RLS 质量估计",
+      x: flightIdResult.convergence.map((sample) => sample.sample_count),
+      y: flightIdResult.convergence.map((sample) => sample.mass_kg),
+    },
+    {
+      type: "scatter",
+      mode: "lines",
+      name: "仿真质量真值",
+      x: flightIdResult.convergence.map((sample) => sample.sample_count),
+      y: flightIdResult.convergence.map(() => flightIdResult.truth_parameters.mass_kg),
+      line: { dash: "dash" },
+    },
+  ] : [];
+
+  const flightInertiaConvergenceData: Data[] = flightIdResult ? [0, 1, 2].map((axis) => ({
+    type: "scatter",
+    mode: "lines",
+    name: ["Ixx", "Iyy", "Izz"][axis],
+    x: flightIdResult.convergence.map((sample) => sample.sample_count),
+    y: flightIdResult.convergence.map((sample) => sample.inertia_kg_m2?.[axis] ?? null),
+  })) : [];
+
+  const flightActuatorConvergenceData: Data[] = flightIdResult ? [
+    {
+      type: "scatter",
+      mode: "lines",
+      name: "RLS 电机时间常数",
+      x: flightIdResult.convergence.map((sample) => sample.sample_count),
+      y: flightIdResult.convergence.map((sample) => sample.motor_time_constant_s),
+    },
+    {
+      type: "scatter",
+      mode: "lines",
+      name: "仿真时间常数真值",
+      x: flightIdResult.convergence.map((sample) => sample.sample_count),
+      y: flightIdResult.convergence.map(() => flightIdResult.truth_parameters.motor_time_constant_s),
+      line: { dash: "dash" },
+    },
+  ] : [];
+
+  const flightDampingConvergenceData: Data[] = flightIdResult ? [
+    {
+      type: "scatter",
+      mode: "lines",
+      name: "RLS 角阻尼",
+      x: flightIdResult.convergence.map((sample) => sample.sample_count),
+      y: flightIdResult.convergence.map((sample) => sample.angular_damping_nm_s_per_rad),
+    },
+    {
+      type: "scatter",
+      mode: "lines",
+      name: "仿真角阻尼真值",
+      x: flightIdResult.convergence.map((sample) => sample.sample_count),
+      y: flightIdResult.convergence.map(() => flightIdResult.truth_parameters.angular_damping_nm_s_per_rad),
+      line: { dash: "dash" },
+    },
+  ] : [];
   ] : [];
 
   return (
@@ -695,7 +961,7 @@ export function QuadrotorNMPCWorkbench() {
       </div>
       <p className="panel-intro">直接使用六自由度物理模型作为非线性预测约束。每个预测节点包含位置、速度、四元数、机体系角速度和四电机转速；优化变量同时包含预测状态与电机指令。求解后可在 SIL 预测模型中推进一步，再用新状态和移位控制序列重新求解。</p>
       <div className="quad-nmpc-import-row">
-        <button className="ghost-button" onClick={loadIdentifiedParameters} disabled={busy || silBusy || silBenchmarkBusy}><Download size={13} />载入推进系统辨识参数</button>
+        <button className="ghost-button" onClick={loadIdentifiedParameters} disabled={busy || silBusy || silBenchmarkBusy || flightIdBusy}><Download size={13} />载入推进系统辨识参数</button>
         <span>{warmStart ? "Warm Start 已就绪" : "首次求解使用悬停电机指令作为初值"}</span>
       </div>
       {notice && <p className="small-hint quad-nmpc-notice">{notice}</p>}
@@ -754,10 +1020,153 @@ export function QuadrotorNMPCWorkbench() {
           </details>
 
           <div className="button-row">
-            <button className="primary-button" onClick={solve} disabled={busy || silBusy || silBenchmarkBusy}><Play size={15} />{busy ? "SQP 求解中…" : "求解非线性 MPC"}</button>
-            <button className="ghost-button" onClick={reset} disabled={busy || silBusy || silBenchmarkBusy}><RotateCcw size={14} />重置实验</button>
+            <button className="primary-button" onClick={solve} disabled={busy || silBusy || silBenchmarkBusy || flightIdBusy}><Play size={15} />{busy ? "SQP 求解中…" : "求解非线性 MPC"}</button>
+            <button className="ghost-button" onClick={reset} disabled={busy || silBusy || silBenchmarkBusy || flightIdBusy}><RotateCcw size={14} />重置实验</button>
           </div>
           <p className="small-hint">控制输入是四个电机的归一化目标转速，不是 PWM。当前求解器为 SciPy SLSQP（SQP）+ RK4 多重打靶；初始控制序列由目标方向生成启发式差动，再由 SQP 优化。时间预算通过 SQP 迭代边界回调实施软截止；无法中断正在执行的单次迭代，因此不是硬实时保证。预算超限或约束不可行时，不返回可执行首控制量。</p>
+
+          <div className="quad-nmpc-identification-panel">
+            <div className="lab-section-label">FLIGHT DYNAMICS / RECURSIVE LEAST SQUARES</div>
+            <div className="result-title">模型失配后的在线参数辨识</div>
+            <p className="small-hint">
+              按当前采样周期生成多正弦集体、滚转、俯仰和偏航激励，加入可调传感器噪声，再用递归最小二乘逐样本估计质量、三轴惯量、线性阻尼、角阻尼和电机时间常数。这里是独立的 SIL 辨识实验，不是 NMPC 闭环控制过程。推力系数 kf、反扭矩系数 km、机臂长度和最大电机转速视为已标定常量；若推力/反扭矩倍率不为 1，系统只显示诊断结果，不允许应用估计参数。
+            </p>
+            <details className="quad-nmpc-advanced quad-nmpc-sil-advanced">
+              <summary>辨识传感器噪声 · 1σ（独立于闭环 SIL 噪声）</summary>
+              <RangeControl id="nmpc-flight-id-velocity-noise" label="速度噪声标准差" value={flightIdVelocityNoise} min={0} max={0.005} step={0.0001} format={(value) => value.toFixed(4) + " m/s"} onChange={(value) => { setFlightIdVelocityNoise(value); setFlightIdResult(null); setFlightIdError(""); }} />
+              <RangeControl id="nmpc-flight-id-attitude-noise" label="姿态噪声标准差" value={flightIdAttitudeNoise} min={0} max={0.2} step={0.005} format={(value) => value.toFixed(3) + "°"} onChange={(value) => { setFlightIdAttitudeNoise(value); setFlightIdResult(null); setFlightIdError(""); }} />
+              <RangeControl id="nmpc-flight-id-rate-noise" label="角速度噪声标准差" value={flightIdBodyRateNoise} min={0} max={0.005} step={0.0001} format={(value) => value.toFixed(4) + " rad/s"} onChange={(value) => { setFlightIdBodyRateNoise(value); setFlightIdResult(null); setFlightIdError(""); }} />
+              <RangeControl id="nmpc-flight-id-motor-noise" label="电机转速噪声标准差" value={flightIdMotorNoise} min={0} max={1} step={0.02} format={(value) => value.toFixed(2) + " rad/s"} onChange={(value) => { setFlightIdMotorNoise(value); setFlightIdResult(null); setFlightIdError(""); }} />
+            </details>
+            <div className="quad-nmpc-id-actions">
+              <NumberControl
+                id="nmpc-flight-id-samples"
+                label="激励样本数"
+                value={flightIdSamples}
+                min={100}
+                max={2000}
+                step={50}
+                onChange={(value) => { setFlightIdSamples(value); setFlightIdResult(null); setFlightIdError(""); }}
+              />
+              <button
+                className="primary-button quad-nmpc-sil-button"
+                onClick={runFlightDynamicsIdentification}
+                disabled={busy || silBusy || silBenchmarkBusy || flightIdBusy}
+              >
+                <Activity size={13} />{flightIdBusy ? "RLS 逐样本辨识中…" : "运行飞行动力学辨识"}
+              </button>
+            </div>
+            {plantTruthOverride && (
+              <div className="quad-nmpc-model-lock">
+                <strong>被控对象已锁定</strong>
+                <span>模型参数更新后，仿真被控对象仍使用更新前的绝对物理参数，可在相同对象上重新运行闭环 SIL。</span>
+              </div>
+            )}
+            {flightIdError && <div className="error-message">{flightIdError}</div>}
+            {flightIdResult && (
+              <div className="quad-nmpc-flight-id-result">
+                <div className="quad-nmpc-status">
+                  <span className={flightIdResult.safe_to_apply ? "state-current" : "state-muted"}>
+                    {flightIdResult.safe_to_apply ? "IDENTIFIABLE · APPLY ENABLED" : "DIAGNOSTICS ONLY"}
+                  </span>
+                  <span>{flightIdResult.samples} samples</span>
+                  <span>Ts {flightIdResult.sample_time_s.toFixed(3)} s</span>
+                </div>
+                <div className="quad-nmpc-sil-metrics">
+                  <div><span>平动模型 R²</span><b>{flightIdResult.diagnostics.translational_r2.toFixed(5)}</b></div>
+                  <div><span>转动模型 R²</span><b>{flightIdResult.diagnostics.angular_r2.toFixed(5)}</b></div>
+                  <div><span>电机模型 R²</span><b>{flightIdResult.diagnostics.motor_speed_r2.toFixed(5)}</b></div>
+                  <div><span>平动条件数</span><b>{flightIdResult.diagnostics.translational_condition_number.toFixed(2)}</b></div>
+                  <div><span>转动条件数</span><b>{flightIdResult.diagnostics.angular_condition_number.toFixed(2)}</b></div>
+                  <div><span>电机条件数</span><b>{flightIdResult.diagnostics.motor_condition_number.toFixed(2)}</b></div>
+                  <div><span>平动 RMSE</span><b>{flightIdResult.diagnostics.translational_rmse_m_s2.toFixed(4)} m/s²</b></div>
+                  <div><span>转动力矩 RMSE</span><b>{flightIdResult.diagnostics.angular_torque_rmse_nm.toExponential(2)} N·m</b></div>
+                  <div><span>电机转速 RMSE</span><b>{flightIdResult.diagnostics.motor_speed_rmse_rad_s.toFixed(3)} rad/s</b></div>
+                  <div><span>电机激励 RMS</span><b>{flightIdResult.diagnostics.motor_excitation_rms_rad_s.toFixed(2)} rad/s</b></div>
+                  <div><span>最大倾角</span><b>{flightIdResult.diagnostics.maximum_tilt_deg.toFixed(2)}°</b></div>
+                </div>
+                {flightIdResult.estimated_parameters && (
+                  <>
+                    <div className="result-title">估计参数与仿真真值</div>
+                    <div className="table-wrap">
+                      <table className="experiment-table quad-nmpc-id-table">
+                        <thead><tr><th>参数</th><th>RLS 估计</th><th>仿真真值</th><th>相对偏差</th><th>估计 1σ</th></tr></thead>
+                        <tbody>
+                          <tr>
+                            <td>质量 m (kg)</td>
+                            <td>{flightIdResult.estimated_parameters.mass_kg.toFixed(4)}</td>
+                            <td>{flightIdResult.truth_parameters.mass_kg.toFixed(4)}</td>
+                            <td>{((flightIdResult.estimated_parameters.mass_kg / flightIdResult.truth_parameters.mass_kg - 1) * 100).toFixed(2)}%</td>
+                            <td>{flightIdResult.parameter_std?.mass_kg.toExponential(2) ?? "—"}</td>
+                          </tr>
+                          {["Ixx", "Iyy", "Izz"].map((label, axis) => (
+                            <tr key={label}>
+                              <td>{label} (kg·m²)</td>
+                              <td>{flightIdResult.estimated_parameters.inertia_kg_m2[axis].toFixed(5)}</td>
+                              <td>{flightIdResult.truth_parameters.inertia_kg_m2[axis].toFixed(5)}</td>
+                              <td>{((flightIdResult.estimated_parameters.inertia_kg_m2[axis] / flightIdResult.truth_parameters.inertia_kg_m2[axis] - 1) * 100).toFixed(2)}%</td>
+                              <td>{flightIdResult.parameter_std?.inertia_kg_m2[axis].toExponential(2) ?? "—"}</td>
+                            </tr>
+                          ))}
+                          <tr>
+                            <td>线性阻尼 d (N·s/m)</td>
+                            <td>{flightIdResult.estimated_parameters.linear_drag_n_s_per_m.toFixed(5)}</td>
+                            <td>{flightIdResult.truth_parameters.linear_drag_n_s_per_m.toFixed(5)}</td>
+                            <td>{((flightIdResult.estimated_parameters.linear_drag_n_s_per_m / Math.max(flightIdResult.truth_parameters.linear_drag_n_s_per_m, 1e-12) - 1) * 100).toFixed(2)}%</td>
+                            <td>{flightIdResult.parameter_std?.linear_drag_n_s_per_m.toExponential(2) ?? "—"}</td>
+                          </tr>
+                          <tr>
+                            <td>角阻尼 dω (N·m·s/rad)</td>
+                            <td>{flightIdResult.estimated_parameters.angular_damping_nm_s_per_rad.toExponential(3)}</td>
+                            <td>{flightIdResult.truth_parameters.angular_damping_nm_s_per_rad.toExponential(3)}</td>
+                            <td>{((flightIdResult.estimated_parameters.angular_damping_nm_s_per_rad / Math.max(flightIdResult.truth_parameters.angular_damping_nm_s_per_rad, 1e-12) - 1) * 100).toFixed(2)}%</td>
+                            <td>{flightIdResult.parameter_std?.angular_damping_nm_s_per_rad.toExponential(2) ?? "—"}</td>
+                          </tr>
+                          <tr>
+                            <td>电机时间常数 τm (s)</td>
+                            <td>{flightIdResult.estimated_parameters.motor_time_constant_s.toFixed(5)}</td>
+                            <td>{flightIdResult.truth_parameters.motor_time_constant_s.toFixed(5)}</td>
+                            <td>{((flightIdResult.estimated_parameters.motor_time_constant_s / flightIdResult.truth_parameters.motor_time_constant_s - 1) * 100).toFixed(2)}%</td>
+                            <td>{flightIdResult.parameter_std?.motor_time_constant_s.toExponential(2) ?? "—"}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="quad-nmpc-id-chart-grid">
+                      <section className="chart-card">
+                        <div className="chart-card-heading"><strong>质量在线收敛</strong><span>kg · RLS vs simulation truth</span></div>
+                        <Plot data={flightMassConvergenceData} layout={lineChartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+                      </section>
+                      <section className="chart-card">
+                        <div className="chart-card-heading"><strong>三轴惯量在线收敛</strong><span>kg·m² · Ixx / Iyy / Izz</span></div>
+                        <Plot data={flightInertiaConvergenceData} layout={lineChartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+                      </section>
+                      <section className="chart-card">
+                        <div className="chart-card-heading"><strong>电机时间常数收敛</strong><span>s · RLS vs simulation truth</span></div>
+                        <Plot data={flightActuatorConvergenceData} layout={lineChartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+                      </section>
+                      <section className="chart-card">
+                        <div className="chart-card-heading"><strong>角阻尼收敛</strong><span>N·m·s/rad · RLS vs simulation truth</span></div>
+                        <Plot data={flightDampingConvergenceData} layout={lineChartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+                      </section>
+                    </div>
+                  </>
+                )}
+                <div className="small-hint">{flightIdResult.calibration_note}</div>
+                {flightIdResult.warnings.map((warning, index) => (
+                  <div className="small-hint quad-nmpc-id-warning" key={index}>{warning}</div>
+                ))}
+                <p className="small-hint">{flightIdResult.message}</p>
+                <button
+                  className="primary-button quad-nmpc-id-apply"
+                  onClick={applyFlightDynamicsIdentification}
+                  disabled={!flightIdResult.safe_to_apply || !flightIdResult.estimated_parameters || busy || silBusy || silBenchmarkBusy || flightIdBusy}
+                >
+                  <Activity size={13} />应用辨识参数到 NMPC 控制模型
+                </button>
+              </div>
+            )}
+          </div>
           <div className="quad-nmpc-sil-panel">
             <div className="lab-section-label">CLOSED-LOOP SIL / MODEL MISMATCH</div>
             <div className="quad-nmpc-sil-controls">
@@ -766,13 +1175,13 @@ export function QuadrotorNMPCWorkbench() {
             </div>
             <details className="quad-nmpc-advanced quad-nmpc-sil-advanced">
               <summary>被控对象参数偏差与传感器噪声</summary>
-              <RangeControl id="nmpc-sil-mass-scale" label="质量倍率" value={plantMassScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantMassScale(value); invalidateSilResults(); }} />
-              <RangeControl id="nmpc-sil-inertia-scale" label="惯量倍率" value={plantInertiaScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantInertiaScale(value); invalidateSilResults(); }} />
-              <RangeControl id="nmpc-sil-thrust-scale" label="推力系数倍率" value={plantThrustScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantThrustScale(value); invalidateSilResults(); }} />
-              <RangeControl id="nmpc-sil-torque-scale" label="反扭矩系数倍率" value={plantTorqueScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantTorqueScale(value); invalidateSilResults(); }} />
-              <RangeControl id="nmpc-sil-motor-scale" label="电机时间常数倍率" value={plantMotorTimeScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantMotorTimeScale(value); invalidateSilResults(); }} />
-              <RangeControl id="nmpc-sil-drag-scale" label="线性阻尼倍率" value={plantLinearDragScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantLinearDragScale(value); invalidateSilResults(); }} />
-              <RangeControl id="nmpc-sil-angular-damping-scale" label="角阻尼倍率" value={plantAngularDampingScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantAngularDampingScale(value); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-mass-scale" label="质量倍率" value={plantMassScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantMassScale(value); setPlantTruthOverride(null); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-inertia-scale" label="惯量倍率" value={plantInertiaScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantInertiaScale(value); setPlantTruthOverride(null); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-thrust-scale" label="推力系数倍率" value={plantThrustScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantThrustScale(value); setPlantTruthOverride(null); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-torque-scale" label="反扭矩系数倍率" value={plantTorqueScale} min={0.8} max={1.2} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantTorqueScale(value); setPlantTruthOverride(null); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-motor-scale" label="电机时间常数倍率" value={plantMotorTimeScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantMotorTimeScale(value); setPlantTruthOverride(null); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-drag-scale" label="线性阻尼倍率" value={plantLinearDragScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantLinearDragScale(value); setPlantTruthOverride(null); invalidateSilResults(); }} />
+              <RangeControl id="nmpc-sil-angular-damping-scale" label="角阻尼倍率" value={plantAngularDampingScale} min={0.5} max={1.5} step={0.01} format={(value) => value.toFixed(2) + " ×"} onChange={(value) => { setPlantAngularDampingScale(value); setPlantTruthOverride(null); invalidateSilResults(); }} />
               <div className="lab-section-label quad-divider">SENSOR NOISE · 1σ</div>
               <RangeControl id="nmpc-sil-position-noise" label="位置噪声标准差" value={sensorPositionNoise} min={0} max={0.02} step={0.0005} format={(value) => value.toFixed(4) + " m"} onChange={(value) => { setSensorPositionNoise(value); invalidateSilResults(); }} />
               <RangeControl id="nmpc-sil-velocity-noise" label="速度噪声标准差" value={sensorVelocityNoise} min={0} max={0.1} step={0.0025} format={(value) => value.toFixed(4) + " m/s"} onChange={(value) => { setSensorVelocityNoise(value); invalidateSilResults(); }} />
@@ -781,10 +1190,10 @@ export function QuadrotorNMPCWorkbench() {
               <RangeControl id="nmpc-sil-motor-noise" label="电机转速噪声标准差" value={sensorMotorSpeedNoise} min={0} max={5} step={0.1} format={(value) => value.toFixed(2) + " rad/s"} onChange={(value) => { setSensorMotorSpeedNoise(value); invalidateSilResults(); }} />
             </details>
             <div className="quad-nmpc-sil-actions">
-              <button className="ghost-button quad-nmpc-sil-button" onClick={runClosedLoopSIL} disabled={busy || silBusy || silBenchmarkBusy}>
+              <button className="ghost-button quad-nmpc-sil-button" onClick={runClosedLoopSIL} disabled={busy || silBusy || silBenchmarkBusy || flightIdBusy}>
                 <Activity size={13} />{silBusy ? "闭环滚动仿真中…" : "运行单次闭环 SIL"}
               </button>
-              <button className="primary-button quad-nmpc-sil-button" onClick={runClosedLoopBenchmark} disabled={busy || silBusy || silBenchmarkBusy}>
+              <button className="primary-button quad-nmpc-sil-button" onClick={runClosedLoopBenchmark} disabled={busy || silBusy || silBenchmarkBusy || flightIdBusy}>
                 <Activity size={13} />{silBenchmarkBusy ? "配对对比计算中…" : "对比 Cold Start / Warm Start"}
               </button>
             </div>
@@ -867,7 +1276,7 @@ export function QuadrotorNMPCWorkbench() {
               <div className="small-hint">Warm Start：{result.warm_start_used ? "已使用上一轮移位控制序列" : "未使用，采用悬停初值"}</div>
               <div className="small-hint">活跃约束：{result.active_constraints.length ? result.active_constraints.join(" · ") : "无"}</div>
               <p className="small-hint">{result.message}</p>
-              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.feasible || busy || silBusy || silBenchmarkBusy}><StepForward size={14} />在 SIL 预测模型中推进首个采样周期</button>
+              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.feasible || busy || silBusy || silBenchmarkBusy || flightIdBusy}><StepForward size={14} />在 SIL 预测模型中推进首个采样周期</button>
             </>
           ) : (
             <div className="empty-result"><div className="empty-glyph">NMPC</div><p>设置目标位置、预测步长和约束后运行 SQP。</p><span>优化状态、首个电机指令、预测轨迹和约束活动将在这里显示。</span></div>

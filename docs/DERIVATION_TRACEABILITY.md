@@ -38,6 +38,84 @@ At sample k, the optimizer receives the noisy measured state and predicts the fi
 
 The prediction begins from the noisy measured state, while the plant integration begins from its true internal state. Therefore this closed-loop prediction error includes sensor-noise effects, model mismatch, external disturbance, and the optimizer's remaining dynamics-constraint residual. Set sensor-noise standard deviations to zero and verify a small dynamics residual to isolate the model/plant mismatch contribution. Do not confuse this one-step prediction error with position tracking error relative to the target.
 
+## Recursive flight-dynamics parameter identification
+
+The SIL identification experiment uses a bounded excitation log and a forgetting-factor RLS estimator. It estimates only parameters that are identifiable under explicit calibration assumptions.
+
+### Translation: mass and linear drag
+
+With NED gravity, body-to-NED rotation (R_{nb}), total rotor speed-square sum (S_\omega=\sum_i\omega_i^2), and zero unknown external force:
+
+\[
+\dot v_n=g_n-\frac{k_f}{m}S_\omega R_{nb}e_3-\frac{d_v}{m}v_n
+\]
+
+Define (\theta_t=[10^6 k_f/m,\ d_v/m]^T) and the per-axis regressor:
+
+\[
+\phi_{t,j}=
+\begin{bmatrix}
+10^{-6}S_\omega(R_{nb}e_3)_j & (v_n)_j
+\end{bmatrix}^T,
+\qquad
+y_{t,j}=(g_n-\dot v_n)_j
+\]
+
+Then (y_{t,j}=\phi_{t,j}^T\theta_t). Given a calibrated (k_f):
+
+\[
+\hat m=\frac{10^6 k_f}{\hat\theta_{t,1}},
+\qquad
+\hat d_v=\hat m\hat\theta_{t,2}
+\]
+
+Without a known thrust coefficient, motion-only translation identifies (k_f/m) and (d_v/m), not (k_f), (m), and (d_v) independently.
+
+### Rotation: diagonal inertia and shared angular damping
+
+The rigid-body equation is:
+
+\[
+\tau=I\dot\omega+\omega\times(I\omega)+d_\omega\omega
+\]
+
+For (I=\operatorname{diag}(I_x,I_y,I_z)), each axis becomes a row of one linear regression:
+
+\[
+\begin{aligned}
+\tau_x&=I_x\dot p-I_yqr+I_zqr+d_\omega p\\
+\tau_y&=I_xrp+I_y\dot q-I_zrp+d_\omega q\\
+\tau_z&=-I_xpq+I_ypq+I_z\dot r+d_\omega r
+\end{aligned}
+\]
+
+The motor torque vector is computed from measured rotor speeds using the calibrated (k_f), (k_m), and arm length. Therefore inertia and damping estimates inherit any error in those calibration values.
+
+### Motor lag
+
+For a zero-order-held normalized motor command (u_k), target speed (\Omega_k=u_k\Omega_{max}), and first-order motor lag:
+
+\[
+\omega_{k+1}-\Omega_k
+=\alpha(\omega_k-\Omega_k),
+\qquad
+\hat\tau_m=-\frac{T_s}{\ln\hat\alpha}
+\]
+
+### RLS update
+
+For each scalar observation (y_k=\phi_k^T\theta+\epsilon_k):
+
+\[
+\begin{aligned}
+K_k&=\frac{P_{k-1}\phi_k}{\lambda+\phi_k^TP_{k-1}\phi_k}\\
+\hat\theta_k&=\hat\theta_{k-1}+K_k(y_k-\phi_k^T\hat\theta_{k-1})\\
+P_k&=\lambda^{-1}(P_{k-1}-K_k\phi_k^TP_{k-1})
+\end{aligned}
+\]
+
+The teaching experiment uses a fixed forgetting factor and Savitzky–Golay filtered derivatives. The UI plots convergence and compares estimates with the known SIL plant truth. Applying estimates updates only the controller model; absolute plant parameters remain frozen so the subsequent closed-loop comparison is controlled.
+
 ## Equation trace contract
 
 A major equation should expose:

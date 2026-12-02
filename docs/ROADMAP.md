@@ -67,6 +67,18 @@
 - [x] Extend the repeatable closed-loop CLI benchmark to alternate Cold/Warm execution order and report separate per-mode summaries.
 
 **Interpretation:** one-step prediction error compares the controller-model prediction from the noisy measured state with the perturbed plant after applying the same first control. It therefore includes measurement-noise contribution as well as model mismatch and disturbance; set sensor-noise standard deviations to zero when isolating the latter. A single paired run is an educational comparison, not a statistically robust performance claim.
+## Phase 3.7 — SIL flight-dynamics RLS identification and safe model update (implemented)
+
+- [x] Add a bounded multi-sine SIL excitation sequence covering collective thrust, roll, pitch, and yaw while keeping attitude excursions limited.
+- [x] Add sample-by-sample recursive least squares (RLS) for mass/linear drag, diagonal inertia/shared angular damping, and first-order motor time constant.
+- [x] Expose parameter convergence, standard-deviation estimates, fit quality, normalized condition numbers, excitation strength, and simulation truth for teaching comparison.
+- [x] Make the calibration assumptions explicit: thrust coefficient, reaction-torque coefficient, arm length, and maximum motor speed are held fixed; unknown external force is excluded.
+- [x] Gate model application on excitation, rank, conditioning, physical bounds, and fit quality.
+- [x] Preserve absolute plant parameters when applying estimated controller parameters, so before/after closed-loop SIL comparisons use the same simulated plant.
+- [x] Add API tests for parameter recovery, deterministic replay, calibration warnings, and absolute plant-parameter preservation.
+
+**Interpretation:** translational flight data identify (k_f/m) and (d/m), not (k_f), mass, and drag independently. Mass and linear drag are separated only when (k_f) has already been calibrated. Inertia estimation similarly assumes a calibrated motor torque model. The SIL experiment is a teaching dataset generator, not a hardware or real-flight workflow.
+
 ## Phase 4 — Models, experiments, and learning records
 - Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
 - Browser-local model version save, search, pairwise parameter comparison, and JSON export.

@@ -1,8 +1,17 @@
 import math
 
 import numpy as np
+from scipy.signal import savgol_filter
 from fastapi import APIRouter, HTTPException
 
+from app.routers.quadrotor import (
+    GRAVITY_M_S2,
+    SQRT_HALF,
+    _euler_from_quaternion,
+    _quaternion_from_euler,
+    _rotation_body_to_ned,
+    _rk4_step,
+)
 from app.schemas import (
     LeastSquaresRequest,
     LeastSquaresResponse,
@@ -17,6 +26,15 @@ from app.schemas import (
     QuadrotorMotorValidationRequest,
     QuadrotorMotorValidationResponse,
     QuadrotorMotorParameterStd,
+    QuadrotorSimulationRequest,
+    QuadrotorFlightDynamicsIdentificationRequest,
+    QuadrotorFlightDynamicsIdentificationResponse,
+    QuadrotorFlightDynamicsEstimate,
+    QuadrotorFlightDynamicsTruth,
+    QuadrotorFlightDynamicsParameterStd,
+    QuadrotorFlightDynamicsDiagnostics,
+    QuadrotorFlightDynamicsConvergence,
+    QuadrotorFlightDynamicsTraceSample,
 )
 
 router = APIRouter(prefix="/identification", tags=["system-identification"])
@@ -636,5 +654,560 @@ def validate_quadrotor_motor_model(
             "已使用独立 run_id 数据评估冻结参考参数，并在每个工况单独重新辨识以估计参数漂移。"
             "参考模型预测指标不参与参数拟合；漂移阈值仅用于筛查，不构成飞行适航或模型有效性证明。"
             "电机速度采用测量当前状态的一步预测，推力/扭矩预测使用该验证批次的实测 RPM。"
+        ),
+    )
+
+
+def _rls_update(
+    parameters: np.ndarray,
+    covariance: np.ndarray,
+    feature: np.ndarray,
+    target: float,
+    forgetting_factor: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    projected = covariance @ feature
+    denominator = forgetting_factor + float(feature @ projected)
+    if not math.isfinite(denominator) or denominator <= 1e-15:
+        return parameters, covariance
+    gain = projected / denominator
+    residual = target - float(feature @ parameters)
+    next_parameters = parameters + gain * residual
+    next_covariance = (
+        covariance - np.outer(gain, feature) @ covariance
+    ) / forgetting_factor
+    next_covariance = 0.5 * (next_covariance + next_covariance.T)
+    return next_parameters, next_covariance
+
+
+def _regression_condition_number(design: np.ndarray) -> float:
+    column_norms = np.linalg.norm(design, axis=0)
+    if np.any(column_norms < 1e-12):
+        return 1e12
+    condition = float(np.linalg.cond(design / column_norms))
+    return condition if math.isfinite(condition) else 1e12
+
+
+def _regression_r2(actual: np.ndarray, predicted: np.ndarray) -> float:
+    residual = actual - predicted
+    total = float(np.sum((actual - np.mean(actual)) ** 2))
+    return float(1.0 - np.sum(residual**2) / total) if total > 1e-15 else 0.0
+
+
+def _regression_parameter_std(
+    design: np.ndarray,
+    residual: np.ndarray,
+) -> np.ndarray:
+    degrees_of_freedom = max(design.shape[0] - design.shape[1], 1)
+    variance = float(residual @ residual / degrees_of_freedom)
+    covariance = variance * np.linalg.pinv(design.T @ design)
+    return np.sqrt(np.maximum(np.diag(covariance), 0.0))
+
+
+@router.post(
+    "/quadrotor-flight-dynamics-sil",
+    response_model=QuadrotorFlightDynamicsIdentificationResponse,
+)
+def identify_quadrotor_flight_dynamics_sil(
+    request: QuadrotorFlightDynamicsIdentificationRequest,
+) -> QuadrotorFlightDynamicsIdentificationResponse:
+    """Generate a bounded SIL excitation log and identify flight-dynamics parameters with RLS."""
+    controller = request.controller
+    sample_time = controller.sample_time_s
+    calibrated_thrust = controller.thrust_coefficient_n_per_rad_s2
+    calibrated_torque = controller.torque_coefficient_nm_per_rad_s2
+
+    plant_mass = request.plant_mass_kg_override or (
+        controller.mass_kg * request.plant_mass_scale
+    )
+    plant_inertia = (
+        request.plant_inertia_kg_m2_override
+        if request.plant_inertia_kg_m2_override is not None
+        else [
+            value * request.plant_inertia_scale
+            for value in controller.inertia_kg_m2
+        ]
+    )
+    plant_thrust = request.plant_thrust_coefficient_n_per_rad_s2_override or (
+        calibrated_thrust * request.plant_thrust_coefficient_scale
+    )
+    plant_torque = request.plant_torque_coefficient_nm_per_rad_s2_override or (
+        calibrated_torque * request.plant_torque_coefficient_scale
+    )
+    plant_motor_tau = request.plant_motor_time_constant_s_override or (
+        controller.motor_time_constant_s * request.plant_motor_time_constant_scale
+    )
+    plant_drag = (
+        request.plant_linear_drag_n_s_per_m_override
+        if request.plant_linear_drag_n_s_per_m_override is not None
+        else controller.linear_drag_n_s_per_m * request.plant_linear_drag_scale
+    )
+    plant_angular_damping = (
+        request.plant_angular_damping_nm_s_per_rad_override
+        if request.plant_angular_damping_nm_s_per_rad_override is not None
+        else controller.angular_damping_nm_s_per_rad * request.plant_angular_damping_scale
+    )
+
+    hover_speed = math.sqrt(
+        plant_mass * GRAVITY_M_S2 / (4.0 * plant_thrust)
+    )
+    if hover_speed >= controller.max_motor_speed_rad_s * 0.88:
+        raise HTTPException(
+            status_code=422,
+            detail="当前被控对象悬停转速过于接近电机上限，无法保留足够的辨识激励余量。",
+        )
+
+    physics = QuadrotorSimulationRequest(
+        mass_kg=plant_mass,
+        arm_length_m=controller.arm_length_m,
+        inertia_kg_m2=plant_inertia,
+        thrust_coefficient_n_per_rad_s2=plant_thrust,
+        torque_coefficient_nm_per_rad_s2=plant_torque,
+        max_motor_speed_rad_s=controller.max_motor_speed_rad_s,
+        motor_time_constant_s=plant_motor_tau,
+        linear_drag_n_s_per_m=plant_drag,
+        angular_damping_nm_s_per_rad=plant_angular_damping,
+        sample_time_s=sample_time,
+        duration_s=sample_time,
+        motor_commands=[hover_speed / controller.max_motor_speed_rad_s] * 4,
+        external_force_ned_n=[0.0, 0.0, 0.0],
+    )
+
+    state = np.zeros(17, dtype=float)
+    state[6:10] = [1.0, 0.0, 0.0, 0.0]
+    state[13:17] = [hover_speed] * 4
+    states = [state.copy()]
+    commands: list[np.ndarray] = []
+    base_command = hover_speed / controller.max_motor_speed_rad_s
+
+    for index in range(request.samples):
+        time_s = index * sample_time
+        collective = (
+            0.006 * math.sin(2.0 * math.pi * 0.35 * time_s)
+            + 0.004 * math.sin(2.0 * math.pi * 0.91 * time_s + 0.3)
+        )
+        roll_excitation = (
+            0.004 * math.sin(2.0 * math.pi * 0.55 * time_s + 0.2)
+            + 0.002 * math.sin(2.0 * math.pi * 1.25 * time_s)
+        )
+        pitch_excitation = (
+            0.004 * math.sin(2.0 * math.pi * 0.67 * time_s + 0.9)
+            + 0.002 * math.sin(2.0 * math.pi * 1.1 * time_s)
+        )
+        yaw_excitation = (
+            0.009 * math.sin(2.0 * math.pi * 0.43 * time_s + 0.7)
+            + 0.004 * math.sin(2.0 * math.pi * 1.3 * time_s)
+        )
+        roll, pitch, yaw = np.radians(_euler_from_quaternion(state[6:10]))
+        p, q, r = state[10:13]
+
+        # Small stabilizing feedback keeps the educational excitation bounded.
+        roll_input = roll_excitation - 0.02 * p - 0.02 * roll
+        pitch_input = pitch_excitation + 0.02 * q + 0.02 * pitch
+        yaw_input = yaw_excitation - 0.02 * r - 0.02 * yaw
+        motor_commands = np.clip(
+            [
+                base_command + collective - roll_input - pitch_input - yaw_input,
+                base_command + collective - roll_input + pitch_input + yaw_input,
+                base_command + collective + roll_input + pitch_input - yaw_input,
+                base_command + collective + roll_input - pitch_input + yaw_input,
+            ],
+            0.0,
+            1.0,
+        )
+        commands.append(motor_commands)
+        state = _rk4_step(
+            state,
+            motor_commands,
+            physics,
+            sample_time,
+        )
+        states.append(state.copy())
+
+    state_array = np.asarray(states, dtype=float)
+    command_array = np.asarray(commands, dtype=float)
+    rng = np.random.default_rng(request.random_seed)
+    measured_velocity = (
+        state_array[:, 3:6]
+        + rng.normal(0.0, request.sensor_noise_velocity_std_m_s, size=(request.samples + 1, 3))
+    )
+    true_euler = np.asarray([
+        _euler_from_quaternion(value[6:10])
+        for value in state_array
+    ])
+    measured_euler = (
+        true_euler
+        + rng.normal(0.0, request.sensor_noise_attitude_std_deg, size=(request.samples + 1, 3))
+    )
+    measured_rates = (
+        state_array[:, 10:13]
+        + rng.normal(0.0, request.sensor_noise_body_rate_std_rad_s, size=(request.samples + 1, 3))
+    )
+    measured_motor_speeds = np.clip(
+        state_array[:, 13:17]
+        + rng.normal(0.0, request.sensor_noise_motor_speed_std_rad_s, size=(request.samples + 1, 4)),
+        0.0,
+        controller.max_motor_speed_rad_s * 1.2,
+    )
+
+    window_length = 21
+    acceleration = savgol_filter(
+        measured_velocity,
+        window_length=window_length,
+        polyorder=3,
+        deriv=1,
+        delta=sample_time,
+        axis=0,
+        mode="interp",
+    )
+    angular_acceleration = savgol_filter(
+        measured_rates,
+        window_length=window_length,
+        polyorder=3,
+        deriv=1,
+        delta=sample_time,
+        axis=0,
+        mode="interp",
+    )
+
+    translation_parameters = np.zeros(2, dtype=float)
+    translation_covariance = np.eye(2, dtype=float) * 1000.0
+    angular_parameters = np.zeros(4, dtype=float)
+    angular_covariance = np.eye(4, dtype=float) * 1000.0
+    motor_parameters = np.zeros(1, dtype=float)
+    motor_covariance = np.eye(1, dtype=float) * 100.0
+    forgetting_factor = 0.999
+
+    translation_design_rows: list[np.ndarray] = []
+    translation_targets: list[float] = []
+    angular_design_rows: list[np.ndarray] = []
+    angular_targets: list[float] = []
+    motor_design_rows: list[np.ndarray] = []
+    motor_targets: list[float] = []
+    convergence: list[QuadrotorFlightDynamicsConvergence] = []
+    margin = window_length // 2
+    valid_indices = list(range(margin, request.samples + 1 - margin))
+    convergence_stride = max(1, len(valid_indices) // 24)
+    arm = controller.arm_length_m * SQRT_HALF
+    gravity_vector = np.array([0.0, 0.0, GRAVITY_M_S2], dtype=float)
+
+    def append_convergence(sample_count: int, time_s: float) -> None:
+        thrust_ratio = float(translation_parameters[0])
+        alpha = float(motor_parameters[0])
+        mass_estimate = (
+            calibrated_thrust * 1e6 / thrust_ratio
+            if thrust_ratio > 1e-12
+            else None
+        )
+        inertia_estimate = angular_parameters[:3].tolist()
+        tau_estimate = (
+            -sample_time / math.log(alpha)
+            if 0.0 < alpha < 1.0
+            else None
+        )
+        convergence.append(QuadrotorFlightDynamicsConvergence(
+            sample_count=sample_count,
+            time_s=time_s,
+            mass_kg=mass_estimate,
+            inertia_kg_m2=inertia_estimate,
+            linear_drag_n_s_per_m=(
+                mass_estimate * float(translation_parameters[1])
+                if mass_estimate is not None
+                else None
+            ),
+            angular_damping_nm_s_per_rad=float(angular_parameters[3]),
+            motor_time_constant_s=tau_estimate,
+        ))
+
+    for sample_index, index in enumerate(valid_indices):
+        measured_quaternion = _quaternion_from_euler(
+            *np.radians(measured_euler[index])
+        )
+        rotation = _rotation_body_to_ned(measured_quaternion)
+        squared_speed_sum = float(np.sum(measured_motor_speeds[index] ** 2))
+        translation_features = np.column_stack((
+            np.full(3, squared_speed_sum / 1e6) * rotation[:, 2],
+            measured_velocity[index],
+        ))
+        translation_target = gravity_vector - acceleration[index]
+        for feature, target in zip(translation_features, translation_target):
+            translation_parameters, translation_covariance = _rls_update(
+                translation_parameters,
+                translation_covariance,
+                feature,
+                float(target),
+                forgetting_factor,
+            )
+            translation_design_rows.append(feature)
+            translation_targets.append(float(target))
+
+        p, q, r = measured_rates[index]
+        alpha_p, alpha_q, alpha_r = angular_acceleration[index]
+        squared_speeds = measured_motor_speeds[index] ** 2
+        motor_thrusts = calibrated_thrust * squared_speeds
+        motor_torques = np.array([
+            arm * (-motor_thrusts[0] - motor_thrusts[1] + motor_thrusts[2] + motor_thrusts[3]),
+            arm * (motor_thrusts[0] - motor_thrusts[1] - motor_thrusts[2] + motor_thrusts[3]),
+            -calibrated_torque * float(np.dot(ROTOR_SPIN_SIGNS, squared_speeds)),
+        ])
+        angular_features = np.array([
+            [alpha_p, -q * r, q * r, p],
+            [r * p, alpha_q, -r * p, q],
+            [-p * q, p * q, alpha_r, r],
+        ])
+        for feature, target in zip(angular_features, motor_torques):
+            angular_parameters, angular_covariance = _rls_update(
+                angular_parameters,
+                angular_covariance,
+                feature,
+                float(target),
+                forgetting_factor,
+            )
+            angular_design_rows.append(feature)
+            angular_targets.append(float(target))
+
+        target_motor_speeds = command_array[index] * controller.max_motor_speed_rad_s
+        for motor_index in range(4):
+            current_error = (
+                measured_motor_speeds[index, motor_index]
+                - target_motor_speeds[motor_index]
+            ) / 10.0
+            next_error = (
+                measured_motor_speeds[index + 1, motor_index]
+                - target_motor_speeds[motor_index]
+            ) / 10.0
+            feature = np.array([current_error], dtype=float)
+            motor_parameters, motor_covariance = _rls_update(
+                motor_parameters,
+                motor_covariance,
+                feature,
+                float(next_error),
+                forgetting_factor,
+            )
+            motor_design_rows.append(feature)
+            motor_targets.append(float(next_error))
+
+        if (
+            sample_index % convergence_stride == 0
+            or sample_index == len(valid_indices) - 1
+        ):
+            append_convergence(
+                sample_count=index + 1,
+                time_s=index * sample_time,
+            )
+
+    translation_design = np.asarray(translation_design_rows, dtype=float)
+    translation_target_array = np.asarray(translation_targets, dtype=float)
+    angular_design = np.asarray(angular_design_rows, dtype=float)
+    angular_target_array = np.asarray(angular_targets, dtype=float)
+    motor_design = np.asarray(motor_design_rows, dtype=float)
+    motor_target_array = np.asarray(motor_targets, dtype=float)
+
+    translation_prediction = translation_design @ translation_parameters
+    translation_residual = translation_target_array - translation_prediction
+    angular_prediction = angular_design @ angular_parameters
+    angular_residual = angular_target_array - angular_prediction
+    motor_prediction = motor_design @ motor_parameters
+    motor_residual = motor_target_array - motor_prediction
+
+    thrust_ratio = float(translation_parameters[0])
+    drag_ratio = float(translation_parameters[1])
+    alpha = float(motor_parameters[0])
+    estimates_valid = (
+        thrust_ratio > 1e-12
+        and 0.0 < alpha < 1.0
+        and np.all(np.isfinite(angular_parameters))
+    )
+    mass_estimate = calibrated_thrust * 1e6 / thrust_ratio if thrust_ratio > 1e-12 else float("nan")
+    inertia_estimate = angular_parameters[:3]
+    drag_estimate = mass_estimate * drag_ratio
+    tau_estimate = -sample_time / math.log(alpha) if 0.0 < alpha < 1.0 else float("nan")
+    angular_damping_estimate = float(angular_parameters[3])
+
+    translation_condition = _regression_condition_number(translation_design)
+    angular_condition = _regression_condition_number(angular_design)
+    motor_condition = _regression_condition_number(motor_design)
+    translation_rank = int(np.linalg.matrix_rank(translation_design))
+    angular_rank = int(np.linalg.matrix_rank(angular_design))
+    motor_excitation_rms = float(np.sqrt(np.mean(np.square(
+        measured_motor_speeds[:-1] - command_array * controller.max_motor_speed_rad_s
+    ))))
+    translation_rmse = float(np.sqrt(np.mean(translation_residual**2)))
+    angular_rmse = float(np.sqrt(np.mean(angular_residual**2)))
+    motor_rmse = float(np.sqrt(np.mean(motor_residual**2)))
+    translation_r2 = _regression_r2(translation_target_array, translation_prediction)
+    angular_r2 = _regression_r2(angular_target_array, angular_prediction)
+    motor_r2 = _regression_r2(motor_target_array, motor_prediction)
+
+    translation_std = _regression_parameter_std(
+        translation_design,
+        translation_residual,
+    )
+    angular_std = _regression_parameter_std(angular_design, angular_residual)
+    motor_std = _regression_parameter_std(motor_design, motor_residual)
+    mass_std = (
+        abs(mass_estimate * translation_std[0] / thrust_ratio)
+        if thrust_ratio > 1e-12
+        else float("inf")
+    )
+    drag_std = math.sqrt(
+        (drag_ratio * mass_std) ** 2
+        + (mass_estimate * translation_std[1]) ** 2
+    ) if math.isfinite(mass_std) else float("inf")
+    tau_std = (
+        sample_time * motor_std[0]
+        / (alpha * math.log(alpha) ** 2)
+        if 0.0 < alpha < 1.0
+        else float("inf")
+    )
+
+    identifiable = (
+        translation_rank == 2
+        and angular_rank == 4
+        and math.isfinite(translation_condition)
+        and translation_condition < 1e6
+        and math.isfinite(angular_condition)
+        and angular_condition < 1e6
+        and math.isfinite(motor_condition)
+        and motor_condition < 1e6
+        and motor_excitation_rms > 0.5
+    )
+    physical_bounds_valid = (
+        0.2 < mass_estimate < 20.0
+        and np.all(inertia_estimate > 0.0)
+        and np.all(inertia_estimate < 2.0)
+        and 0.0 <= drag_estimate <= 10.0
+        and 0.0 <= angular_damping_estimate <= 1.0
+        and 0.001 < tau_estimate <= 1.0
+    )
+    calibration_consistent = (
+        abs(plant_thrust / calibrated_thrust - 1.0) <= 0.01
+        and abs(plant_torque / calibrated_torque - 1.0) <= 0.01
+    )
+    safe_to_apply = bool(
+        identifiable
+        and calibration_consistent
+        and estimates_valid
+        and physical_bounds_valid
+        and translation_r2 > 0.6
+        and angular_r2 > 0.5
+        and motor_r2 > 0.7
+    )
+
+    warnings: list[str] = []
+    if not calibration_consistent:
+        warnings.append(
+            "推进系统标定与当前被控对象不一致：先将推力系数 kf 和反扭矩系数 km 校准到同一工况，"
+            "再运行飞行动力学辨识。质量/惯量结果即使数值看似合理，也不允许直接应用。"
+        )
+    if not identifiable:
+        warnings.append(
+            "回归矩阵秩、条件数或电机激励强度未通过可辨识性检查；请增加样本或改善激励后重试。"
+        )
+    if not physical_bounds_valid:
+        warnings.append(
+            "至少一个估计参数超出物理范围；该结果不能应用到 NMPC 模型。"
+        )
+    if translation_r2 <= 0.6 or angular_r2 <= 0.5 or motor_r2 <= 0.7:
+        warnings.append(
+            "至少一个模型拟合优度不足；检查传感器噪声、激励幅值和参数标定假设。"
+        )
+    if not safe_to_apply:
+        warnings.append(
+            "参数更新已锁定：只有可辨识性、物理范围和拟合质量同时通过，才允许将估计值应用到控制模型。"
+        )
+
+    estimated_parameters = None
+    parameter_std = None
+    if estimates_valid and np.all(np.isfinite([
+        mass_estimate,
+        *inertia_estimate,
+        drag_estimate,
+        angular_damping_estimate,
+        tau_estimate,
+    ])):
+        estimated_parameters = QuadrotorFlightDynamicsEstimate(
+            mass_kg=float(mass_estimate),
+            inertia_kg_m2=inertia_estimate.tolist(),
+            linear_drag_n_s_per_m=float(drag_estimate),
+            angular_damping_nm_s_per_rad=angular_damping_estimate,
+            motor_time_constant_s=float(tau_estimate),
+        )
+        standard_deviations = [
+            mass_std,
+            *angular_std.tolist(),
+            drag_std,
+            tau_std,
+        ]
+        if np.all(np.isfinite(standard_deviations)):
+            parameter_std = QuadrotorFlightDynamicsParameterStd(
+                mass_kg=float(mass_std),
+                inertia_kg_m2=angular_std[:3].tolist(),
+                linear_drag_n_s_per_m=float(drag_std),
+                angular_damping_nm_s_per_rad=float(angular_std[3]),
+                motor_time_constant_s=float(tau_std),
+            )
+
+    trace_stride = max(1, request.samples // 40)
+    trace_indices = list(range(0, request.samples + 1, trace_stride))
+    if trace_indices[-1] != request.samples:
+        trace_indices.append(request.samples)
+    trace = [
+        QuadrotorFlightDynamicsTraceSample(
+            time_s=index * sample_time,
+            position_ned_m=state_array[index, 0:3].tolist(),
+            attitude_euler_deg=true_euler[index].tolist(),
+            body_rates_rad_s=state_array[index, 10:13].tolist(),
+            motor_commands=(
+                command_array[min(index, request.samples - 1)].tolist()
+                if index < request.samples
+                else command_array[-1].tolist()
+            ),
+        )
+        for index in trace_indices
+    ]
+    maximum_tilt = float(np.max(np.linalg.norm(true_euler[:, 0:2], axis=1)))
+    truth = QuadrotorFlightDynamicsTruth(
+        mass_kg=plant_mass,
+        inertia_kg_m2=plant_inertia,
+        thrust_coefficient_n_per_rad_s2=plant_thrust,
+        torque_coefficient_nm_per_rad_s2=plant_torque,
+        motor_time_constant_s=plant_motor_tau,
+        linear_drag_n_s_per_m=plant_drag,
+        angular_damping_nm_s_per_rad=plant_angular_damping,
+    )
+    diagnostics = QuadrotorFlightDynamicsDiagnostics(
+        translational_rmse_m_s2=translation_rmse,
+        translational_r2=translation_r2,
+        translational_condition_number=translation_condition,
+        angular_torque_rmse_nm=angular_rmse,
+        angular_r2=angular_r2,
+        angular_condition_number=angular_condition,
+        motor_speed_rmse_rad_s=motor_rmse * 10.0,
+        motor_speed_r2=motor_r2,
+        motor_condition_number=motor_condition,
+        motor_excitation_rms_rad_s=motor_excitation_rms,
+        maximum_tilt_deg=maximum_tilt,
+    )
+    return QuadrotorFlightDynamicsIdentificationResponse(
+        status="completed",
+        identifiable=identifiable,
+        safe_to_apply=safe_to_apply,
+        samples=request.samples,
+        sample_time_s=sample_time,
+        estimated_parameters=estimated_parameters,
+        truth_parameters=truth,
+        parameter_std=parameter_std,
+        diagnostics=diagnostics,
+        convergence=convergence,
+        trace=trace,
+        calibration_note=(
+            "本实验将 kf、km、机臂长度和最大电机转速视为已标定常量；"
+            "运动数据只能识别 kf/m、d/m 等组合，只有在推力系数已知时才能分别求出质量和线性阻尼。"
+            "惯量/角阻尼估计同样依赖已知电机力矩模型。仿真外力设为零。"
+        ),
+        warnings=warnings,
+        message=(
+            "已使用多正弦集体/滚转/俯仰/偏航激励生成六自由度 SIL 数据，并通过递归最小二乘逐样本更新参数。"
+            "结果仅用于教学实验；仿真真值用于对照，不代表真实飞行测量。"
         ),
     )

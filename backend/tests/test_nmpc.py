@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.routers import nmpc as nmpc_router
-from app.schemas import QuadrotorNMPCRequest, QuadrotorSILRolloutResponse
+from app.schemas import QuadrotorNMPCRequest, QuadrotorSILRolloutRequest, QuadrotorSILRolloutResponse
 
 from app.main import app
 
@@ -433,3 +433,64 @@ def test_quadrotor_sil_benchmark_runs_real_paired_rollouts():
     assert all(sample["position_prediction_error_ned_m"] is not None for sample in body["warm_start"]["trace"])
     assert body["cold_start"]["position_prediction_max_error_m"] < 1e-2
     assert body["warm_start"]["position_prediction_max_error_m"] < 1e-2
+
+
+def test_sil_rollout_preserves_absolute_plant_parameters_after_controller_model_update(monkeypatch):
+    captured = {}
+
+    def fake_solver(request):
+        return SimpleNamespace(
+            control_authorized=True,
+            first_motor_commands=[0.731] * 4,
+            control_sequence=[[0.731] * 4 for _ in range(request.horizon)],
+            predicted_positions_ned_m=[[0.0, 0.0, 0.0] for _ in range(request.horizon)],
+            predicted_velocities_ned_m_s=[[0.0, 0.0, 0.0] for _ in range(request.horizon)],
+            status="optimal",
+            solver_time_ms=1.0,
+            iterations=1,
+            warm_start_used=False,
+            objective=0.0,
+            dynamics_max_residual=0.0,
+            decision_bound_max_violation=0.0,
+            active_constraints=[],
+        )
+
+    def fake_rk4(state, motor_commands, physics, step):
+        captured.update({
+            "mass_kg": physics.mass_kg,
+            "inertia_kg_m2": physics.inertia_kg_m2,
+            "thrust_coefficient": physics.thrust_coefficient_n_per_rad_s2,
+            "torque_coefficient": physics.torque_coefficient_nm_per_rad_s2,
+            "motor_time_constant": physics.motor_time_constant_s,
+            "linear_drag": physics.linear_drag_n_s_per_m,
+            "angular_damping": physics.angular_damping_nm_s_per_rad,
+        })
+        return state.copy()
+
+    monkeypatch.setattr(nmpc_router, "solve_quadrotor_nmpc", fake_solver)
+    monkeypatch.setattr(nmpc_router, "_rk4_step", fake_rk4)
+    controller = QuadrotorNMPCRequest(**default_nmpc_payload())
+    request = QuadrotorSILRolloutRequest(
+        controller=controller,
+        steps=1,
+        plant_mass_kg_override=1.63,
+        plant_inertia_kg_m2_override=[0.031, 0.032, 0.059],
+        plant_thrust_coefficient_n_per_rad_s2_override=8.2e-6,
+        plant_torque_coefficient_nm_per_rad_s2_override=1.55e-7,
+        plant_motor_time_constant_s_override=0.047,
+        plant_linear_drag_n_s_per_m_override=0.14,
+        plant_angular_damping_nm_s_per_rad_override=0.0024,
+    )
+
+    response = nmpc_router.run_quadrotor_sil_rollout(request)
+
+    assert response.steps_completed == 1
+    assert captured == {
+        "mass_kg": 1.63,
+        "inertia_kg_m2": [0.031, 0.032, 0.059],
+        "thrust_coefficient": 8.2e-6,
+        "torque_coefficient": 1.55e-7,
+        "motor_time_constant": 0.047,
+        "linear_drag": 0.14,
+        "angular_damping": 0.0024,
+    }

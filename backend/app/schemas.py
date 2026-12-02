@@ -415,6 +415,13 @@ class QuadrotorSILRolloutRequest(BaseModel):
     plant_motor_time_constant_scale: float = Field(default=1.1, ge=0.5, le=2.0)
     plant_linear_drag_scale: float = Field(default=1.1, ge=0.5, le=2.0)
     plant_angular_damping_scale: float = Field(default=1.0, ge=0.5, le=2.0)
+    plant_mass_kg_override: float | None = Field(default=None, gt=0.2, le=20)
+    plant_inertia_kg_m2_override: list[float] | None = Field(default=None, min_length=3, max_length=3)
+    plant_thrust_coefficient_n_per_rad_s2_override: float | None = Field(default=None, gt=0, le=1e-3)
+    plant_torque_coefficient_nm_per_rad_s2_override: float | None = Field(default=None, gt=0, le=1e-3)
+    plant_motor_time_constant_s_override: float | None = Field(default=None, gt=0.001, le=1)
+    plant_linear_drag_n_s_per_m_override: float | None = Field(default=None, ge=0, le=10)
+    plant_angular_damping_nm_s_per_rad_override: float | None = Field(default=None, ge=0, le=1)
     sensor_noise_position_std_m: float = Field(default=0.002, ge=0, le=0.1)
     sensor_noise_velocity_std_m_s: float = Field(default=0.01, ge=0, le=1)
     sensor_noise_attitude_std_deg: float = Field(default=0.1, ge=0, le=5)
@@ -428,6 +435,10 @@ class QuadrotorSILRolloutRequest(BaseModel):
             raise ValueError("SIL disturbance force must contain finite values")
         if any(abs(value) > 20.0 for value in self.disturbance_force_ned_n):
             raise ValueError("SIL disturbance force components must be within 20 N")
+        if self.plant_inertia_kg_m2_override is not None and (
+            not all(math.isfinite(value) and value > 0 for value in self.plant_inertia_kg_m2_override)
+        ):
+            raise ValueError("plant inertia override must contain three finite positive values")
         return self
 
 
@@ -609,4 +620,112 @@ class QuadrotorMotorValidationResponse(BaseModel):
     reference_run_id: str
     max_parameter_drift_percent: float
     results: list[QuadrotorMotorValidationDatasetResult]
+    message: str
+
+
+class QuadrotorFlightDynamicsIdentificationRequest(BaseModel):
+    controller: QuadrotorNMPCRequest
+    samples: int = Field(default=400, ge=100, le=2000)
+    random_seed: int = Field(default=42, ge=1, le=999999)
+    plant_mass_scale: float = Field(default=1.05, ge=0.5, le=1.5)
+    plant_inertia_scale: float = Field(default=1.05, ge=0.5, le=1.5)
+    plant_thrust_coefficient_scale: float = Field(default=1.0, ge=0.5, le=1.5)
+    plant_torque_coefficient_scale: float = Field(default=1.0, ge=0.5, le=1.5)
+    plant_motor_time_constant_scale: float = Field(default=1.1, ge=0.5, le=2.0)
+    plant_linear_drag_scale: float = Field(default=1.1, ge=0.5, le=2.0)
+    plant_angular_damping_scale: float = Field(default=1.1, ge=0.5, le=2.0)
+    plant_mass_kg_override: float | None = Field(default=None, gt=0.2, le=20)
+    plant_inertia_kg_m2_override: list[float] | None = Field(default=None, min_length=3, max_length=3)
+    plant_thrust_coefficient_n_per_rad_s2_override: float | None = Field(default=None, gt=0, le=1e-3)
+    plant_torque_coefficient_nm_per_rad_s2_override: float | None = Field(default=None, gt=0, le=1e-3)
+    plant_motor_time_constant_s_override: float | None = Field(default=None, gt=0.001, le=1)
+    plant_linear_drag_n_s_per_m_override: float | None = Field(default=None, ge=0, le=10)
+    plant_angular_damping_nm_s_per_rad_override: float | None = Field(default=None, ge=0, le=1)
+    sensor_noise_velocity_std_m_s: float = Field(default=0.0005, ge=0, le=0.05)
+    sensor_noise_attitude_std_deg: float = Field(default=0.02, ge=0, le=1)
+    sensor_noise_body_rate_std_rad_s: float = Field(default=0.0005, ge=0, le=0.05)
+    sensor_noise_motor_speed_std_rad_s: float = Field(default=0.1, ge=0, le=5)
+
+    @model_validator(mode="after")
+    def validate_flight_identification(self):
+        if self.plant_inertia_kg_m2_override is not None and any(
+            not math.isfinite(value) or value <= 0
+            for value in self.plant_inertia_kg_m2_override
+        ):
+            raise ValueError("plant inertia override must contain three finite positive values")
+        return self
+
+
+class QuadrotorFlightDynamicsEstimate(BaseModel):
+    mass_kg: float
+    inertia_kg_m2: list[float]
+    linear_drag_n_s_per_m: float
+    angular_damping_nm_s_per_rad: float
+    motor_time_constant_s: float
+
+
+class QuadrotorFlightDynamicsTruth(BaseModel):
+    mass_kg: float
+    inertia_kg_m2: list[float]
+    thrust_coefficient_n_per_rad_s2: float
+    torque_coefficient_nm_per_rad_s2: float
+    motor_time_constant_s: float
+    linear_drag_n_s_per_m: float
+    angular_damping_nm_s_per_rad: float
+
+
+class QuadrotorFlightDynamicsParameterStd(BaseModel):
+    mass_kg: float
+    inertia_kg_m2: list[float]
+    linear_drag_n_s_per_m: float
+    angular_damping_nm_s_per_rad: float
+    motor_time_constant_s: float
+
+
+class QuadrotorFlightDynamicsDiagnostics(BaseModel):
+    translational_rmse_m_s2: float
+    translational_r2: float
+    translational_condition_number: float
+    angular_torque_rmse_nm: float
+    angular_r2: float
+    angular_condition_number: float
+    motor_speed_rmse_rad_s: float
+    motor_speed_r2: float
+    motor_condition_number: float
+    motor_excitation_rms_rad_s: float
+    maximum_tilt_deg: float
+
+
+class QuadrotorFlightDynamicsConvergence(BaseModel):
+    sample_count: int
+    time_s: float
+    mass_kg: float | None
+    inertia_kg_m2: list[float] | None
+    linear_drag_n_s_per_m: float | None
+    angular_damping_nm_s_per_rad: float | None
+    motor_time_constant_s: float | None
+
+
+class QuadrotorFlightDynamicsTraceSample(BaseModel):
+    time_s: float
+    position_ned_m: list[float]
+    attitude_euler_deg: list[float]
+    body_rates_rad_s: list[float]
+    motor_commands: list[float]
+
+
+class QuadrotorFlightDynamicsIdentificationResponse(BaseModel):
+    status: str
+    identifiable: bool
+    safe_to_apply: bool
+    samples: int
+    sample_time_s: float
+    estimated_parameters: QuadrotorFlightDynamicsEstimate | None
+    truth_parameters: QuadrotorFlightDynamicsTruth
+    parameter_std: QuadrotorFlightDynamicsParameterStd | None
+    diagnostics: QuadrotorFlightDynamicsDiagnostics
+    convergence: list[QuadrotorFlightDynamicsConvergence]
+    trace: list[QuadrotorFlightDynamicsTraceSample]
+    calibration_note: str
+    warnings: list[str]
     message: str
