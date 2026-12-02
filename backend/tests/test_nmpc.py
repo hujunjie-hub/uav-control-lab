@@ -53,6 +53,8 @@ def test_quadrotor_nmpc_hover_equilibrium_returns_hover_commands():
     assert len(body["first_motor_commands"]) == 4
     assert max(abs(value - 0.731) for value in body["first_motor_commands"]) < 0.03
     assert body["dynamics_max_residual"] < 1e-3
+    assert body["decision_bound_max_violation"] < 1e-4
+    assert body["control_authorized"] is True
     assert len(body["predicted_positions_ned_m"]) == 5
 
 
@@ -106,6 +108,8 @@ def test_quadrotor_nmpc_tracks_a_small_north_position_reference():
     assert body["first_motor_commands"] is not None
     assert body["predicted_positions_ned_m"][-1][0] > 0.0
     assert body["dynamics_max_residual"] < 1e-3
+    assert body["decision_bound_max_violation"] < 1e-4
+    assert body["control_authorized"] is True
     assert body["peak_tilt_deg"] <= payload["max_tilt_deg"] + 1e-2
 
 
