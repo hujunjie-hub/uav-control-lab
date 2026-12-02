@@ -7,7 +7,9 @@ coverage/
 .env.local
 .env.*.local
 .venv/
+**/.venv/
 __pycache__/
 .pytest_cache/
 *.py[cod]
+*.tsbuildinfo
 .DS_Store
