@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { ExperimentRegistry } from "@/components/experiment-registry";
 
