@@ -2,12 +2,12 @@
 
 ## Goal
 
-A source-controlled teaching and interactive-experiment platform that connects quadrotor system identification, physical modelling, discretization, numerical optimization, linear MPC/NMPC, and six-degree-of-freedom simulation into one coherent learning path.
+A source-controlled teaching and interactive-experiment platform that connects mathematical foundations, system abstraction, quadrotor physical modelling, dynamic response, system identification, discretization, constrained optimization, linear MPC/NMPC, and closed-loop simulation into one coherent learning path.
 
 ## Runtime boundaries
 
 - **Next.js / TypeScript**: learning UI, equation rendering, experiment forms, plots, and record navigation.
-- **FastAPI / Python**: numerical algorithms, identification, discretization, constrained QP optimization, and nonlinear quadrotor simulation.
+- **FastAPI / Python**: educational numerical algorithms, identification, discretization, constrained QP optimization, and nonlinear quadrotor simulation.
 - **Browser local storage (current)**: clearly labelled local experiment history, model-version drafts, quadrotor simulation snapshots, learning progress, and knowledge notes.
 - **PostgreSQL / Supabase (planned)**: durable cross-device learning progress, datasets, experiment metadata, model versions, and tuning runs.
 - **GitHub**: source of truth for code, documentation, tests, and version history.
@@ -53,10 +53,10 @@ A source-controlled teaching and interactive-experiment platform that connects q
 - State: NED position/velocity, scalar-first body-to-NED quaternion, FRD body rates, and four motor angular speeds (17 states).
 - Input: four normalized target rotor-speed commands; actuator lag and motor thrust/reaction torque are inside the RK4 prediction model.
 - Transcription: multiple shooting; all predicted state nodes and motor inputs are decision variables, with RK4 dynamics equality constraints between nodes.
-- Solver: SciPy SLSQP (SQP) baseline. The API checks dynamics residuals, velocity norm, tilt, body-rate and motor bounds. An iteration-boundary callback stops SLSQP after the configured soft deadline; any deadline overrun or infeasible result sets `control_authorized=false`, returns no motor command, and stops the current simulated step without applying an invalid control input.
-- Warm start accepts a shifted motor-command sequence. The deadline is best-effort because SLSQP cannot be interrupted inside an iteration; this is not a hard-real-time guarantee. Any timeout or failed feasibility check returns no motor command and stops the current simulated step without applying an invalid control input.
+- Solver: SciPy SLSQP (SQP) baseline. The API checks dynamics residuals, velocity norm, tilt, body-rate and motor bounds. An iteration-boundary callback stops SLSQP after the configured soft deadline; any deadline overrun or infeasible result sets `control_authorized=false` and returns no motor command for the current simulation step.
+- Warm start accepts a shifted motor-command sequence. The deadline is best-effort because SLSQP cannot be interrupted inside an iteration; it is a solver-behaviour teaching mechanism, not a hard-real-time guarantee. Any timeout or failed feasibility check stops the current simulated step without applying an invalid command.
 - `backend/scripts/benchmark_nmpc_slsqp.py` records static cold/warm initial-guess timing; its warm-start case repeats the same problem and is not closed-loop evidence. `backend/scripts/benchmark_nmpc_closed_loop.py` measures actual sample-by-sample SIL re-solves with state feedback, shifted warm starts, and per-cycle deadline/authorization records. Both scripts record control-period deadline misses; the closed-loop report also captures CPU/OS/Python/NumPy/SciPy environment metadata. The optional `--enforce-sample-deadline` mode sets the simulated soft deadline to the sample period so learners can observe deadline misses and the effect of horizon/solver settings. NMPC soft deadlines may be as low as 1 ms; SLSQP checks only at iteration boundaries and is not hard real-time. Benchmark environment metadata is for reproducibility, not target-hardware acceptance.
-- Closed-loop SIL re-solves at each sample using noisy measurements, then applies only the authorized first input to a plant with separately scaled physical parameters and an external disturbance. It reports actual/measured trajectories and aborts before applying an unauthorized input. SIL is an educational software simulation; hardware control and hardware-in-the-loop workflows are outside this project's scope.
+- Closed-loop SIL re-solves at each sample using noisy measurements, then applies only the authorized first input to a plant with separately scaled physical parameters and an external disturbance. It reports actual/measured trajectories and aborts before applying an unauthorized input. SIL is an educational software simulation; connecting it to physical controllers or actuators is outside this project's scope.
 
 ## Quadrotor physics conventions
 
