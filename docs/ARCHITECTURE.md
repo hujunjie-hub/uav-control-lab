@@ -104,3 +104,10 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Actual N/E/D position, measured-minus-actual position error, four motor-command channels, NMPC solver latency, dynamics residual, and decision-bound violation are overlaid on elapsed-time axes. Sessions with different sample periods retain their original sample timestamps; the comparison does not invent interpolated measurements.
 - The metric table compares final target error, mean and P95 solver latency, solver failures, maximum dynamics residual, and maximum decision-bound violation. Target coordinates and reached-target status remain visible so different goals are not mistaken for directly equivalent trials.
 - This is a comparison of recorded SIL runs, not a statistical validation report or evidence of real-flight performance.
+## Unified experiment registry
+
+- The /experiments route reads ARX identification runs and closed-loop SIL sessions from their existing browser-local stores; it does not duplicate or rewrite raw session records.
+- The registry supports type and excitation filters, shared text search, ARX CSV export, and full SIL JSON export.
+- Saving an ARX run or SIL session dispatches a same-tab registry event. Cross-tab changes are observed through the browser storage event.
+- A SIL record links directly to `/workspace?session=<id>`; the workspace loads that exact stored session and removes the query parameter after restoring the replay state.
+- The registry remains local-only. Cloud persistence and cross-device access require the separately provisioned Supabase schema and policies.
