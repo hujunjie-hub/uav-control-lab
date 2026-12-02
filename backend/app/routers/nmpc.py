@@ -112,6 +112,16 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
     target_attitude = np.radians(np.asarray(request.target_euler_deg, dtype=float))
     position_delta = target_position - initial_position
 
+    target_quaternion = _quaternion_from_euler(*target_attitude)
+    target_conjugate = target_quaternion.copy()
+    target_conjugate[1:] *= -1.0
+    quaternion_error_matrix = np.array([
+        [target_conjugate[0], -target_conjugate[1], -target_conjugate[2], -target_conjugate[3]],
+        [target_conjugate[1], target_conjugate[0], -target_conjugate[3], target_conjugate[2]],
+        [target_conjugate[2], target_conjugate[3], target_conjugate[0], -target_conjugate[1]],
+        [target_conjugate[3], -target_conjugate[2], target_conjugate[1], target_conjugate[0]],
+    ])
+
     def objective(decision: np.ndarray) -> float:
         states, controls = _unpack(decision, horizon)
         cost = 0.0
@@ -125,30 +135,68 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
                 * (6.0 * fraction * (1.0 - fraction) / (horizon * sample_time))
             )
             state = states[index]
-            attitude = np.radians(_euler_from_quaternion(state[6:10]))
             position_error = state[0:3] - reference_position
             velocity_error = state[3:6] - reference_velocity
-            attitude_error = attitude - target_attitude
+            quaternion_error = (quaternion_error_matrix @ state[6:10])[1:4]
             rates = state[10:13]
             control_error = controls[index] - hover_command
             control_delta = controls[index] - previous_control
             cost += request.q_position * float(position_error @ position_error)
             cost += request.q_velocity * float(velocity_error @ velocity_error)
-            cost += request.q_attitude * float(attitude_error @ attitude_error)
+            cost += request.q_attitude * float(quaternion_error @ quaternion_error)
             cost += request.q_body_rates * float(rates @ rates)
             cost += request.r_motor * float(control_error @ control_error)
             cost += request.r_motor_delta * float(control_delta @ control_delta)
             previous_control = controls[index]
         terminal = states[-1]
-        terminal_attitude = np.radians(_euler_from_quaternion(terminal[6:10]))
+        terminal_quaternion_error = (quaternion_error_matrix @ terminal[6:10])[1:4]
         terminal_position_error = terminal[0:3] - target_position
         terminal_velocity = terminal[3:6]
-        terminal_attitude_error = terminal_attitude - target_attitude
         cost += 10.0 * request.q_position * float(terminal_position_error @ terminal_position_error)
         cost += 5.0 * request.q_velocity * float(terminal_velocity @ terminal_velocity)
-        cost += 5.0 * request.q_attitude * float(terminal_attitude_error @ terminal_attitude_error)
+        cost += 5.0 * request.q_attitude * float(terminal_quaternion_error @ terminal_quaternion_error)
         return 100.0 * cost
 
+    def objective_jacobian(decision: np.ndarray) -> np.ndarray:
+        states, controls = _unpack(decision, horizon)
+        gradient = np.zeros_like(decision)
+        state_gradient = gradient[:horizon * STATE_DIMENSION].reshape(horizon, STATE_DIMENSION)
+        control_gradient = gradient[horizon * STATE_DIMENSION:].reshape(horizon, CONTROL_DIMENSION)
+        previous_control = np.full(4, hover_command, dtype=float)
+        for index in range(horizon):
+            fraction = (index + 1) / horizon
+            smooth_fraction = 3.0 * fraction**2 - 2.0 * fraction**3
+            reference_position = initial_position + smooth_fraction * position_delta
+            reference_velocity = (
+                position_delta
+                * (6.0 * fraction * (1.0 - fraction) / (horizon * sample_time))
+            )
+            state = states[index]
+            state_gradient[index, 0:3] = 2.0 * request.q_position * (state[0:3] - reference_position)
+            state_gradient[index, 3:6] = 2.0 * request.q_velocity * (state[3:6] - reference_velocity)
+            quaternion_error = quaternion_error_matrix @ state[6:10]
+            state_gradient[index, 6:10] = (
+                2.0 * request.q_attitude
+                * (quaternion_error_matrix.T @ np.array([0.0, *quaternion_error[1:4]]))
+            )
+            state_gradient[index, 10:13] = 2.0 * request.q_body_rates * state[10:13]
+            control_delta = controls[index] - previous_control
+            control_gradient[index] += 2.0 * request.r_motor * (controls[index] - hover_command)
+            control_gradient[index] += 2.0 * request.r_motor_delta * control_delta
+            if index > 0:
+                control_gradient[index - 1] -= 2.0 * request.r_motor_delta * control_delta
+            previous_control = controls[index]
+
+        terminal = states[-1]
+        terminal_error = quaternion_error_matrix @ terminal[6:10]
+        state_gradient[-1, 0:3] += 20.0 * request.q_position * (terminal[0:3] - target_position)
+        state_gradient[-1, 3:6] += 10.0 * request.q_velocity * terminal[3:6]
+        state_gradient[-1, 6:10] += (
+            10.0 * request.q_attitude
+            * (quaternion_error_matrix.T @ np.array([0.0, *terminal_error[1:4]]))
+        )
+        control_gradient *= CONTROL_VARIABLE_SCALE
+        return 100.0 * gradient
     def dynamics_constraints(decision: np.ndarray) -> np.ndarray:
         states, controls = _unpack(decision, horizon)
         residuals = np.empty((horizon, STATE_DIMENSION), dtype=float)
@@ -162,17 +210,32 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
     def state_constraints(decision: np.ndarray) -> np.ndarray:
         states, _ = _unpack(decision, horizon)
         margins = []
-        max_tilt_rad = math.radians(request.max_tilt_deg)
+        max_tilt_cosine = math.cos(math.radians(request.max_tilt_deg))
         for state in states:
             velocity = state[3:6]
             rates = state[10:13]
-            euler = np.radians(_euler_from_quaternion(state[6:10]))
+            body_z_down = 1.0 - 2.0 * (state[7] ** 2 + state[8] ** 2)
             margins.extend([
                 request.max_velocity_m_s**2 - float(velocity @ velocity),
-                max_tilt_rad**2 - float(euler[0] ** 2 + euler[1] ** 2),
+                body_z_down - max_tilt_cosine,
                 request.max_body_rate_rad_s**2 - float(rates @ rates),
             ])
         return np.asarray(margins, dtype=float)
+
+    def state_constraints_jacobian(decision: np.ndarray) -> np.ndarray:
+        states, _ = _unpack(decision, horizon)
+        jacobian = np.zeros(
+            (horizon * 3, horizon * STATE_DIMENSION + horizon * CONTROL_DIMENSION),
+            dtype=float,
+        )
+        for index, state in enumerate(states):
+            columns = slice(index * STATE_DIMENSION, (index + 1) * STATE_DIMENSION)
+            row = index * 3
+            jacobian[row, columns.start + 3:columns.start + 6] = -2.0 * state[3:6]
+            jacobian[row + 1, columns.start + 7] = -4.0 * state[7]
+            jacobian[row + 1, columns.start + 8] = -4.0 * state[8]
+            jacobian[row + 2, columns.start + 10:columns.start + 13] = -2.0 * state[10:13]
+        return jacobian
 
     def dynamics_jacobian(decision: np.ndarray) -> np.ndarray:
         states, controls = _unpack(decision, horizon)
@@ -243,13 +306,14 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         solution = minimize(
             objective,
             initial_decision,
+            jac=objective_jacobian,
             method="SLSQP",
             bounds=Bounds(lower_bounds, upper_bounds),
             constraints=[
                 {"type": "eq", "fun": dynamics_constraints, "jac": dynamics_jacobian},
-                {"type": "ineq", "fun": state_constraints},
+                {"type": "ineq", "fun": state_constraints, "jac": state_constraints_jacobian},
             ],
-            options={"maxiter": request.max_iterations, "ftol": 1e-8, "eps": 1e-5, "disp": False},
+            options={"maxiter": request.max_iterations, "ftol": 1e-7, "eps": 1e-5, "disp": False},
         )
     except (FloatingPointError, ValueError, OverflowError) as error:
         raise HTTPException(status_code=422, detail=f"NMPC numerical failure: {error}") from error
@@ -278,7 +342,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         _euler_from_quaternion(state[6:10]) for state in states
     ])
     predicted_velocity = states[:, 3:6]
-    predicted_tilt = np.hypot(predicted_euler[:, 0], predicted_euler[:, 1])
+    predicted_tilt = np.degrees(np.arccos(np.clip(1.0 - 2.0 * (states[:, 7] ** 2 + states[:, 8] ** 2), -1.0, 1.0)))
     max_predicted_velocity = float(np.max(np.linalg.norm(predicted_velocity, axis=1)))
     peak_tilt = float(np.max(predicted_tilt))
     active_constraints = []
