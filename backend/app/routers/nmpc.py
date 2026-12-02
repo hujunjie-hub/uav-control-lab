@@ -20,6 +20,7 @@ from app.schemas import (
 router = APIRouter(prefix="/nmpc", tags=["nonlinear-model-predictive-control"])
 STATE_DIMENSION = 17
 CONTROL_DIMENSION = 4
+CONTROL_VARIABLE_SCALE = 100.0
 
 
 def _initial_state(request: QuadrotorNMPCRequest, hover_speed: float) -> np.ndarray:
@@ -56,7 +57,7 @@ def _make_physics_request(request: QuadrotorNMPCRequest) -> QuadrotorSimulationR
 def _unpack(decision: np.ndarray, horizon: int) -> tuple[np.ndarray, np.ndarray]:
     state_end = horizon * STATE_DIMENSION
     states = decision[:state_end].reshape(horizon, STATE_DIMENSION)
-    controls = decision[state_end:].reshape(horizon, CONTROL_DIMENSION)
+    controls = decision[state_end:].reshape(horizon, CONTROL_DIMENSION) * CONTROL_VARIABLE_SCALE
     return states, controls
 
 
@@ -146,7 +147,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         cost += 10.0 * request.q_position * float(terminal_position_error @ terminal_position_error)
         cost += 5.0 * request.q_velocity * float(terminal_velocity @ terminal_velocity)
         cost += 5.0 * request.q_attitude * float(terminal_attitude_error @ terminal_attitude_error)
-        return cost
+        return 100.0 * cost
 
     def dynamics_constraints(decision: np.ndarray) -> np.ndarray:
         states, controls = _unpack(decision, horizon)
@@ -189,8 +190,8 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         horizon,
     )
     lower_bounds = np.concatenate((lower_state, np.zeros(horizon * CONTROL_DIMENSION)))
-    upper_bounds = np.concatenate((upper_state, np.ones(horizon * CONTROL_DIMENSION)))
-    initial_decision = np.concatenate((states_guess.ravel(), controls_guess.ravel()))
+    upper_bounds = np.concatenate((upper_state, np.full(horizon * CONTROL_DIMENSION, 1.0 / CONTROL_VARIABLE_SCALE)))
+    initial_decision = np.concatenate((states_guess.ravel(), (controls_guess / CONTROL_VARIABLE_SCALE).ravel()))
 
     try:
         solution = minimize(
@@ -202,7 +203,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
                 {"type": "eq", "fun": dynamics_constraints},
                 {"type": "ineq", "fun": state_constraints},
             ],
-            options={"maxiter": request.max_iterations, "ftol": 1e-4, "eps": 1e-5, "disp": False},
+            options={"maxiter": request.max_iterations, "ftol": 1e-8, "eps": 1e-5, "disp": False},
         )
     except (FloatingPointError, ValueError, OverflowError) as error:
         raise HTTPException(status_code=422, detail=f"NMPC numerical failure: {error}") from error
@@ -252,7 +253,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         solver_name="SciPy SLSQP (SQP) / RK4 multiple shooting",
         solver_time_ms=solver_time_ms,
         iterations=int(getattr(solution, "nit", 0)),
-        objective=float(solution.fun) if math.isfinite(float(solution.fun)) else None,
+        objective=float(solution.fun) / 100.0 if math.isfinite(float(solution.fun)) else None,
         warm_start_used=warm_start_used,
         dynamics_max_residual=dynamics_residual,
         max_predicted_velocity_m_s=max_predicted_velocity,
