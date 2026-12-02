@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 async function incrementSlider(page, selector, steps = 1) {
-  const slider = page.locator(selector);
+  const slider = page.locator(selector).first();
   await expect(slider).toBeVisible();
   const before = await slider.inputValue();
   await slider.focus();

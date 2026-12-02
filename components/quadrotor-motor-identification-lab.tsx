@@ -248,6 +248,55 @@ const chartBase: Partial<Layout> = {
   legend: { orientation: "h", y: -0.3, font: { size: 9 } },
 };
 
+function generateSyntheticDataset(config: Config): Dataset {
+  const random = createRandom(config.seed);
+  const commands: number[][] = [];
+  const levels = [0.35, 0.5, 0.65, 0.8, 0.95];
+  for (let index = 0; index < config.samples; index += 1) {
+    if (index % 4 === 0 || index === 0) {
+      commands.push(Array.from({ length: 4 }, () => levels[Math.floor(random.uniform() * levels.length)]));
+    } else {
+      commands.push([...commands[index - 1]]);
+    }
+  }
+
+  const alpha = Math.exp(-config.sampleTime / config.motorTimeConstant);
+  const initialHoverSpeed = Math.sqrt(1.5 * 9.80665 / (4 * config.thrustCoefficient));
+  const trueSpeeds: number[][] = [[0, 1, 2, 3].map(() => Math.min(config.maxMotorSpeed * 0.95, initialHoverSpeed))];
+  const processStd = config.processNoiseRatio * config.maxMotorSpeed;
+  const measurementStd = config.measurementNoiseRatio * config.maxMotorSpeed;
+  for (let index = 0; index < config.samples; index += 1) {
+    const next = [0, 1, 2, 3].map((motor) => {
+      const target = commands[index][motor] * config.maxMotorSpeed;
+      const propagated = alpha * trueSpeeds[index][motor] + (1 - alpha) * target;
+      return Math.max(0, Math.min(config.maxMotorSpeed * 1.05, propagated + processStd * random.normal()));
+    });
+    trueSpeeds.push(next);
+  }
+
+  const measuredSpeeds = trueSpeeds.map((sample) =>
+    sample.map((speed) => Math.max(0, Math.min(
+      config.maxMotorSpeed * 1.2,
+      speed + measurementStd * random.normal(),
+    ))),
+  );
+  const fullScaleThrust = 4 * config.thrustCoefficient * config.maxMotorSpeed ** 2;
+  const fullScaleYawTorque = 4 * config.torqueCoefficient * config.maxMotorSpeed ** 2;
+  const totalThrust = trueSpeeds.map((sample) =>
+    config.thrustCoefficient * sample.reduce((sum, speed) => sum + speed * speed, 0)
+    + config.measurementNoiseRatio * fullScaleThrust * random.normal(),
+  );
+  const yawTorque = trueSpeeds.map((sample) =>
+    -config.torqueCoefficient * sample.reduce(
+      (sum, speed, motor) => sum + ROTOR_SPIN_SIGNS[motor] * speed * speed,
+      0,
+    ) + config.measurementNoiseRatio * fullScaleYawTorque * random.normal(),
+  );
+
+  return { commands, motorSpeeds: measuredSpeeds, totalThrust, yawTorque };
+}
+
+
 export function QuadrotorMotorIdentificationLab() {
   const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
   const [dataset, setDataset] = useState<Dataset | null>(null);
@@ -308,55 +357,7 @@ export function QuadrotorMotorIdentificationLab() {
     setNotice("");
   }
 
-  function generateDataset(): Dataset {
-    const random = createRandom(config.seed);
-    const commands: number[][] = [];
-    const levels = [0.35, 0.5, 0.65, 0.8, 0.95];
-    for (let index = 0; index < config.samples; index += 1) {
-      if (index % 4 === 0 || index === 0) {
-        commands.push(Array.from({ length: 4 }, () => levels[Math.floor(random.uniform() * levels.length)]));
-      } else {
-        commands.push([...commands[index - 1]]);
-      }
-    }
-
-    const alpha = Math.exp(-config.sampleTime / config.motorTimeConstant);
-    const initialHoverSpeed = Math.sqrt(1.5 * 9.80665 / (4 * config.thrustCoefficient));
-    const trueSpeeds: number[][] = [[0, 1, 2, 3].map(() => Math.min(config.maxMotorSpeed * 0.95, initialHoverSpeed))];
-    const processStd = config.processNoiseRatio * config.maxMotorSpeed;
-    const measurementStd = config.measurementNoiseRatio * config.maxMotorSpeed;
-    for (let index = 0; index < config.samples; index += 1) {
-      const next = [0, 1, 2, 3].map((motor) => {
-        const target = commands[index][motor] * config.maxMotorSpeed;
-        const propagated = alpha * trueSpeeds[index][motor] + (1 - alpha) * target;
-        return Math.max(0, Math.min(config.maxMotorSpeed * 1.05, propagated + processStd * random.normal()));
-      });
-      trueSpeeds.push(next);
-    }
-
-    const measuredSpeeds = trueSpeeds.map((sample) =>
-      sample.map((speed) => Math.max(0, Math.min(
-        config.maxMotorSpeed * 1.2,
-        speed + measurementStd * random.normal(),
-      ))),
-    );
-    const fullScaleThrust = 4 * config.thrustCoefficient * config.maxMotorSpeed ** 2;
-    const fullScaleYawTorque = 4 * config.torqueCoefficient * config.maxMotorSpeed ** 2;
-    const totalThrust = trueSpeeds.map((sample) =>
-      config.thrustCoefficient * sample.reduce((sum, speed) => sum + speed * speed, 0)
-      + config.measurementNoiseRatio * fullScaleThrust * random.normal(),
-    );
-    const yawTorque = trueSpeeds.map((sample) =>
-      -config.torqueCoefficient * sample.reduce(
-        (sum, speed, motor) => sum + ROTOR_SPIN_SIGNS[motor] * speed * speed,
-        0,
-      ) + config.measurementNoiseRatio * fullScaleYawTorque * random.normal(),
-    );
-
-    return { commands, motorSpeeds: measuredSpeeds, totalThrust, yawTorque };
-  }
-
-  const generatedPreview = useMemo(() => generateDataset(), [config]);
+  const generatedPreview = useMemo(() => generateSyntheticDataset(config), [config]);
   const liveDataset = dataSource === "synthetic" ? (dataset ?? generatedPreview) : dataset;
 
   async function importBenchCsv(file: File) {
