@@ -186,3 +186,33 @@
 .quad-history-panel .history-empty svg{color:#78bdb1}
 .quad-history-panel .history-empty p{max-width:480px;line-height:1.7;margin:0}
 @media(max-width:700px){.quad-history-item{align-items:flex-start;flex-direction:column}.quad-history-actions{width:100%;justify-content:flex-end}}
+
+/* Four-motor physical parameter identification */
+.quadrotor-identification-workbench{margin-top:14px}
+.quad-id-model-note{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.quad-id-model-note>div{display:flex;flex-direction:column;gap:6px;background:#0f1b29;border:1px solid #293c50;border-radius:6px;padding:10px;min-width:0}
+.quad-id-model-note strong{font-size:9px;color:#b4dcd5}
+.quad-id-model-note span{font:9px/1.5 var(--mono);color:#91a7bb;overflow-wrap:anywhere}
+.quad-id-controls{grid-template-columns:1fr 1fr;align-items:start}
+.quad-id-controls .lab-controls{min-width:0}
+.quad-id-controls .result-panel{min-width:0}
+.quad-id-parameter-grid{grid-template-columns:1fr}
+.quad-id-parameter-grid>div{display:grid;grid-template-columns:1fr auto;column-gap:10px;align-items:center}
+.quad-id-parameter-grid>div span{grid-column:1/-1}
+.quad-id-parameter-grid>div b{font:12px var(--mono);overflow-wrap:anywhere}
+.quad-id-parameter-grid>div small{font-size:8px;color:#7e94a8}
+.quad-id-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.quad-id-metrics>div{display:flex;flex-direction:column;gap:6px;background:#0f1b29;border:1px solid #293c50;border-radius:6px;padding:10px;min-width:0}
+.quad-id-metrics span{font-size:8px;color:#8095a9}
+.quad-id-metrics b{font:9px/1.5 var(--mono);color:#c9d9e3;overflow-wrap:anywhere}
+.quad-id-actions{flex-wrap:wrap;justify-content:flex-start;gap:7px}
+.quad-id-actions .primary-button,.quad-id-actions .ghost-button{font-size:8px;padding:8px 9px}
+.quad-id-notice{color:#9bd5c8}
+.quad-id-chart-heading{margin-top:18px}
+.quad-id-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.quad-id-chart-grid .chart-card:first-child{grid-column:1/-1}
+.quad-id-residual-note{display:flex;align-items:flex-start;gap:9px;padding:12px;margin-top:12px;border:1px solid #34475c;border-radius:6px;background:#111e2d;color:#91a7bb;font-size:9px;line-height:1.7}
+.quad-id-residual-note svg{flex:none;color:#7dc6b8;margin-top:1px}
+@media(max-width:1000px){.quad-id-model-note{grid-template-columns:1fr 1fr}.quad-id-controls{grid-template-columns:1fr}}
+@media(max-width:700px){.quad-id-chart-grid{grid-template-columns:1fr}.quad-id-chart-grid .chart-card:first-child{grid-column:auto}}
+@media(max-width:520px){.quad-id-model-note,.quad-id-metrics{grid-template-columns:1fr}.quad-id-parameter-grid>div{grid-template-columns:1fr}.quad-id-parameter-grid>div span{grid-column:auto}}
