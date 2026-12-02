@@ -52,7 +52,7 @@ export default function MpcPage() {
         <MathBlock label="代入预测模型后得到关于控制序列的 QP" formula={String.raw`\begin{aligned}\min_{\mathbf{U}}\quad&\frac{1}{2}\mathbf{U}^{T}H\mathbf{U}+\mathbf{q}^{T}\mathbf{U}\\\text{s.t.}\quad&G\mathbf{U}\leq\mathbf{h}\end{aligned}`} note="把 X=𝒜xk+ℬU 代入二次代价函数，并将状态/输入边界改写成关于 U 的约束，就得到 QP。H、q、G、h 由 Ad、Bd、Q/R/P、参考轨迹和约束边界共同决定；这一步把 MPC 和前面的 QP 标准形式真正连接起来。" />
         <div className="two-col-grid">
           <div><MathBlock label="有限时域目标函数" formula={String.raw`J=\sum_{i=0}^{N-1}\left(\|x_{k+i}-r_{k+i}\|_Q^2+\|u_{k+i}\|_R^2\right)+\|x_{k+N}-r_{k+N}\|_P^2`} note="Q：状态误差权重；R：控制输入权重；P：终端权重；N：预测步长；r：参考状态或轨迹。权重表达性能偏好，不是概率。" /></div>
-          <div><MathBlock label="状态、输入与动力学约束" formula={String.raw`x_{k+i}\in\mathcal{X},\quad u_{k+i}\in\mathcal{U},\quad x_{k+i+1}=A_dx_{k+i}+B_du_{k+i}`} note="硬约束不能违反；软约束通过松弛变量允许有限违反并在代价函数中惩罚。不可行时应诊断冲突来源，而不是盲目增加求解器迭代次数。" /></div>
+          <div><MathBlock label="状态、输入与动力学约束" formula={String.raw`x_{k+i}\in\mathcal{X},\quad u_{k+i}\in\mathcal{U},\quad x_{k+i+1}=A_dx_{k+i}+B_du_{k+i}`} note="𝒳：允许的状态集合；𝒰：允许的输入集合；Ad、Bd：离散状态与输入矩阵。硬约束不能违反；软约束通过松弛变量允许有限违反并在代价函数中惩罚。不可行时应诊断冲突来源，而不是盲目增加求解器迭代次数。" /></div>
         </div>
         <div className="flow-strip">
           {flow.map((item, index) => <div className="flow-step" key={item}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item}</strong>{index < flow.length - 1 && <b>→</b>}</div>)}
