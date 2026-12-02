@@ -40,6 +40,7 @@ function transition(state: number, control: number, drag: number) {
 }
 
 function residuals(decision: number[], config: Config) {
+  const [x1, x2, u0, u1] = decision;
   return [
     x1 - transition(X0, u0, config.drag),
     x2 - transition(x1, u1, config.drag),
@@ -282,7 +283,6 @@ export function NmpcSqpWorkbench() {
   const [decision, setDecision] = useState<number[]>(() => initialDecision(INITIAL_CONFIG));
   const [iteration, setIteration] = useState(0);
   const analysis = useMemo(() => analyseIteration(decision, config), [decision, config]);
-  const [x1, x2, u0, u1] = decision;
   const variables = ["x₁", "x₂", "u₀", "u₁"];
   const warmStart = [0.58, 0.61, 0.64, 0.67, 0.70];
   const shiftedWarmStart = warmStart.slice(1).concat(warmStart[warmStart.length - 1]);
