@@ -81,6 +81,51 @@ type IdentificationResult = {
   message: string;
 };
 
+
+type ValidationMetric = {
+  rmse: number;
+  mae: number;
+  mean_error: number;
+  r2: number;
+  samples: number;
+};
+
+type ValidationResponse = {
+  status: string;
+  reference_run_id: string;
+  max_parameter_drift_percent: number;
+  results: {
+    run_id: string;
+    condition: {
+      label: string;
+      battery_voltage_v: number | null;
+      motor_temperature_c: number | null;
+      payload_mass_kg: number | null;
+      propeller_id: string | null;
+    };
+    estimator: "ols" | "iv";
+    assessment: "parameter_drift_within_limit" | "parameter_drift_exceeds_limit" | "parameter_estimate_unavailable";
+    reference_prediction_metrics: {
+      motor_speed: ValidationMetric;
+      thrust: ValidationMetric;
+      yaw_torque: ValidationMetric;
+    };
+    estimated_parameters: {
+      thrust_coefficient_n_per_rad_s2: number;
+      torque_coefficient_nm_per_rad_s2: number;
+      motor_time_constant_s: number;
+    } | null;
+    parameter_drift_percent: {
+      thrust_coefficient_percent: number;
+      torque_coefficient_percent: number;
+      motor_time_constant_percent: number;
+    } | null;
+    warnings: string[];
+    estimation_error: string | null;
+  }[];
+  message: string;
+};
+
 const DEFAULT_CONFIG: Config = {
   samples: 400,
   sampleTime: 0.01,
@@ -210,6 +255,21 @@ export function QuadrotorMotorIdentificationLab() {
   const [notice, setNotice] = useState("");
   const [dataSource, setDataSource] = useState<"synthetic" | "csv">("synthetic");
   const [estimator, setEstimator] = useState<"ols" | "iv">("ols");
+  const [calibrationRunId, setCalibrationRunId] = useState(() => "CAL-" + Date.now());
+  const [validationRunId, setValidationRunId] = useState(() => "HOLDOUT-" + Date.now());
+  const [validationDataset, setValidationDataset] = useState<Dataset | null>(null);
+  const [validationSampleTime, setValidationSampleTime] = useState(DEFAULT_CONFIG.sampleTime);
+  const [validationMaxMotorSpeed, setValidationMaxMotorSpeed] = useState(DEFAULT_CONFIG.maxMotorSpeed);
+  const [validationFileName, setValidationFileName] = useState("");
+  const [validationConditionLabel, setValidationConditionLabel] = useState("独立台架批次");
+  const [validationBatteryVoltage, setValidationBatteryVoltage] = useState(16.0);
+  const [validationMotorTemperature, setValidationMotorTemperature] = useState(25.0);
+  const [validationPayloadMass, setValidationPayloadMass] = useState(0.0);
+  const [validationPropellerId, setValidationPropellerId] = useState("当前桨叶");
+  const [maxParameterDriftPercent, setMaxParameterDriftPercent] = useState(10);
+  const [validationBusy, setValidationBusy] = useState(false);
+  const [validationError, setValidationError] = useState("");
+  const [validationResult, setValidationResult] = useState<ValidationResponse | null>(null);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
@@ -291,11 +351,88 @@ export function QuadrotorMotorIdentificationLab() {
     }
   }
 
+
+  async function importValidationCsv(file: File) {
+    setValidationError("");
+    setValidationResult(null);
+    try {
+      const parsed = parseBenchCsv(await file.text(), validationMaxMotorSpeed);
+      setValidationDataset(parsed.dataset);
+      setValidationSampleTime(parsed.sampleTime);
+      setValidationFileName(file.name);
+      setNotice("已载入独立验证数据 " + file.name + "，共 " + parsed.dataset.commands.length + " 个控制间隔。该文件不会参与参考参数拟合。");
+    } catch (cause) {
+      setValidationError(cause instanceof Error ? cause.message : "独立验证 CSV 读取失败。");
+    }
+  }
+
+  async function runIndependentValidation() {
+    if (!result || !validationDataset) {
+      setValidationError("请先完成参考模型辨识，并导入另一批独立台架 CSV 数据。");
+      return;
+    }
+    if (validationRunId.trim() === calibrationRunId.trim()) {
+      setValidationError("验证批次 ID 必须与参考校准批次 ID 不同。");
+      return;
+    }
+    setValidationBusy(true);
+    setValidationError("");
+    setValidationResult(null);
+    try {
+      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+      const response = await fetch(base + "/identification/quadrotor-motors/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reference_run_id: calibrationRunId,
+          reference_parameters: {
+            thrust_coefficient_n_per_rad_s2: result.thrust_coefficient_n_per_rad_s2,
+            torque_coefficient_nm_per_rad_s2: result.torque_coefficient_nm_per_rad_s2,
+            motor_time_constant_s: result.motor_time_constant_s,
+            thrust_sensor_bias_n: result.thrust_sensor_bias_n,
+            yaw_torque_sensor_bias_nm: result.yaw_torque_sensor_bias_nm,
+          },
+          max_parameter_drift_percent: maxParameterDriftPercent,
+          datasets: [{
+            run_id: validationRunId.trim(),
+            condition: {
+              label: validationConditionLabel,
+              battery_voltage_v: validationBatteryVoltage,
+              motor_temperature_c: validationMotorTemperature,
+              payload_mass_kg: validationPayloadMass,
+              propeller_id: validationPropellerId,
+            },
+            data: {
+              estimator,
+              sample_time_s: validationSampleTime,
+              max_motor_speed_rad_s: validationMaxMotorSpeed,
+              motor_commands: validationDataset.commands,
+              motor_speeds_rad_s: validationDataset.motorSpeeds,
+              total_thrust_n: validationDataset.totalThrust,
+              yaw_torque_nm: validationDataset.yawTorque,
+            },
+          }],
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof body?.detail === "string" ? body.detail : "独立验证 API 返回 " + response.status);
+      }
+      setValidationResult(body as ValidationResponse);
+    } catch (cause) {
+      setValidationError(cause instanceof Error ? cause.message : "独立模型验证失败。");
+    } finally {
+      setValidationBusy(false);
+    }
+  }
+
   async function runIdentification() {
     setBusy(true);
     setError("");
     setNotice("");
     setResult(null);
+    setValidationResult(null);
+    setValidationError("");
     try {
       const generated = dataset ?? generateDataset();
       const source = dataset ? dataSource : "synthetic";
@@ -320,6 +457,8 @@ export function QuadrotorMotorIdentificationLab() {
       setDataset(generated);
       setDataSource(source);
       setResult(body as IdentificationResult);
+      setCalibrationRunId("CAL-" + Date.now());
+      setValidationRunId("HOLDOUT-" + Date.now());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "四旋翼参数辨识失败");
     } finally {
@@ -335,13 +474,27 @@ export function QuadrotorMotorIdentificationLab() {
     setResult(null);
     setError("");
     setNotice("");
+    setCalibrationRunId("CAL-" + Date.now());
+    setValidationRunId("HOLDOUT-" + Date.now());
+    setValidationDataset(null);
+    setValidationFileName("");
+    setValidationResult(null);
+    setValidationError("");
+    setValidationSampleTime(DEFAULT_CONFIG.sampleTime);
+    setValidationMaxMotorSpeed(DEFAULT_CONFIG.maxMotorSpeed);
+    setValidationConditionLabel("独立台架批次");
+    setValidationBatteryVoltage(16.0);
+    setValidationMotorTemperature(25.0);
+    setValidationPayloadMass(0.0);
+    setValidationPropellerId("当前桨叶");
+    setMaxParameterDriftPercent(10);
   }
 
   function saveParametersForPhysicsModel() {
     if (!result) return;
     const snapshot = {
       schemaVersion: 1,
-      id: "QID-" + Date.now(),
+      id: calibrationRunId,
       createdAt: new Date().toISOString(),
       source: dataSource === "synthetic" ? "synthetic-four-motor-identification" : "csv-bench-identification",
       dataSource,
@@ -560,6 +713,64 @@ export function QuadrotorMotorIdentificationLab() {
           )}
         </div>
       </div>
+
+      {result && (
+        <section className="quad-id-validation-panel">
+          <div className="workbench-section-heading">
+            <div><div className="eyebrow">INDEPENDENT HOLDOUT / MODEL DRIFT</div><h3>独立数据集验证与工况漂移</h3></div>
+            <span className="tiny-tag">冻结参考模型</span>
+          </div>
+          <p className="small-hint">参考批次 {calibrationRunId} 的参数保持冻结。请导入另一轮独立采集的 CSV；验证数据只用于计算预测误差，并单独重估参数以观察电压、温度、载荷和桨叶变化造成的漂移，不会回写参考模型。</p>
+          <div className="quad-id-validation-grid">
+            <div className="lab-field">
+              <label htmlFor="quad-id-validation-file" className="ghost-button quad-id-upload-button"><Upload size={13} />导入独立验证 CSV</label>
+              <input id="quad-id-validation-file" type="file" accept=".csv,text/csv" className="quad-id-file-input" disabled={validationBusy} onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                if (file) void importValidationCsv(file);
+                event.currentTarget.value = "";
+              }} />
+              <span className="small-hint">{validationFileName || "必须使用不同采集批次，不能重复使用校准数据"}</span>
+            </div>
+            <div className="lab-field"><label htmlFor="quad-id-validation-run">验证批次 ID</label><input id="quad-id-validation-run" className="field-number" value={validationRunId} onChange={(event) => setValidationRunId(event.target.value)} /></div>
+            <div className="lab-field"><label htmlFor="quad-id-validation-label">工况名称</label><input id="quad-id-validation-label" className="field-number" value={validationConditionLabel} onChange={(event) => setValidationConditionLabel(event.target.value)} /></div>
+            <div className="lab-field"><label htmlFor="quad-id-validation-maxrpm">该工况最大转速 Ωmax (rad/s)</label><input id="quad-id-validation-maxrpm" className="field-number" type="number" min={101} max={3000} value={validationMaxMotorSpeed} onChange={(event) => setValidationMaxMotorSpeed(Math.min(3000, Math.max(101, Number(event.target.value) || 900)))} /></div>
+            <div className="lab-field"><label htmlFor="quad-id-validation-voltage">电池电压 (V)</label><input id="quad-id-validation-voltage" className="field-number" type="number" min={0.1} max={100} step={0.1} value={validationBatteryVoltage} onChange={(event) => setValidationBatteryVoltage(Number(event.target.value) || 0.1)} /></div>
+            <div className="lab-field"><label htmlFor="quad-id-validation-temp">电机温度 (°C)</label><input id="quad-id-validation-temp" className="field-number" type="number" min={-50} max={200} step={1} value={validationMotorTemperature} onChange={(event) => setValidationMotorTemperature(Number(event.target.value) || 0)} /></div>
+            <div className="lab-field"><label htmlFor="quad-id-validation-payload">载荷质量 (kg)</label><input id="quad-id-validation-payload" className="field-number" type="number" min={0} max={100} step={0.1} value={validationPayloadMass} onChange={(event) => setValidationPayloadMass(Math.max(0, Number(event.target.value) || 0))} /></div>
+            <div className="lab-field"><label htmlFor="quad-id-validation-prop">桨叶型号 / ID</label><input id="quad-id-validation-prop" className="field-number" value={validationPropellerId} onChange={(event) => setValidationPropellerId(event.target.value)} /></div>
+            <div className="lab-field"><label htmlFor="quad-id-validation-drift">参数漂移筛查阈值 (%)</label><input id="quad-id-validation-drift" className="field-number" type="number" min={0.1} max={100} step={0.5} value={maxParameterDriftPercent} onChange={(event) => setMaxParameterDriftPercent(Math.min(100, Math.max(0.1, Number(event.target.value) || 10)))} /></div>
+          </div>
+          <div className="button-row">
+            <button className="primary-button" onClick={runIndependentValidation} disabled={validationBusy || busy || !validationDataset}><Activity size={14} />{validationBusy ? "验证与漂移分析中…" : "运行独立模型验证"}</button>
+            <span className="small-hint">{validationDataset ? validationDataset.commands.length + " 个独立控制间隔 · Ts " + validationSampleTime.toFixed(4) + " s" : "尚未导入验证数据"}</span>
+          </div>
+          {validationError && <div className="error-message">{validationError}</div>}
+          {validationResult && validationResult.results.map((item) => (
+            <div className="quad-id-validation-result" key={item.run_id}>
+              <div className="quad-id-validation-heading">
+                <strong>{item.condition.label} · {item.run_id}</strong>
+                <span className={item.assessment === "parameter_drift_exceeds_limit" ? "state-muted" : "state-current"}>
+                  {item.assessment === "parameter_drift_exceeds_limit" ? "检测到参数漂移" : item.assessment === "parameter_estimate_unavailable" ? "参数重估不可用" : "参数漂移在筛查阈值内"}
+                </span>
+              </div>
+              <div className="quad-id-validation-metrics">
+                <div><span>电机转速 RMSE</span><b>{item.reference_prediction_metrics.motor_speed.rmse.toFixed(3)} rad/s</b></div>
+                <div><span>推力 RMSE</span><b>{item.reference_prediction_metrics.thrust.rmse.toFixed(4)} N</b></div>
+                <div><span>偏航扭矩 RMSE</span><b>{item.reference_prediction_metrics.yaw_torque.rmse.toExponential(3)} N·m</b></div>
+              </div>
+              {item.parameter_drift_percent && (
+                <div className="quad-id-validation-drift">
+                  <span>kf 漂移 <b>{item.parameter_drift_percent.thrust_coefficient_percent >= 0 ? "+" : ""}{item.parameter_drift_percent.thrust_coefficient_percent.toFixed(2)}%</b></span>
+                  <span>km 漂移 <b>{item.parameter_drift_percent.torque_coefficient_percent >= 0 ? "+" : ""}{item.parameter_drift_percent.torque_coefficient_percent.toFixed(2)}%</b></span>
+                  <span>τm 漂移 <b>{item.parameter_drift_percent.motor_time_constant_percent >= 0 ? "+" : ""}{item.parameter_drift_percent.motor_time_constant_percent.toFixed(2)}%</b></span>
+                </div>
+              )}
+              {item.warnings.map((warning) => <p className="small-hint quad-id-warning" key={warning}>{warning}</p>)}
+            </div>
+          ))}
+          <p className="small-hint">RMSE 是冻结参考模型在独立数据上的预测误差；参数漂移是该工况重新辨识值相对参考参数的变化。10% 等阈值只用于工程筛查，不能单独证明模型有效或可飞。</p>
+        </section>
+      )}
 
       {dataset && result && (
         <>
