@@ -54,3 +54,32 @@ class ZOHResponse(BaseModel):
     Ad: list[list[float]]
     Bd: list[list[float]]
     sample_time: float
+
+
+class LinearMPCRequest(BaseModel):
+    initial_position: float
+    initial_velocity: float
+    target_position: float
+    sample_time: float = Field(gt=0, le=0.2)
+    horizon: int = Field(ge=5, le=80)
+    q_position: float = Field(gt=0, le=10000)
+    q_velocity: float = Field(ge=0, le=10000)
+    r_acceleration: float = Field(gt=0, le=10000)
+    max_acceleration: float = Field(gt=0, le=20)
+    max_velocity: float = Field(gt=0, le=100)
+    time_limit: float = Field(default=0.05, gt=0, le=1.0)
+    max_iterations: int = Field(default=4000, ge=100, le=20000)
+
+
+class LinearMPCResponse(BaseModel):
+    status: str
+    feasible: bool
+    solver_time_ms: float
+    iterations: int
+    objective: float | None
+    first_control: float | None
+    control_sequence: list[float]
+    predicted_states: list[list[float]]
+    max_predicted_velocity: float
+    active_constraints: list[str]
+    message: str
