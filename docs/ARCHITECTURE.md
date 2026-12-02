@@ -19,7 +19,7 @@ A source-controlled teaching and interactive-experiment platform that connects q
 3. Keep raw data immutable; preprocessing creates a new derived dataset.
 4. Experiments must be reproducible from configuration plus dataset/model version.
 5. MPC solver output must expose status, feasibility, runtime, active constraints, and the reason a simulated step is accepted or stopped.
-6. Host/SIL outputs are teaching and numerical-simulation evidence only; this platform does not implement hardware deployment, HIL, or real-flight validation.
+6. Host/SIL outputs are teaching and numerical-simulation evidence only; this platform does not implement hardware deployment or hardware-in-the-loop workflows.
 7. Solver timing is for algorithm comparison and illustrating computational trade-offs, not a target-hardware real-time guarantee.
 8. Keep secrets out of source control; browser code may only receive public/publishable keys.
 
@@ -46,7 +46,7 @@ A source-controlled teaching and interactive-experiment platform that connects q
 - Independent validation keeps the reference calibration run ID separate from every holdout run ID. The frozen model is scored before each holdout is separately re-estimated; voltage, motor temperature, payload, propeller ID, and notes are recorded per condition. The drift percentage is a screening metric, not an automatic model update.
 - The identification workbench accumulates the latest 40 holdout summaries in browser local storage. Raw validation CSV files are not persisted by this history; users retain their source files separately. History can be explicitly cleared.
 - CSV column names, units, sample timing, rotor signs, and collection requirements are specified in [QUADROTOR_BENCH_CSV.md](QUADROTOR_BENCH_CSV.md).
-- Identified parameters are stored in browser-local storage and must be explicitly loaded into the physics simulator. CSV-derived parameters remain marked as requiring independent validation; synthetic truth must never be presented as a real-flight estimate.
+- Identified parameters are stored in browser-local storage and must be explicitly loaded into the physics simulator. CSV-derived parameters remain marked as requiring independent validation; synthetic truth must never be presented as a measured estimate.
 
 ## Quadrotor NMPC
 
@@ -56,7 +56,7 @@ A source-controlled teaching and interactive-experiment platform that connects q
 - Solver: SciPy SLSQP (SQP) baseline. The API checks dynamics residuals, velocity norm, tilt, body-rate and motor bounds. An iteration-boundary callback stops SLSQP after the configured soft deadline; any deadline overrun or infeasible result sets `control_authorized=false` and returns no motor command for the current simulation step.
 - Warm start accepts a shifted motor-command sequence. The deadline is best-effort because SLSQP cannot be interrupted inside an iteration; it is a solver-behaviour teaching mechanism, not a hard-real-time guarantee. Any timeout or failed feasibility check stops the current simulated step without applying an invalid command.
 - `backend/scripts/benchmark_nmpc_slsqp.py` records static cold/warm initial-guess timing; its warm-start case repeats the same problem and is not closed-loop evidence. `backend/scripts/benchmark_nmpc_closed_loop.py` measures actual sample-by-sample SIL re-solves with state feedback, shifted warm starts, and per-cycle deadline/authorization records. Both scripts record control-period deadline misses; the closed-loop report also captures CPU/OS/Python/NumPy/SciPy environment metadata. The optional `--enforce-sample-deadline` mode sets the simulated soft deadline to the sample period so learners can observe deadline misses and the effect of horizon/solver settings. NMPC soft deadlines may be as low as 1 ms; SLSQP checks only at iteration boundaries and is not hard real-time. Benchmark environment metadata is for reproducibility, not target-hardware acceptance.
-- Closed-loop SIL re-solves at each sample using noisy measurements, then applies only the authorized first input to a plant with separately scaled physical parameters and an external disturbance. It reports actual/measured trajectories and aborts before applying an unauthorized input. SIL is an educational software simulation; hardware control and HIL are outside this project's scope.
+- Closed-loop SIL re-solves at each sample using noisy measurements, then applies only the authorized first input to a plant with separately scaled physical parameters and an external disturbance. It reports actual/measured trajectories and aborts before applying an unauthorized input. SIL is an educational software simulation; connecting it to physical controllers or actuators is outside this project's scope.
 
 ## Quadrotor physics conventions
 
@@ -64,7 +64,7 @@ A source-controlled teaching and interactive-experiment platform that connects q
 - Attitude: body-to-NED unit quaternion internally; ZYX Euler angles are display outputs only.
 - Motor order: front-right, rear-right, rear-left, front-left; commands are normalized target rotor-speed ratios, not PWM.
 - Model scope: rigid body, quadratic thrust/drag, first-order motor speed, linear translational drag, and angular damping. Rotor gyroscopic effects, ground effect, blade flapping, collision, and propeller aerodynamic coupling are not modeled.
-- The simulator supports a timed motor-command step and a constant external force in NED; it is a learning/SIL foundation and is not validated for real flight.
+- The simulator supports a timed motor-command step and a constant external force in NED; it is a learning/SIL foundation and is not a deployable flight-control model.
 
 ## Planned data entities
 
@@ -87,4 +87,4 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Every cycle re-solves NMPC from noisy measured state, checks control authorization, applies only an authorized first motor command, and shifts the remaining sequence as a warm start. A failed or timed-out solve records a sample but does not apply a command.
 - Session records preserve source model/version, exact controller and plant parameters, noise seed, constraints, weights, sample time, horizon, per-cycle actual/measured states, motor commands, solver diagnostics, and final tracking error.
 - Browser-local session history supports replay and CSV/JSON export. It is not cloud-synchronized.
-- SIL shares the current RK4 model implementation between controller and plant with parameter mismatch; it is not independent model validation, HIL, or real-flight evidence.
+- SIL shares the current RK4 model implementation between controller and plant with parameter mismatch; it is not independent validation of the model structure or of physical flight performance.
