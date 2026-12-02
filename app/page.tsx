@@ -27,7 +27,7 @@ export default function DashboardPage() {
       <PageHeading
         eyebrow="UAV CONTROL / KNOWLEDGE & INTERACTIVE LEARNING"
         title="无人机控制知识体系与交互实验平台"
-        description="沿着系统描述 → 物理建模 → 系统辨识 → 离散化 → 约束优化 → MPC/NMPC → 闭环仿真逐层学习。每个主题都要把概念、公式、推导、数值案例和实验连接起来。"
+        description="沿着数学工具 → 系统描述 → 物理建模 → 动态响应 → 系统辨识 → 离散化 → 约束优化 → MPC/NMPC → 闭环仿真逐层学习。每个主题都要把概念、公式、推导、数值案例和实验连接起来。"
         action={<span className="build-status"><span className="status-dot" /> 教学与仿真模式</span>}
       />
       <div className="metric-grid">
