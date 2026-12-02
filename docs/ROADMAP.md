@@ -22,7 +22,8 @@
 - Physical propulsion identification: estimate `kf`, `km`, and `τm` from four-motor transient, RPM, thrust-stand, and torque-stand data; return uncertainty and residual diagnostics.
 - Import synchronized bench CSV records using a documented column contract; export the same measured data and fit results for reproducibility.
 - Store the latest identified propulsion parameters locally and explicitly load them into the six-degree-of-freedom simulator; synthetic and CSV-derived parameters remain clearly distinguished.
-- Next increments: Chirp, spectral analysis, validation split, WLS/RLS, state-space estimation, inertia/drag identification, and instrumental-variable or errors-in-variables methods for noisy RPM.
+- OLS and command-instrumented 2SLS/IV for noisy RPM; IV motor-lag estimation, first-stage F diagnostics, OLS/IV comparison, and high-RPM-noise regression tests.
+- Remaining: Chirp, spectral analysis, independent validation split, WLS/RLS, state-space estimation, inertia/drag identification, and a fuller errors-in-variables / joint maximum-likelihood model.
 
 ## Phase 2 — Interactive discretization laboratory (implemented)
 - Editable continuous-time A/B matrices and sample time.
@@ -37,7 +38,7 @@
 - Execute-first-control interaction that advances one sample and resolves the remaining horizon.
 - Six-degree-of-freedom quadrotor NMPC with RK4 multiple shooting, SLSQP/SQP, state/input constraints, feasibility diagnostics, and shifted warm start; SIL predicted-state stepping.
 - Prediction horizon vs control horizon, first-input execution, and receding-horizon comparison.
-- Constraint activity, infeasibility explanation, bounded solve time, and safe fallback behavior.
+- Constraint activity, infeasibility explanation, iteration-boundary soft deadline, explicit `control_authorized` contract, and no-command handoff to the existing flight-controller failsafe on timeout/infeasibility.
 
 ## Phase 4 — Models, experiments, and learning records
 - Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
