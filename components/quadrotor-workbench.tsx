@@ -1,0 +1,305 @@
+"use client";
+
+import { useState } from "react";
+import { Play, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { MathBlock } from "@/components/math-block";
+import { QuadrotorCharts, type QuadrotorSample } from "@/components/quadrotor-charts";
+
+type Config = {
+  mass: number;
+  armLength: number;
+  inertiaX: number;
+  inertiaY: number;
+  inertiaZ: number;
+  thrustCoefficient: number;
+  torqueCoefficient: number;
+  maxMotorSpeed: number;
+  motorTimeConstant: number;
+  linearDrag: number;
+  angularDamping: number;
+  sampleTime: number;
+  duration: number;
+  initialRoll: number;
+  initialPitch: number;
+  initialYaw: number;
+  motorCommands: number[];
+};
+
+type SimulationResponse = {
+  status: string;
+  integration_method: string;
+  coordinate_convention: string;
+  integration_steps: number;
+  duration_s: number;
+  sample_time_s: number;
+  hover_motor_command: number;
+  hover_feasible: boolean;
+  thrust_to_weight_ratio: number;
+  peak_speed_m_s: number;
+  peak_tilt_deg: number;
+  final_position_ned_m: number[];
+  final_velocity_ned_m_s: number[];
+  final_attitude_euler_deg: number[];
+  final_body_rates_rad_s: number[];
+  trace: QuadrotorSample[];
+  assumptions: string[];
+  message: string;
+};
+
+function RangeControl({
+  id, label, value, min, max, step, format, onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  format: (value: number) => string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="lab-field">
+      <div className="control-row"><label htmlFor={id}>{label}</label><strong>{format(value)}</strong></div>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+    </div>
+  );
+}
+
+const DEFAULT_CONFIG: Config = {
+  mass: 1.5,
+  armLength: 0.23,
+  inertiaX: 0.029,
+  inertiaY: 0.029,
+  inertiaZ: 0.055,
+  thrustCoefficient: 8.5e-6,
+  torqueCoefficient: 1.6e-7,
+  maxMotorSpeed: 900,
+  motorTimeConstant: 0.04,
+  linearDrag: 0.12,
+  angularDamping: 0.002,
+  sampleTime: 0.01,
+  duration: 4,
+  initialRoll: 0,
+  initialPitch: 0,
+  initialYaw: 0,
+  motorCommands: [0.731, 0.731, 0.731, 0.731],
+};
+
+const MOTOR_LABELS = ["M1 前右", "M2 后右", "M3 后左", "M4 前左"];
+
+export function QuadrotorWorkbench() {
+  const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
+  const [result, setResult] = useState<SimulationResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const requiredHoverCommand = Math.sqrt(
+    config.mass * 9.80665 / (4 * config.thrustCoefficient),
+  ) / config.maxMotorSpeed;
+  const hoverCommand = Math.min(1, Math.max(0, requiredHoverCommand));
+
+  function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
+    setConfig((previous) => ({ ...previous, [key]: value }));
+    setResult(null);
+    setError("");
+  }
+
+  function updateMotor(index: number, value: number) {
+    setConfig((previous) => ({
+      ...previous,
+      motorCommands: previous.motorCommands.map((command, motorIndex) => motorIndex === index ? value : command),
+    }));
+    setResult(null);
+    setError("");
+  }
+
+  function setHover() {
+    updateConfig("motorCommands", [hoverCommand, hoverCommand, hoverCommand, hoverCommand]);
+  }
+
+  function applyRollDifferential() {
+    const delta = 0.05;
+    updateConfig("motorCommands", [
+      Math.min(1, hoverCommand + delta),
+      Math.min(1, hoverCommand + delta),
+      Math.max(0, hoverCommand - delta),
+      Math.max(0, hoverCommand - delta),
+    ]);
+  }
+
+  async function runSimulation() {
+    setBusy(true);
+    setError("");
+    setResult(null);
+    try {
+      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+      const response = await fetch(`${base}/quadrotor/simulate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mass_kg: config.mass,
+          arm_length_m: config.armLength,
+          inertia_kg_m2: [config.inertiaX, config.inertiaY, config.inertiaZ],
+          thrust_coefficient_n_per_rad_s2: config.thrustCoefficient,
+          torque_coefficient_nm_per_rad_s2: config.torqueCoefficient,
+          max_motor_speed_rad_s: config.maxMotorSpeed,
+          motor_time_constant_s: config.motorTimeConstant,
+          linear_drag_n_s_per_m: config.linearDrag,
+          angular_damping_nm_s_per_rad: config.angularDamping,
+          sample_time_s: config.sampleTime,
+          duration_s: config.duration,
+          motor_commands: config.motorCommands,
+          initial_euler_deg: [config.initialRoll, config.initialPitch, config.initialYaw],
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof body?.detail === "string" ? body.detail : `仿真 API 返回 ${response.status}`);
+      }
+      const simulation = body as SimulationResponse;
+      setResult(simulation);
+      if (simulation.status !== "completed") setError(simulation.message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "四旋翼仿真失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function reset() {
+    setConfig(DEFAULT_CONFIG);
+    setResult(null);
+    setError("");
+  }
+
+  return (
+    <section className="panel quadrotor-workbench">
+      <div className="panel-heading">
+        <div><div className="eyebrow">NONLINEAR FLIGHT DYNAMICS / RK4</div><h2>四旋翼六自由度物理模型</h2></div>
+        <span className="tiny-tag">Rigid body · 4 motors · 17 states</span>
+      </div>
+      <p className="panel-intro">改变机体质量、惯量、初始姿态或四个电机指令，观察推力差如何产生机体力矩，并通过刚体动力学影响位置、速度和姿态。仿真由后端 RK4 积分，不是前端动画。</p>
+
+      <div className="quadrotor-frame-note">
+        <div><strong>NED 世界系</strong><span>X 北 / Y 东 / Z 地</span></div>
+        <div><strong>FRD 机体系</strong><span>X 前 / Y 右 / Z 下</span></div>
+        <div><strong>姿态参数化</strong><span>内部四元数积分，输出 ZYX 欧拉角</span></div>
+        <div><strong>电机布局</strong><span>X 型：前右 → 后右 → 后左 → 前左</span></div>
+      </div>
+
+      <div className="lab-panel quadrotor-controls">
+        <div className="lab-controls">
+          <div className="lab-section-label">AIRFRAME & INERTIA</div>
+          <RangeControl id="quad-mass" label="整机质量 m" value={config.mass} min={0.8} max={3.5} step={0.05} format={(value) => `${value.toFixed(2)} kg`} onChange={(value) => updateConfig("mass", value)} />
+          <RangeControl id="quad-arm" label="电机中心到质心距离 l" value={config.armLength} min={0.12} max={0.35} step={0.01} format={(value) => `${value.toFixed(2)} m`} onChange={(value) => updateConfig("armLength", value)} />
+          <RangeControl id="quad-ix" label="滚转轴惯量 Jx" value={config.inertiaX} min={0.01} max={0.08} step={0.001} format={(value) => value.toFixed(3)} onChange={(value) => updateConfig("inertiaX", value)} />
+          <RangeControl id="quad-iy" label="俯仰轴惯量 Jy" value={config.inertiaY} min={0.01} max={0.08} step={0.001} format={(value) => value.toFixed(3)} onChange={(value) => updateConfig("inertiaY", value)} />
+          <RangeControl id="quad-iz" label="偏航轴惯量 Jz" value={config.inertiaZ} min={0.02} max={0.12} step={0.001} format={(value) => value.toFixed(3)} onChange={(value) => updateConfig("inertiaZ", value)} />
+
+          <div className="lab-section-label quad-divider">INITIAL ATTITUDE</div>
+          <RangeControl id="quad-roll" label="初始滚转 φ₀" value={config.initialRoll} min={-20} max={20} step={1} format={(value) => `${value.toFixed(0)}°`} onChange={(value) => updateConfig("initialRoll", value)} />
+          <RangeControl id="quad-pitch" label="初始俯仰 θ₀" value={config.initialPitch} min={-20} max={20} step={1} format={(value) => `${value.toFixed(0)}°`} onChange={(value) => updateConfig("initialPitch", value)} />
+          <RangeControl id="quad-yaw" label="初始偏航 ψ₀" value={config.initialYaw} min={-180} max={180} step={5} format={(value) => `${value.toFixed(0)}°`} onChange={(value) => updateConfig("initialYaw", value)} />
+
+          <div className="lab-section-label quad-divider">MOTOR COMMANDS</div>
+          <div className="quad-motor-actions">
+            <button className="ghost-button" onClick={setHover}>设置悬停指令</button>
+            <button className="ghost-button" onClick={applyRollDifferential}>施加滚转差动</button>
+          </div>
+          {config.motorCommands.map((command, index) => (
+            <RangeControl
+              key={index}
+              id={`quad-motor-${index + 1}`}
+              label={MOTOR_LABELS[index]}
+              value={command}
+              min={0}
+              max={1}
+              step={0.01}
+              format={(value) => `${(value * 100).toFixed(0)}% 转速指令`}
+              onChange={(value) => updateMotor(index, value)}
+            />
+          ))}
+
+          <div className="button-row">
+            <button className="primary-button" onClick={runSimulation} disabled={busy}><Play size={15} />{busy ? "积分计算中…" : "运行六自由度仿真"}</button>
+            <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />重置</button>
+          </div>
+          <p className="small-hint">电机指令表示目标转速与最大转速的比值，不等于 PWM。模型从悬停转速初始化电机状态，再按一阶惯性跟踪目标指令。</p>
+
+          <details className="quad-advanced">
+            <summary><SlidersHorizontal size={13} /> 电机与气动参数</summary>
+            <RangeControl id="quad-kf" label="推力系数 kf" value={config.thrustCoefficient} min={4e-6} max={14e-6} step={0.5e-6} format={(value) => value.toExponential(2)} onChange={(value) => updateConfig("thrustCoefficient", value)} />
+            <RangeControl id="quad-km" label="反扭矩系数 km" value={config.torqueCoefficient} min={0.8e-7} max={3e-7} step={0.1e-7} format={(value) => value.toExponential(2)} onChange={(value) => updateConfig("torqueCoefficient", value)} />
+            <RangeControl id="quad-max-rpm" label="最大电机角速度" value={config.maxMotorSpeed} min={700} max={1100} step={25} format={(value) => `${value.toFixed(0)} rad/s`} onChange={(value) => updateConfig("maxMotorSpeed", value)} />
+            <RangeControl id="quad-motor-tau" label="电机时间常数 τm" value={config.motorTimeConstant} min={0.02} max={0.12} step={0.005} format={(value) => `${value.toFixed(3)} s`} onChange={(value) => updateConfig("motorTimeConstant", value)} />
+            <RangeControl id="quad-drag" label="平动线性阻尼" value={config.linearDrag} min={0} max={0.5} step={0.01} format={(value) => value.toFixed(2)} onChange={(value) => updateConfig("linearDrag", value)} />
+            <RangeControl id="quad-angular-damping" label="角速度阻尼" value={config.angularDamping} min={0} max={0.01} step={0.0005} format={(value) => value.toFixed(4)} onChange={(value) => updateConfig("angularDamping", value)} />
+          </details>
+
+          <div className="quad-solver-settings">
+            <div className="lab-section-label">NUMERICAL INTEGRATION</div>
+            <RangeControl id="quad-dt" label="RK4 积分步长 Δt" value={config.sampleTime} min={0.005} max={0.02} step={0.005} format={(value) => `${value.toFixed(3)} s`} onChange={(value) => updateConfig("sampleTime", value)} />
+            <RangeControl id="quad-duration" label="仿真时长" value={config.duration} min={1} max={8} step={0.5} format={(value) => `${value.toFixed(1)} s`} onChange={(value) => updateConfig("duration", value)} />
+          </div>
+        </div>
+
+        <div className="result-panel quad-result-panel">
+          <div className="result-title">悬停能力与仿真结果</div>
+          <div className="quad-hover-indicator">
+            <span>理论悬停单电机转速指令</span>
+            <strong>{(requiredHoverCommand * 100).toFixed(1)}%</strong>
+            <small>{requiredHoverCommand <= 1 ? "当前最大推力具备悬停能力" : "当前最大推力不足以悬停"}</small>
+          </div>
+          {error && <div className="error-message">{error}</div>}
+          {result ? (
+            <>
+              <div className="quad-status-row"><span className={result.status === "completed" ? "state-current" : "state-muted"}>{result.status}</span><span>{result.integration_steps} 步 RK4</span><span>{result.duration_s.toFixed(2)} s</span></div>
+              <div className="parameter-grid quad-result-grid">
+                <div><span>最大推重比</span><b>{result.thrust_to_weight_ratio.toFixed(2)} : 1</b></div>
+                <div><span>峰值速度</span><b>{result.peak_speed_m_s.toFixed(2)} m/s</b></div>
+                <div><span>最大倾角</span><b>{result.peak_tilt_deg.toFixed(2)}°</b></div>
+              </div>
+              <div className="quad-final-state">
+                <div><span>末端位置 N / E / D</span><strong>{result.final_position_ned_m.map((value) => value.toFixed(3)).join(" / ")} m</strong></div>
+                <div><span>末端姿态 Roll / Pitch / Yaw</span><strong>{result.final_attitude_euler_deg.map((value) => value.toFixed(2)).join(" / ")}°</strong></div>
+                <div><span>末端速度 N / E / D</span><strong>{result.final_velocity_ned_m_s.map((value) => value.toFixed(3)).join(" / ")} m/s</strong></div>
+                <div><span>末端机体系角速度 p / q / r</span><strong>{result.final_body_rates_rad_s.map((value) => value.toFixed(3)).join(" / ")} rad/s</strong></div>
+              </div>
+              <p className="small-hint">{result.message}</p>
+            </>
+          ) : (
+            <div className="empty-result"><div className="empty-glyph">6-DOF</div><p>调整机体参数和四电机指令</p><span>运行仿真后查看轨迹、姿态、转速和推力响应</span></div>
+          )}
+        </div>
+      </div>
+
+      {result && result.trace.length > 1 && (
+        <>
+          <div className="workbench-section-heading quad-chart-heading">
+            <div><div className="eyebrow">TIME-DOMAIN RESPONSE</div><h3>六自由度状态响应与空间轨迹</h3></div>
+            <span className="tiny-tag">{result.integration_method} · {result.coordinate_convention}</span>
+          </div>
+          <QuadrotorCharts trace={result.trace} />
+        </>
+      )}
+
+      <div className="quad-equation-section">
+        <div className="workbench-section-heading"><div><div className="eyebrow">NONLINEAR EQUATIONS OF MOTION</div><h3>模型方程与物理意义</h3></div></div>
+        <div className="formula-grid">
+          <MathBlock label="平动动力学（NED）" formula={String.raw`\dot{\boldsymbol p}_n=\boldsymbol v_n,\quad \dot{\boldsymbol v}_n=g\boldsymbol e_3-\frac{T}{m}R_{nb}\boldsymbol e_3-\frac{c_v}{m}\boldsymbol v_n`} note="T 是四电机总推力；Rnb 将机体系向量旋转到 NED 世界系；机体推力沿 −Zb，因此重力项为 +g e3。" />
+          <MathBlock label="转动动力学（刚体欧拉方程）" formula={String.raw`J\dot{\boldsymbol\omega}=\boldsymbol\tau-\boldsymbol\omega\times(J\boldsymbol\omega)-c_\omega\boldsymbol\omega`} note="J 为机体惯量矩阵；ω=[p,q,r]ᵀ 为机体系角速度；τ 为四电机合成力矩。" />
+          <MathBlock label="电机一阶动态与推力模型" formula={String.raw`\dot\Omega_i=\frac{u_i\Omega_{\max}-\Omega_i}{\tau_m},\qquad T_i=k_f\Omega_i^2`} note="uᵢ 是归一化目标转速；Ωᵢ 是实际电机角速度；τm 描述电机转速响应滞后。" />
+          <MathBlock label="四元数姿态运动学" formula={String.raw`\dot q=\frac{1}{2}q\otimes[0,\boldsymbol\omega]^T,\qquad \|q\|=1`} note="内部使用单位四元数避免欧拉角俯仰 ±90° 附近的运动学奇异；欧拉角只用于显示。" />
+        </div>
+      </div>
+
+      {result && (
+        <div className="callout quad-assumptions">
+          <strong>模型假设与适用边界</strong>
+          {result.assumptions.map((assumption, index) => <span key={index}>• {assumption}</span>)}
+        </div>
+      )}
+    </section>
+  );
+}
