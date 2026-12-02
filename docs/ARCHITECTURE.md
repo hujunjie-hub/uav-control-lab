@@ -29,14 +29,16 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `POST /api/v1/discretization/zoh`
 - `POST /api/v1/mpc/linear-double-integrator` — condensed constrained QP solved by OSQP
 - `POST /api/v1/quadrotor/simulate` — six-degree-of-freedom rigid-body dynamics, X-layout motor allocation, first-order motor lag, quaternion attitude integration, and RK4
-- `POST /api/v1/identification/quadrotor-motors` — estimate propeller thrust coefficient `kf`, reaction-torque coefficient `km`, and motor time constant `τm` from synchronized four-motor commands, measured RPM, thrust-stand and torque-stand data
+- `POST /api/v1/identification/quadrotor-motors` — estimate `kf`, `km`, and `τm` using OLS or command-instrumented two-stage least squares (2SLS/IV), with first-stage F diagnostics and OLS/IV comparison
 - `POST /api/v1/nmpc/quadrotor-position` — 17-state nonlinear position NMPC using RK4 multiple shooting, four normalized motor commands, velocity/tilt/body-rate constraints, SLSQP/SQP, and shifted warm starts
 
 ## Quadrotor propulsion identification
 
 - Motor response uses the exact zero-order-held first-order model: `Ω[k+1] = α Ω[k] + (1-α) u[k] Ωmax`, `α = exp(-Ts/τm)`.
 - Thrust regression is `T = kf Σ Ωᵢ² + bT`; yaw reaction-torque regression follows the simulator rotor signs: `τz = -km Σ sᵢ Ωᵢ² + bτ`, `s=[+1,-1,+1,-1]`.
-- The API estimates sensor zero offsets as nuisance intercepts and returns fit residuals, R², normalized regressor condition numbers, and local least-squares standard-error approximations.
+- OLS estimates sensor zero offsets as nuisance intercepts. The optional 2SLS/IV estimator instruments noisy RPM regressors with command-derived first-order motor-speed trajectories; motor lag is itself estimated by IV using lagged exogenous command changes. Both methods return residuals, R², parameter uncertainty approximations, and conditioning diagnostics.
+- IV first-stage F ≥ 10 is a screening heuristic, not proof of valid instruments. IV assumes externally prescribed commands are exogenous to measurement/process disturbances, all channels are synchronized, and the first-order motor model is adequate. Closed-loop commands correlated with unmeasured disturbances can invalidate these instruments.
+- IV uncertainty is conditional on generated instruments and does not fully include motor-lag estimation uncertainty, sensor calibration, or model-structure error. Validate on a separate run and operating condition before using parameters in a flight model.
 - Synthetic process/measurement noise is for algorithm verification only. The workbench can also import synchronized, uniformly sampled CSV bench records using its documented column contract. Real use requires calibrated RPM, thrust and torque sensors; ordinary least squares does not remove errors-in-variables bias from noisy RPM.
 - CSV column names, units, sample timing, rotor signs, and collection requirements are specified in [QUADROTOR_BENCH_CSV.md](QUADROTOR_BENCH_CSV.md).
 - Identified parameters are stored in browser-local storage and must be explicitly loaded into the physics simulator. CSV-derived parameters remain marked as requiring independent validation; synthetic truth must never be presented as a real-flight estimate.
@@ -46,8 +48,8 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - State: NED position/velocity, scalar-first body-to-NED quaternion, FRD body rates, and four motor angular speeds (17 states).
 - Input: four normalized target rotor-speed commands; actuator lag and motor thrust/reaction torque are inside the RK4 prediction model.
 - Transcription: multiple shooting; all predicted state nodes and motor inputs are decision variables, with RK4 dynamics equality constraints between nodes.
-- Solver: SciPy SLSQP (SQP) baseline. The API checks dynamics residuals, velocity norm, tilt, body-rate and motor bounds; it returns a first input only for a feasible result and reports time-budget overruns.
-- Warm start accepts a shifted motor-command sequence. The browser SIL workbench advances only the predicted state; this is not real vehicle feedback or a hard-real-time guarantee.
+- Solver: SciPy SLSQP (SQP) baseline. The API checks dynamics residuals, velocity norm, tilt, body-rate and motor bounds. An iteration-boundary callback stops SLSQP after the configured soft deadline; any deadline overrun or infeasible result sets `control_authorized=false`, returns no motor command, and tells the caller to invoke the existing flight-controller failsafe.
+- Warm start accepts a shifted motor-command sequence. The deadline is best-effort because SLSQP cannot be interrupted inside an iteration; this is not a hard-real-time guarantee. The browser SIL workbench advances only the predicted state and is not real vehicle feedback.
 
 ## Quadrotor physics conventions
 
