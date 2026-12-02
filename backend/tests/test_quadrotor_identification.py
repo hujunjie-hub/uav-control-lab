@@ -111,9 +111,9 @@ def test_quadrotor_motor_identification_rejects_missing_yaw_differential_excitat
     for index in range(len(payload["motor_commands"])):
         value = shared_commands[(index // 4) % len(shared_commands)]
         payload["motor_commands"][index] = [value] * 4
-    speed = [657.0, 657.0, 657.0, 657.0]
-    payload["motor_speeds_rad_s"] = [speed.copy() for _ in range(401)]
-    payload["total_thrust_n"] = [8.5e-6 * 4 * 657.0**2] * 401
+    scalar_speeds = np.linspace(400.0, 800.0, 401)
+    payload["motor_speeds_rad_s"] = [[value] * 4 for value in scalar_speeds]
+    payload["total_thrust_n"] = (8.5e-6 * 4.0 * scalar_speeds**2).tolist()
     payload["yaw_torque_nm"] = [0.0] * 401
 
     response = client.post("/api/v1/identification/quadrotor-motors", json=payload)
