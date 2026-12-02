@@ -425,3 +425,14 @@
 .closed-loop-comparison-empty{padding:18px 12px;border:1px dashed #34485e;border-radius:6px;color:#8297aa;font-size:9px;line-height:1.7}
 @media(max-width:760px){.closed-loop-comparison-grid{grid-template-columns:1fr}.closed-loop-comparison-grid .chart-card:last-child{grid-column:auto}}
 @media(max-width:520px){.closed-loop-comparison-selectors{grid-template-columns:1fr}.closed-loop-comparison{padding:12px}}
+
+
+
+/* Unified ARX and closed-loop SIL experiment registry */
+.experiment-registry-group{margin-top:16px;min-width:0}
+.experiment-registry-group+.experiment-registry-group{padding-top:16px;border-top:1px solid #2a3c50}
+.experiment-registry-group .workbench-section-heading{margin-bottom:10px}
+.sil-experiment-table{min-width:980px}
+.sil-experiment-table td{vertical-align:middle}
+.experiment-registry-group .model-row-actions{display:flex;align-items:center;gap:6px}
+.experiment-registry-group .model-row-actions .ghost-button{white-space:nowrap}
