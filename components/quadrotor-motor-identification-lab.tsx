@@ -31,6 +31,25 @@ type Dataset = {
 
 type IdentificationResult = {
   status: string;
+  estimator: "ols" | "iv";
+  ols_parameters: {
+    thrust_coefficient_n_per_rad_s2: number;
+    torque_coefficient_nm_per_rad_s2: number;
+    motor_time_constant_s: number;
+  };
+  iv_parameters: {
+    thrust_coefficient_n_per_rad_s2: number;
+    torque_coefficient_nm_per_rad_s2: number;
+    motor_time_constant_s: number;
+  } | null;
+  iv_instrument_strength: {
+    motor_time_constant_first_stage_f: number;
+    thrust_first_stage_f: number;
+    yaw_torque_first_stage_f: number;
+    burn_in_samples: number;
+  } | null;
+  iv_reliable: boolean;
+  warnings: string[];
   samples: number;
   motor_transitions: number;
   thrust_coefficient_n_per_rad_s2: number;
@@ -190,6 +209,7 @@ export function QuadrotorMotorIdentificationLab() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [dataSource, setDataSource] = useState<"synthetic" | "csv">("synthetic");
+  const [estimator, setEstimator] = useState<"ols" | "iv">("ols");
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
@@ -284,6 +304,7 @@ export function QuadrotorMotorIdentificationLab() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          estimator,
           sample_time_s: config.sampleTime,
           max_motor_speed_rad_s: config.maxMotorSpeed,
           motor_commands: generated.commands,
@@ -310,6 +331,7 @@ export function QuadrotorMotorIdentificationLab() {
     setConfig(DEFAULT_CONFIG);
     setDataset(null);
     setDataSource("synthetic");
+    setEstimator("ols");
     setResult(null);
     setError("");
     setNotice("");
@@ -323,6 +345,10 @@ export function QuadrotorMotorIdentificationLab() {
       createdAt: new Date().toISOString(),
       source: dataSource === "synthetic" ? "synthetic-four-motor-identification" : "csv-bench-identification",
       dataSource,
+      estimator: result.estimator,
+      ivReliable: result.iv_reliable,
+      ivParameters: result.iv_parameters,
+      ivInstrumentStrength: result.iv_instrument_strength,
       validationStatus: dataSource === "synthetic" ? "synthetic-only" : "needs-independent-validation",
       operatingConditions: {
         sampleTime: config.sampleTime,
@@ -450,8 +476,16 @@ export function QuadrotorMotorIdentificationLab() {
             <div className="control-row"><label htmlFor="quad-id-dt">采样周期 Ts</label><strong>{config.sampleTime.toFixed(4)} s</strong></div>
             <input id="quad-id-dt" className="field-number" type="number" min={0.00001} max={0.1} step="any" value={config.sampleTime} onChange={(event) => updateConfig("sampleTime", Math.min(0.1, Math.max(0.00001, Number(event.target.value) || 0.00001)))} />
           </div>
+          <div className="lab-field">
+            <div className="control-row"><label htmlFor="quad-id-estimator">参数估计方法</label><strong>{estimator.toUpperCase()}</strong></div>
+            <select id="quad-id-estimator" className="field-number" value={estimator} onChange={(event) => setEstimator(event.target.value as "ols" | "iv")}>
+              <option value="ols">普通最小二乘 OLS</option>
+              <option value="iv">工具变量法 2SLS / IV</option>
+            </select>
+          </div>
+          <p className="small-hint">IV 使用外部电机指令生成的转速轨迹作为工具变量，降低 RPM 测量噪声进入回归量造成的偏差。要求激励指令外生且与测量严格同步；若第一阶段 F 统计量不足，IV 结果不会被授权用于参数载入。</p>
           <RangeControl id="quad-id-process-noise" label="过程噪声标准差" value={config.processNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% Ωmax"} onChange={(value) => updateConfig("processNoiseRatio", value)} />
-          <RangeControl id="quad-id-measurement-noise" label="测量噪声标准差" value={config.measurementNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% 满量程"} onChange={(value) => updateConfig("measurementNoiseRatio", value)} />
+          <RangeControl id="quad-id-measurement-noise" label="测量噪声标准差" value={config.measurementNoiseRatio} min={0} max={0.05} step={0.001} format={(value) => (value * 100).toFixed(2) + "% 满量程"} onChange={(value) => updateConfig("measurementNoiseRatio", value)} />
           <div className="lab-field">
             <div className="control-row"><label htmlFor="quad-id-seed">随机种子</label><strong>{config.seed}</strong></div>
             <input id="quad-id-seed" className="field-number" type="number" min={1} max={999999} value={config.seed} onChange={(event) => updateConfig("seed", Math.min(999999, Math.max(1, Number(event.target.value) || 1)))} />
@@ -482,6 +516,26 @@ export function QuadrotorMotorIdentificationLab() {
                 <div><span>估计 km</span><b>{result.torque_coefficient_nm_per_rad_s2.toExponential(4)}</b><small>{dataSource === "synthetic" ? "真值 " + config.torqueCoefficient.toExponential(3) : "CSV 实测 · 真值未知"}</small><small>近似 ±1.96σ { (1.96 * result.parameter_std.torque_coefficient_nm_per_rad_s2).toExponential(2) }</small></div>
                 <div><span>估计 τm</span><b>{result.motor_time_constant_s.toFixed(5)} s</b><small>{dataSource === "synthetic" ? "真值 " + config.motorTimeConstant.toFixed(3) + " s" : "CSV 实测 · 真值未知"}</small><small>近似 ±1.96σ {(1.96 * result.parameter_std.motor_time_constant_s).toFixed(5)} s</small></div>
               </div>
+              <div className="quad-id-estimator-comparison">
+                <div className="quad-id-comparison-heading">
+                  <strong>OLS 与 IV 估计对照</strong>
+                  <span className={result.iv_reliable ? "state-current" : "state-muted"}>{result.iv_reliable ? "IV 工具变量强度通过" : "IV 可信度不足"}</span>
+                </div>
+                <div className="quad-id-comparison-grid">
+                  <div><span>方法</span><b>OLS</b><b>IV / 2SLS</b></div>
+                  <div><span>kf (N·s²/rad²)</span><b>{result.ols_parameters.thrust_coefficient_n_per_rad_s2.toExponential(3)}</b><b>{result.iv_parameters?.thrust_coefficient_n_per_rad_s2.toExponential(3) ?? "不可用"}</b></div>
+                  <div><span>km (N·m·s²/rad²)</span><b>{result.ols_parameters.torque_coefficient_nm_per_rad_s2.toExponential(3)}</b><b>{result.iv_parameters?.torque_coefficient_nm_per_rad_s2.toExponential(3) ?? "不可用"}</b></div>
+                  <div><span>τm (s)</span><b>{result.ols_parameters.motor_time_constant_s.toFixed(5)}</b><b>{result.iv_parameters?.motor_time_constant_s.toFixed(5) ?? "不可用"}</b></div>
+                </div>
+                {result.iv_instrument_strength && (
+                  <div className="quad-id-instrument-strength">
+                    <span>第一阶段 F：电机 {result.iv_instrument_strength.motor_time_constant_first_stage_f.toFixed(1)} · 推力 {result.iv_instrument_strength.thrust_first_stage_f.toFixed(1)} · 偏航 {result.iv_instrument_strength.yaw_torque_first_stage_f.toFixed(1)}</span>
+                    <span>瞬态预热剔除 {result.iv_instrument_strength.burn_in_samples} 个样本</span>
+                  </div>
+                )}
+                {result.warnings.map((warning) => <p className="small-hint quad-id-warning" key={warning}>{warning}</p>)}
+                <p className="small-hint">当前主结果：{result.estimator.toUpperCase()}。第一阶段 F ≥ 10 是常用弱工具变量筛查经验阈值，不代表模型正确或参数已通过真实飞行验证。</p>
+              </div>
               <div className="quad-id-metrics">
                 <div><span>电机响应 RMSE / R²</span><b>{result.motor_speed_rmse_rad_s.toFixed(3)} rad/s / {result.motor_speed_r2.toFixed(4)}</b></div>
                 <div><span>推力 RMSE / R²</span><b>{result.thrust_rmse_n.toFixed(4)} N / {result.thrust_r2.toFixed(4)}</b></div>
@@ -495,7 +549,7 @@ export function QuadrotorMotorIdentificationLab() {
               </div>
               <div className="result-actions quad-id-actions">
                 <span className="tiny-tag">{dataSource === "synthetic" ? "合成台架数据 · 非实机认证" : "CSV 台架数据 · 待独立验证"}</span>
-                <button className="primary-button" onClick={saveParametersForPhysicsModel}><Save size={13} />保存参数供物理模型载入</button>
+                <button className="primary-button" onClick={saveParametersForPhysicsModel} disabled={result.estimator === "iv" && !result.iv_reliable}><Save size={13} />保存参数供物理模型载入</button>
                 <button className="ghost-button" onClick={exportCsv}><Download size={13} />导出辨识数据 CSV</button>
               </div>
               {notice && <p className="small-hint quad-id-notice">{notice}</p>}
