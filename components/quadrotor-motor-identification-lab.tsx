@@ -560,7 +560,6 @@ export function QuadrotorMotorIdentificationLab() {
       },
     };
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
       saveModelVersion({
         schemaVersion: 1,
         id: snapshot.id,
@@ -581,9 +580,14 @@ export function QuadrotorMotorIdentificationLab() {
         },
         metrics: snapshot.metrics,
       });
-      setNotice("辨识参数已保存到当前浏览器。打开“物理模型中心”时，可将 kf、km、τm 载入六自由度仿真。");
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        setNotice("辨识参数已保存到统一模型库。打开“物理模型中心”时，可将 kf、km、τm 载入六自由度仿真。");
+      } catch {
+        setNotice("模型版本已保存到统一模型库，但旧版兼容快照写入失败。");
+      }
     } catch {
-      setNotice("保存失败：浏览器本地存储不可用。请先导出实验数据。");
+      setNotice("统一模型版本保存失败。请检查浏览器本地存储空间或确认该辨识批次尚未登记。");
     }
   }
 
