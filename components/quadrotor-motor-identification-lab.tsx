@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Data, Layout } from "plotly.js";
-import { Activity, Download, Play, RotateCcw, Save } from "lucide-react";
+import { Activity, Download, Play, RotateCcw, Save, Upload } from "lucide-react";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
   ssr: false,
@@ -90,6 +90,64 @@ function createRandom(seed: number) {
   return { uniform, normal };
 }
 
+
+function parseBenchCsv(csvText: string, maxMotorSpeed: number): { dataset: Dataset; sampleTime: number } {
+  const lines = csvText.replace(/^\\uFEFF/, "").split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length < 10 || lines.length > 2002) {
+    throw new Error("CSV 需要包含表头和 9 至 2001 行等间隔测量数据。");
+  }
+  const headers = lines[0].split(",").map((value) => value.trim().toLowerCase());
+  const required = [
+    "time_s", "command_m1", "command_m2", "command_m3", "command_m4",
+    "speed_m1_rad_s", "speed_m2_rad_s", "speed_m3_rad_s", "speed_m4_rad_s",
+    "total_thrust_n", "yaw_torque_nm",
+  ];
+  const column = new Map(headers.map((name, index) => [name, index]));
+  for (const name of required) {
+    if (!column.has(name)) throw new Error("CSV 缺少必需列：" + name);
+  }
+  const rows = lines.slice(1).map((line) => line.split(",").map((value) => value.trim()));
+  const valueAt = (row: string[], name: string, rowNumber: number) => {
+    const raw = row[column.get(name) as number];
+    if (raw === undefined || raw === "") throw new Error("CSV 第 " + rowNumber + " 行缺少 " + name);
+    const value = Number(raw);
+    if (!Number.isFinite(value)) throw new Error("CSV 第 " + rowNumber + " 行的 " + name + " 不是有限数值");
+    return value;
+  };
+  const time = rows.map((row, index) => valueAt(row, "time_s", index + 2));
+  const differences = time.slice(1).map((value, index) => value - time[index]);
+  if (differences.some((value) => value <= 0)) throw new Error("time_s 必须严格递增。");
+  const sorted = [...differences].sort((a, b) => a - b);
+  const sampleTime = sorted[Math.floor(sorted.length / 2)];
+  if (sampleTime > 0.1) throw new Error("采样周期超过 API 上限 0.1 s。");
+  const tolerance = Math.max(1e-6, sampleTime * 0.05);
+  if (differences.some((value) => Math.abs(value - sampleTime) > tolerance)) {
+    throw new Error("当前辨识器要求近似等间隔采样；请先按统一 Ts 重采样。");
+  }
+  const motorNames = ["m1", "m2", "m3", "m4"];
+  const commands = rows.slice(0, -1).map((row, index) =>
+    motorNames.map((motor) => valueAt(row, "command_" + motor, index + 2)),
+  );
+  const motorSpeeds = rows.map((row, index) =>
+    motorNames.map((motor) => valueAt(row, "speed_" + motor + "_rad_s", index + 2)),
+  );
+  if (commands.some((sample) => sample.some((value) => value < 0 || value > 1))) {
+    throw new Error("command_m1 至 command_m4 必须是 0 至 1 的归一化转速指令。");
+  }
+  if (motorSpeeds.some((sample) => sample.some((value) => value < 0 || value > maxMotorSpeed * 1.2))) {
+    throw new Error("实测电机转速必须位于 0 至 1.2 × Ωmax 范围内。");
+  }
+  return {
+    dataset: {
+      commands,
+      motorSpeeds,
+      totalThrust: rows.map((row, index) => valueAt(row, "total_thrust_n", index + 2)),
+      yawTorque: rows.map((row, index) => valueAt(row, "yaw_torque_nm", index + 2)),
+    },
+    sampleTime,
+  };
+}
+
 function RangeControl({
   id, label, value, min, max, step, format, onChange,
 }: {
@@ -129,10 +187,12 @@ export function QuadrotorMotorIdentificationLab() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [dataSource, setDataSource] = useState<"synthetic" | "csv">("synthetic");
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
     setDataset(null);
+    setDataSource("synthetic");
     setResult(null);
     setError("");
     setNotice("");
@@ -186,14 +246,37 @@ export function QuadrotorMotorIdentificationLab() {
     return { commands, motorSpeeds: measuredSpeeds, totalThrust, yawTorque };
   }
 
+  async function importBenchCsv(file: File) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const parsed = parseBenchCsv(await file.text(), config.maxMotorSpeed);
+      setDataset(parsed.dataset);
+      setDataSource("csv");
+      setResult(null);
+      setConfig((previous) => ({
+        ...previous,
+        samples: parsed.dataset.commands.length,
+        sampleTime: parsed.sampleTime,
+      }));
+      setNotice("已导入 " + parsed.dataset.commands.length + " 个控制间隔、"
+        + parsed.dataset.motorSpeeds.length + " 组测量值。请运行辨识并检查残差与激励条件数。");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "CSV 文件读取失败。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function runIdentification() {
     setBusy(true);
     setError("");
     setNotice("");
-    setDataset(null);
     setResult(null);
     try {
-      const generated = generateDataset();
+      const generated = dataset ?? generateDataset();
+      const source = dataset ? dataSource : "synthetic";
       const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
       const response = await fetch(base + "/identification/quadrotor-motors", {
         method: "POST",
@@ -212,6 +295,7 @@ export function QuadrotorMotorIdentificationLab() {
         throw new Error(typeof body?.detail === "string" ? body.detail : "四旋翼参数辨识 API 返回 " + response.status);
       }
       setDataset(generated);
+      setDataSource(source);
       setResult(body as IdentificationResult);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "四旋翼参数辨识失败");
@@ -223,6 +307,7 @@ export function QuadrotorMotorIdentificationLab() {
   function reset() {
     setConfig(DEFAULT_CONFIG);
     setDataset(null);
+    setDataSource("synthetic");
     setResult(null);
     setError("");
     setNotice("");
@@ -234,8 +319,8 @@ export function QuadrotorMotorIdentificationLab() {
       schemaVersion: 1,
       id: "QID-" + Date.now(),
       createdAt: new Date().toISOString(),
-      source: "synthetic-four-motor-identification",
-      validationStatus: "synthetic-only",
+      source: dataSource === "synthetic" ? "synthetic-four-motor-identification" : "csv-bench-identification",
+      validationStatus: dataSource === "synthetic" ? "synthetic-only" : "needs-independent-validation",
       operatingConditions: {
         sampleTime: config.sampleTime,
         samples: config.samples,
@@ -336,7 +421,7 @@ export function QuadrotorMotorIdentificationLab() {
         <div><div className="eyebrow">QUADROTOR PROPULSION / PARAMETER ESTIMATION</div><h2>四旋翼推进系统参数辨识</h2></div>
         <span className="tiny-tag">kf · km · τm</span>
       </div>
-      <p className="panel-intro">使用四路电机指令、实测转速、总推力与偏航反扭矩，分别估计旋翼推力系数、电机反扭矩系数和电机一阶时间常数。当前实验生成带噪声的合成台架数据；后续可替换为经过标定的真实台架记录。</p>
+      <p className="panel-intro">使用四路电机指令、实测转速、总推力与偏航反扭矩，分别估计旋翼推力系数、电机反扭矩系数和电机一阶时间常数。当前实验生成带噪声的支持可复现的合成台架数据，也可导入同步采集的真实 CSV 台架记录。</p>
 
       <div className="quad-id-model-note">
         <div><strong>推力模型</strong><span>T = kf Σ Ωᵢ²</span></div>
@@ -347,15 +432,15 @@ export function QuadrotorMotorIdentificationLab() {
 
       <div className="lab-panel quad-id-controls">
         <div className="lab-controls">
-          <div className="lab-section-label">SYNTHETIC PLANT / GROUND TRUTH</div>
+          <div className="lab-section-label">SYNTHETIC PLANT / GROUND TRUTH · CSV 模式不使用这些真值</div>
           <RangeControl id="quad-id-kf" label="仿真真实推力系数 kf" value={config.thrustCoefficient} min={4e-6} max={14e-6} step={0.25e-6} format={(value) => value.toExponential(3)} onChange={(value) => updateConfig("thrustCoefficient", value)} />
           <RangeControl id="quad-id-km" label="仿真真实反扭矩系数 km" value={config.torqueCoefficient} min={0.8e-7} max={3e-7} step={0.1e-7} format={(value) => value.toExponential(3)} onChange={(value) => updateConfig("torqueCoefficient", value)} />
           <RangeControl id="quad-id-tau" label="仿真真实电机时间常数 τm" value={config.motorTimeConstant} min={0.02} max={0.12} step={0.002} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("motorTimeConstant", value)} />
           <RangeControl id="quad-id-max-speed" label="最大电机角速度 Ωmax" value={config.maxMotorSpeed} min={700} max={1100} step={25} format={(value) => value.toFixed(0) + " rad/s"} onChange={(value) => updateConfig("maxMotorSpeed", value)} />
 
           <div className="lab-section-label quad-divider">EXCITATION & SAMPLING</div>
-          <RangeControl id="quad-id-samples" label="辨识样本数" value={config.samples} min={100} max={800} step={50} format={(value) => value.toFixed(0) + " 个间隔"} onChange={(value) => updateConfig("samples", value)} />
-          <RangeControl id="quad-id-dt" label="采样周期 Ts" value={config.sampleTime} min={0.005} max={0.03} step={0.005} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("sampleTime", value)} />
+          <RangeControl id="quad-id-samples" label="辨识样本数" value={config.samples} min={100} max={2000} step={50} format={(value) => value.toFixed(0) + " 个间隔"} onChange={(value) => updateConfig("samples", value)} />
+          <RangeControl id="quad-id-dt" label="采样周期 Ts" value={config.sampleTime} min={0.005} max={0.1} step={0.005} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("sampleTime", value)} />
           <RangeControl id="quad-id-process-noise" label="过程噪声标准差" value={config.processNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% Ωmax"} onChange={(value) => updateConfig("processNoiseRatio", value)} />
           <RangeControl id="quad-id-measurement-noise" label="测量噪声标准差" value={config.measurementNoiseRatio} min={0} max={0.003} step={0.0001} format={(value) => (value * 100).toFixed(2) + "% 满量程"} onChange={(value) => updateConfig("measurementNoiseRatio", value)} />
           <div className="lab-field">
@@ -387,7 +472,7 @@ export function QuadrotorMotorIdentificationLab() {
                 <div><span>偏航回归条件数</span><b>{result.yaw_torque_condition_number.toFixed(2)}</b></div>
               </div>
               <div className="result-actions quad-id-actions">
-                <span className="tiny-tag">合成台架数据 · 非实机认证</span>
+                <span className="tiny-tag">{dataSource === "synthetic" ? "合成台架数据 · 非实机认证" : "CSV 台架数据 · 待独立验证"}</span>
                 <button className="primary-button" onClick={saveParametersForPhysicsModel}><Save size={13} />保存参数供物理模型载入</button>
                 <button className="ghost-button" onClick={exportCsv}><Download size={13} />导出辨识数据 CSV</button>
               </div>
