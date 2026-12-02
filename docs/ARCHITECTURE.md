@@ -101,6 +101,6 @@ Database provisioning and authentication are intentionally deferred until the pr
 ## Cross-session SIL comparison
 
 - The closed-loop workspace compares two saved sessions by elapsed time from each run's own start, not by sample index.
-- Position, four motor-command channels, and NMPC solver latency are overlaid on shared time axes. Sessions with different sample periods retain their original sample timestamps; the comparison does not invent interpolated measurements.
-- The metric table compares final target error, mean and P95 solver latency, solver failures, maximum dynamics residual, and maximum decision-bound violation.
+- Actual N/E/D position, measured-minus-actual position error, four motor-command channels, NMPC solver latency, dynamics residual, and decision-bound violation are overlaid on elapsed-time axes. Sessions with different sample periods retain their original sample timestamps; the comparison does not invent interpolated measurements.
+- The metric table compares final target error, mean and P95 solver latency, solver failures, maximum dynamics residual, and maximum decision-bound violation. Target coordinates and reached-target status remain visible so different goals are not mistaken for directly equivalent trials.
 - This is a comparison of recorded SIL runs, not a statistical validation report or evidence of real-flight performance.
