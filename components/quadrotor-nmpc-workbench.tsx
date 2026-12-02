@@ -208,6 +208,7 @@ export function QuadrotorNMPCWorkbench() {
   const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
   const [currentState, setCurrentState] = useState<CurrentState>(() => createInitialState(DEFAULT_CONFIG));
   const [warmStart, setWarmStart] = useState<number[][] | null>(null);
+  const [enforceSampleDeadline, setEnforceSampleDeadline] = useState(false);
   const [result, setResult] = useState<NMPCResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -306,7 +307,7 @@ export function QuadrotorNMPCWorkbench() {
       max_velocity_m_s: config.maxVelocity,
       max_tilt_deg: config.maxTilt,
       max_body_rate_rad_s: config.maxBodyRate,
-      time_limit_s: config.timeLimit,
+      time_limit_s: enforceSampleDeadline ? Math.min(config.timeLimit, config.sampleTime) : config.timeLimit,
       max_iterations: config.maxIterations,
       warm_start_motor_commands: warmStart,
     };
@@ -412,6 +413,7 @@ export function QuadrotorNMPCWorkbench() {
     setSilResult(null);
     setSilSteps(3);
     setSilDisturbance(0.05);
+    setEnforceSampleDeadline(false);
   }
 
   const trajectoryData: Data[] = result ? [
@@ -492,7 +494,23 @@ export function QuadrotorNMPCWorkbench() {
           <div className="lab-section-label quad-divider">PREDICTION / COMPUTE BUDGET</div>
           <RangeControl id="nmpc-dt" label="控制采样周期 Ts" value={config.sampleTime} min={0.005} max={0.02} step={0.005} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("sampleTime", value)} />
           <RangeControl id="nmpc-horizon" label="预测步长 N" value={config.horizon} min={4} max={15} step={1} format={(value) => value.toFixed(0) + " 步"} onChange={(value) => updateConfig("horizon", value)} />
-          <RangeControl id="nmpc-time-limit" label="求解时间预算" value={config.timeLimit} min={0.25} max={5} step={0.25} format={(value) => value.toFixed(2) + " s"} onChange={(value) => updateConfig("timeLimit", value)} />
+          <RangeControl id="nmpc-time-limit" label="离线求解时间上限" value={config.timeLimit} min={0.25} max={5} step={0.25} format={(value) => value.toFixed(2) + " s"} onChange={(value) => updateConfig("timeLimit", value)} />
+          <label className="quad-nmpc-deadline-toggle">
+            <input
+              type="checkbox"
+              checked={enforceSampleDeadline}
+              onChange={(event) => {
+                setEnforceSampleDeadline(event.target.checked);
+                setResult(null);
+                setSilResult(null);
+                setError("");
+                setSilError("");
+              }}
+            />
+            <span>严格控制周期软截止（求解预算不超过 Ts）</span>
+            <strong>{(Math.min(config.timeLimit, config.sampleTime) * 1000).toFixed(0)} ms</strong>
+          </label>
+          <p className="small-hint">严格模式：本次求解预算 = min(离线时间上限, Ts)。关闭时使用离线时间上限；即使结果可行，也可能错过真实控制周期。</p>
           <RangeControl id="nmpc-iterations" label="SQP 最大迭代次数" value={config.maxIterations} min={5} max={150} step={5} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("maxIterations", value)} />
 
           <div className="lab-section-label quad-divider">COST WEIGHTS</div>
@@ -553,6 +571,7 @@ export function QuadrotorNMPCWorkbench() {
                 <div><span>决策变量边界最大越界</span><b>{result.decision_bound_max_violation.toExponential(2)}</b></div>
                 <div><span>峰值预测速度</span><b>{result.max_predicted_velocity_m_s.toFixed(2)} m/s</b></div>
                 <div><span>峰值倾角</span><b>{result.peak_tilt_deg.toFixed(2)}°</b></div>
+                <div><span>控制周期占用</span><b>{(result.solver_time_ms / (config.sampleTime * 1000) * 100).toFixed(1)}%</b></div>
               </div>
               {result.first_motor_commands && (
                 <div className="quad-nmpc-motors">

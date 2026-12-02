@@ -365,6 +365,10 @@
 .quad-id-validation-history-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .quad-id-validation-history-actions .ghost-button{padding:5px 8px;font-size:8px}
 
+.quad-nmpc-deadline-toggle{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:8px 0;padding:9px 10px;background:#111f2e;border:1px solid #31465a;border-radius:6px;color:#a8bacb;font-size:9px}
+.quad-nmpc-deadline-toggle input{accent-color:#72c7bd}
+.quad-nmpc-deadline-toggle strong{margin-left:auto;color:#e7c78c;font:10px var(--mono)}
+
 /* Unified model library and sample-by-sample experiment timeline */
 .closed-loop-model-current{min-width:180px;flex:1}
 .closed-loop-model-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;min-width:0}
