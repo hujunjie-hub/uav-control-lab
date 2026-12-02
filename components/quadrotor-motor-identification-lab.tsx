@@ -116,6 +116,7 @@ type ValidationResponse = {
       motor_time_constant_s: number;
     } | null;
     parameter_drift_percent: {
+      max_motor_speed_percent: number;
       thrust_coefficient_percent: number;
       torque_coefficient_percent: number;
       motor_time_constant_percent: number;
@@ -415,6 +416,7 @@ export function QuadrotorMotorIdentificationLab() {
         body: JSON.stringify({
           reference_run_id: calibrationRunId,
           reference_parameters: {
+            max_motor_speed_rad_s: config.maxMotorSpeed,
             thrust_coefficient_n_per_rad_s2: result.thrust_coefficient_n_per_rad_s2,
             torque_coefficient_nm_per_rad_s2: result.torque_coefficient_nm_per_rad_s2,
             motor_time_constant_s: result.motor_time_constant_s,
@@ -804,6 +806,7 @@ export function QuadrotorMotorIdentificationLab() {
               </div>
               {item.parameter_drift_percent && (
                 <div className="quad-id-validation-drift">
+                  <span>Ωmax 漂移 <b>{item.parameter_drift_percent.max_motor_speed_percent >= 0 ? "+" : ""}{item.parameter_drift_percent.max_motor_speed_percent.toFixed(2)}%</b></span>
                   <span>kf 漂移 <b>{item.parameter_drift_percent.thrust_coefficient_percent >= 0 ? "+" : ""}{item.parameter_drift_percent.thrust_coefficient_percent.toFixed(2)}%</b></span>
                   <span>km 漂移 <b>{item.parameter_drift_percent.torque_coefficient_percent >= 0 ? "+" : ""}{item.parameter_drift_percent.torque_coefficient_percent.toFixed(2)}%</b></span>
                   <span>τm 漂移 <b>{item.parameter_drift_percent.motor_time_constant_percent >= 0 ? "+" : ""}{item.parameter_drift_percent.motor_time_constant_percent.toFixed(2)}%</b></span>
