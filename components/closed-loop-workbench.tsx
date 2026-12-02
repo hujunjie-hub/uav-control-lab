@@ -199,6 +199,13 @@ function exportSessionCsv(session: ClosedLoopSession) {
   downloadFile(session.id + ".csv", [header.join(","), ...rows].join("\n"), "text/csv;charset=utf-8");
 }
 
+function percentile(values: number[], quantile: number) {
+  const sorted = values.filter(Number.isFinite).sort((first, second) => first - second);
+  if (sorted.length === 0) return 0;
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(quantile * sorted.length) - 1));
+  return sorted[index];
+}
+
 function NumberControl({
   id, label, value, min, max, step, unit, onChange,
 }: {
@@ -253,6 +260,7 @@ export function ClosedLoopWorkbench() {
   const [samples, setSamples] = useState<ClosedLoopSample[]>([]);
   const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
   const [sessions, setSessions] = useState<ClosedLoopSession[]>([]);
+  const [comparisonSessionIds, setComparisonSessionIds] = useState<[string, string]>(["", ""]);
   const [lastSession, setLastSession] = useState<ClosedLoopSession | null>(null);
   const [currentState, setCurrentState] = useState<FlightState>(() => createInitialState(DEFAULT_PHYSICS));
   const [latestSolver, setLatestSolver] = useState<ClosedLoopSample | null>(null);
@@ -268,7 +276,9 @@ export function ClosedLoopWorkbench() {
       const controllerModels = versions.filter((model) => model.kind !== "arx-identification");
       setModelVersions(versions);
       setSelectedModelId(controllerModels[0]?.id ?? "");
-      setSessions(readClosedLoopSessions());
+      const storedSessions = readClosedLoopSessions();
+      setSessions(storedSessions);
+      setComparisonSessionIds([storedSessions[1]?.id ?? "", storedSessions[0]?.id ?? ""]);
     } catch {
       setNotice("读取本地模型库或实验数据失败；可以继续运行新实验。");
     }
@@ -573,7 +583,13 @@ export function ClosedLoopWorkbench() {
         setError(result.message + " 未授权的控制量没有施加到被控模型。");
       }
       try {
-        setSessions(saveClosedLoopSession(session));
+        const savedSessions = saveClosedLoopSession(session);
+        setSessions(savedSessions);
+        setComparisonSessionIds((previous) => (
+          previous[0] && previous[1]
+            ? previous
+            : [savedSessions[1]?.id ?? "", savedSessions[0]?.id ?? ""]
+        ));
         setNotice(
           "实验 " + session.id + " 已保存到当前浏览器。完成 " + result.steps_completed
           + " / " + result.steps_requested + " 个控制周期，最终距离目标 "
@@ -611,7 +627,13 @@ export function ClosedLoopWorkbench() {
       setSelectedSampleIndex(0);
       setLatestSolver(null);
       try {
-        setSessions(saveClosedLoopSession(failedSession));
+        const savedSessions = saveClosedLoopSession(failedSession);
+        setSessions(savedSessions);
+        setComparisonSessionIds((previous) => (
+          previous[0] && previous[1]
+            ? previous
+            : [savedSessions[1]?.id ?? "", savedSessions[0]?.id ?? ""]
+        ));
         setNotice("异常终止的实验 " + failedSession.id + " 已保存。");
       } catch {
         setNotice("实验异常终止，且本地存储不可用；请检查浏览器存储空间。");
@@ -658,6 +680,76 @@ export function ClosedLoopWorkbench() {
     setNotice("已载入 " + session.id + " 的本地回放。回放数据不会重新运行求解器。");
     setError("");
   }
+
+  function updateComparisonSession(slot: 0 | 1, sessionId: string) {
+    setComparisonSessionIds((previous) => {
+      const next: [string, string] = [...previous];
+      next[slot] = sessionId;
+      if (sessionId && next[1 - slot] === sessionId) next[1 - slot] = "";
+      return next;
+    });
+  }
+
+  const comparisonSessions = comparisonSessionIds
+    .map((id) => sessions.find((session) => session.id === id))
+    .filter((session): session is ClosedLoopSession => Boolean(session));
+  const comparisonFirst = comparisonSessions[0] ?? null;
+  const comparisonSecond = comparisonSessions[1] ?? null;
+  const comparisonPositionData: Data[] = comparisonSessions.flatMap((session, index) => {
+    const label = (index === 0 ? "A" : "B") + " · " + session.id;
+    const dash = index === 0 ? "solid" : "dash";
+    return [
+      { type: "scatter", mode: "lines", name: label + " / N", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.position_ned_m[0]), line: { dash } },
+      { type: "scatter", mode: "lines", name: label + " / E", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.position_ned_m[1]), line: { dash } },
+      { type: "scatter", mode: "lines", name: label + " / D", x: session.samples.map((sample) => sample.time_s), y: session.samples.map((sample) => sample.position_ned_m[2]), line: { dash } },
+    ];
+  });
+  const comparisonMotorData: Data[] = comparisonSessions.flatMap((session, index) =>
+    [0, 1, 2, 3].map((motor) => ({
+      type: "scatter" as const,
+      mode: "lines" as const,
+      name: (index === 0 ? "A" : "B") + " · M" + (motor + 1),
+      x: session.samples.map((sample) => sample.time_s),
+      y: session.samples.map((sample) => sample.motor_commands?.[motor] ?? NaN),
+      line: { dash: index === 0 ? "solid" as const : "dash" as const },
+    })),
+  );
+  const comparisonSolverData: Data[] = comparisonSessions.map((session, index) => ({
+    type: "scatter",
+    mode: "lines+markers",
+    name: (index === 0 ? "A" : "B") + " · " + session.id,
+    x: session.samples.map((sample) => sample.time_s),
+    y: session.samples.map((sample) => sample.solver_time_ms),
+    line: { dash: index === 0 ? "solid" : "dash" },
+  }));
+  const comparisonMetricRows = comparisonFirst && comparisonSecond ? [
+    { label: "终点目标误差", first: comparisonFirst.summary.finalDistance, second: comparisonSecond.summary.finalDistance, unit: "m" },
+    {
+      label: "平均求解耗时",
+      first: comparisonFirst.samples.length ? comparisonFirst.samples.reduce((sum, sample) => sum + sample.solver_time_ms, 0) / comparisonFirst.samples.length : 0,
+      second: comparisonSecond.samples.length ? comparisonSecond.samples.reduce((sum, sample) => sum + sample.solver_time_ms, 0) / comparisonSecond.samples.length : 0,
+      unit: "ms",
+    },
+    {
+      label: "P95 求解耗时",
+      first: percentile(comparisonFirst.samples.map((sample) => sample.solver_time_ms), 0.95),
+      second: percentile(comparisonSecond.samples.map((sample) => sample.solver_time_ms), 0.95),
+      unit: "ms",
+    },
+    { label: "求解失败次数", first: comparisonFirst.summary.solverFailures, second: comparisonSecond.summary.solverFailures, unit: "次" },
+    {
+      label: "最大动力学残差",
+      first: comparisonFirst.summary.maxDynamicsResidual,
+      second: comparisonSecond.summary.maxDynamicsResidual,
+      unit: "",
+    },
+    {
+      label: "最大决策边界违反",
+      first: comparisonFirst.samples.reduce((maximum, sample) => Math.max(maximum, sample.decision_bound_max_violation), 0),
+      second: comparisonSecond.samples.reduce((maximum, sample) => Math.max(maximum, sample.decision_bound_max_violation), 0),
+      unit: "",
+    },
+  ] : [];
 
   const trajectoryData: Data[] = samples.length > 0 ? [
     {
@@ -976,6 +1068,73 @@ export function ClosedLoopWorkbench() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+      </section>
+
+      <section className="closed-loop-comparison">
+        <div className="panel-heading">
+          <div><div className="eyebrow">CROSS-SESSION ANALYSIS</div><h3>跨实验对比</h3></div>
+          <span className="tiny-tag">{comparisonFirst && comparisonSecond ? "A / B 已对齐" : "选择两次实验"}</span>
+        </div>
+        <div className="closed-loop-comparison-selectors">
+          <label>
+            <span>实验 A · 基准</span>
+            <select className="field-select" aria-label="选择对比实验 A" value={comparisonSessionIds[0]} onChange={(event) => updateComparisonSession(0, event.target.value)}>
+              <option value="">选择基准实验</option>
+              {sessions.map((session) => <option key={session.id} value={session.id}>{session.id} · {session.modelVersion.id}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>实验 B · 对照</span>
+            <select className="field-select" aria-label="选择对比实验 B" value={comparisonSessionIds[1]} onChange={(event) => updateComparisonSession(1, event.target.value)}>
+              <option value="">选择对照实验</option>
+              {sessions.map((session) => <option key={session.id} value={session.id}>{session.id} · {session.modelVersion.id}</option>)}
+            </select>
+          </label>
+        </div>
+        {comparisonFirst && comparisonSecond ? (
+          <>
+            <div className="closed-loop-comparison-meta">
+              <span>A：{comparisonFirst.modelVersion.id} · Ts {comparisonFirst.configuration.sampleTime} s · N {comparisonFirst.configuration.horizon}</span>
+              <span>B：{comparisonSecond.modelVersion.id} · Ts {comparisonSecond.configuration.sampleTime} s · N {comparisonSecond.configuration.horizon}</span>
+              <span>横轴统一使用各实验从启动时刻起算的真实 elapsed time；不同采样周期保留原始采样点，不做插值伪造。</span>
+            </div>
+            <div className="closed-loop-comparison-grid">
+              <section className="chart-card">
+                <div className="chart-card-heading"><strong>位置响应对比</strong><span>N / E / D · m</span></div>
+                <Plot data={comparisonPositionData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "位置 (m)" } } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+              <section className="chart-card">
+                <div className="chart-card-heading"><strong>四电机指令对比</strong><span>归一化 · 0–1</span></div>
+                <Plot data={comparisonMotorData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "电机指令" }, range: [0, 1] } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+              <section className="chart-card">
+                <div className="chart-card-heading"><strong>NMPC 求解耗时对比</strong><span>ms / sample</span></div>
+                <Plot data={comparisonSolverData} layout={{ ...BASE_LAYOUT, showlegend: true, xaxis: { ...BASE_LAYOUT.xaxis, title: { text: "经过时间 (s)" } }, yaxis: { ...BASE_LAYOUT.yaxis, title: { text: "求解耗时 (ms)" }, rangemode: "tozero" } }} config={{ displayModeBar: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+              </section>
+            </div>
+            <div className="table-wrap closed-loop-comparison-table">
+              <table className="comparison-table">
+                <thead><tr><th>指标</th><th>实验 A</th><th>实验 B</th><th>差值（B − A）</th></tr></thead>
+                <tbody>
+                  {comparisonMetricRows.map((row) => (
+                    <tr key={row.label}>
+                      <td>{row.label}</td>
+                      <td className="mono-cell">{row.first.toFixed(5)} {row.unit}</td>
+                      <td className="mono-cell">{row.second.toFixed(5)} {row.unit}</td>
+                      <td className="mono-cell">{(row.second - row.first).toFixed(5)} {row.unit}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <div className="closed-loop-comparison-empty">
+            {sessions.length < 2
+              ? "至少保存两次闭环实验后，才能进行跨实验对比。"
+              : "请选择两次不同的实验。系统按实际 elapsed time 叠加曲线，不会把不同采样频率的数据强行按样本序号对齐。"}
           </div>
         )}
       </section>
