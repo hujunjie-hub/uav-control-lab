@@ -30,7 +30,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `POST /api/v1/mpc/linear-double-integrator` — condensed constrained QP solved by OSQP
 - `POST /api/v1/quadrotor/simulate` — six-degree-of-freedom rigid-body dynamics, X-layout motor allocation, first-order motor lag, quaternion attitude integration, and RK4
 - `POST /api/v1/identification/quadrotor-motors` — estimate `kf`, `km`, and `τm` using OLS or command-instrumented two-stage least squares (2SLS/IV), with first-stage F diagnostics and OLS/IV comparison
-- `POST /api/v1/identification/quadrotor-motors/validate` — evaluate frozen reference parameters on distinct run IDs, report one-step motor and thrust/torque prediction errors, and independently re-estimate each operating condition to quantify parameter drift
+- `POST /api/v1/identification/quadrotor-motors/validate` — evaluate frozen reference parameters on distinct run IDs, report one-step motor and thrust/torque prediction errors using frozen Ωmax/kf/km/τm, and independently re-estimate each operating condition to quantify Ωmax/kf/km/τm drift
 - `POST /api/v1/nmpc/quadrotor-position` — 17-state nonlinear position NMPC using RK4 multiple shooting, four normalized motor commands, velocity/tilt/body-rate and decision-bound constraints, SLSQP/SQP, and shifted warm starts
 - `POST /api/v1/nmpc/quadrotor-sil-rollout` — repeated receding-horizon NMPC against a perturbed plant, with external NED force, mass/inertia/propulsion/drag mismatch, deterministic sensor noise, and per-step no-command abort on solver failure
 
