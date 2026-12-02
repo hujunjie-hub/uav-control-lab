@@ -1,0 +1,18 @@
+Metadata-Version: 2.4
+Name: uav-control-lab-api
+Version: 0.1.0
+Summary: Numerical backend for UAV system identification and MPC learning experiments
+Requires-Python: <3.15,>=3.14
+Requires-Dist: fastapi==0.165.0
+Requires-Dist: uvicorn[standard]<1,>=0.35
+Requires-Dist: numpy<3,>=2.2
+Requires-Dist: scipy<2,>=1.15
+Requires-Dist: pydantic<3,>=2.11
+Provides-Extra: optimization
+Requires-Dist: osqp<2,>=1.0; extra == "optimization"
+Requires-Dist: casadi<4,>=3.7; extra == "optimization"
+Requires-Dist: control<1,>=0.10; extra == "optimization"
+Provides-Extra: dev
+Requires-Dist: pytest<10,>=8.3; extra == "dev"
+Requires-Dist: httpx<1,>=0.28; extra == "dev"
+Requires-Dist: ruff<1,>=0.11; extra == "dev"

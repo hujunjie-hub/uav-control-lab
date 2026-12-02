@@ -1,3 +1,119 @@
 # UAV Control Lab
 
-无人机系统辨识与 MPC 工程实验室。项目正在初始化，请稍候片刻。
+无人机系统辨识与 MPC 工程实验室。采用 **GitHub + VS Code + Next.js + Python/FastAPI**，以源码为中心长期迭代。
+
+## 技术基线
+
+以下是本仓库当前锁定的核心运行版本；升级时应同步更新配置、锁文件和验证记录。
+
+| 组件 | 版本 | 说明 |
+|---|---:|---|
+| Python | `3.14.10` | `.python-version` 固定解释器补丁版本 |
+| FastAPI | `0.165.0` | 当前稳定版，后端依赖精确锁定 |
+| Node.js | `26.13.1` | 当前 Active LTS，见 `.nvmrc` |
+| Next.js | `16.4.6` | 当前稳定版，非 RC/Canary |
+| React / React DOM | `19.3.1` | 与 Next.js 16 兼容的稳定版 |
+| TypeScript | `6.0.3` | 保留 JS Compiler API，兼容 Next.js/ESLint 工具链 |
+
+> TypeScript 7 已发布，但其原生编译器包不再提供旧版 JavaScript Compiler API，部分 ESLint/TypeScript 工具链仍依赖该 API。因此当前基线采用兼容的 TypeScript 6.0.3；待工具链完整兼容后再升级。Next.js、FastAPI 的版本以本文件及对应依赖清单为准，不使用 RC/Canary。
+
+## 当前包含
+
+- Next.js 16 App Router + TypeScript 工作台界面
+- 分阶段学习路线、系统辨识、离散化、MPC、公式索引、模型库、实验与复习记录页面
+- KaTeX 数学公式渲染
+- Plotly 响应曲线演示
+- FastAPI 数值计算后端
+- ARX(1,1) 最小二乘参数估计 API
+- ZOH 增广矩阵指数离散化 API
+- 后端基础测试
+
+> 当前是可扩展的第一阶段工程骨架。知识内容、云端持久化、完整仿真和真实飞控联调仍需按路线逐步实现；页面中的演示数据不会伪装成真实实验结果。
+
+## 环境要求
+
+- Node.js `26.13.1`（项目由 `.nvmrc` 固定；Next.js 16 本身要求 Node.js 20.9 或更高）
+- npm 10+
+- Python `3.14.10`（由 `.python-version` 固定）
+- [uv](https://docs.astral.sh/uv/)（推荐，用于安装和管理指定 Python 版本）
+- VS Code
+
+## 获取项目
+
+```bash
+git clone https://github.com/hujunjie-hub/uav-control-lab.git
+cd uav-control-lab
+```
+
+## 启动前端
+
+```bash
+# 使用 nvm 时按项目版本切换
+nvm install
+nvm use
+
+npm install
+npm run dev
+```
+
+打开 `http://localhost:3000`。
+
+常用检查：
+
+```bash
+npm run typecheck
+npm run lint
+npm run build
+```
+
+## 启动 Python API
+
+在仓库根目录执行，uv 会按 `.python-version` 安装/选择 Python 3.14.10：
+
+```bash
+uv python install 3.14.10
+uv venv --python 3.14.10 backend/.venv
+```
+
+Windows PowerShell：
+
+```powershell
+.ackend\.venv\Scripts\Activate.ps1
+cd backend
+uv pip install -e ".[dev,optimization]"
+uvicorn app.main:app --reload --port 8000
+```
+
+macOS / Linux：
+
+```bash
+source backend/.venv/bin/activate
+cd backend
+uv pip install -e ".[dev,optimization]"
+uvicorn app.main:app --reload --port 8000
+```
+
+API 文档：`http://localhost:8000/docs`。
+
+复制 `.env.example` 为 `.env.local`，默认 API 地址已经指向本地 FastAPI。
+
+## 运行后端测试
+
+在 `backend` 目录并激活虚拟环境后执行：
+
+```bash
+pytest
+```
+
+## 数据库说明
+
+Supabase 项目尚未创建。数据库 schema、认证策略和 RLS 将在确认目标项目后单独实施；不要把 service role key 放入前端或提交到 Git。
+
+## 工程约束
+
+- 原始辨识数据不可覆盖。
+- 每次辨识生成新的模型版本。
+- 每次 MPC 调参记录关联模型版本、约束、权重、预测步长和求解器状态。
+- Host/SIL/HIL/真实飞行结果分开标记。
+- Python 精确版本写入 `.python-version`；前端运行时写入 `.nvmrc`。
+- 关键直接依赖采用精确版本，升级后必须生成并提交锁文件，执行前端构建与后端测试。

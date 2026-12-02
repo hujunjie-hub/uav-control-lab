@@ -1,0 +1,22 @@
+# Agent Instructions — UAV Control Lab
+
+## Runtime baseline
+
+- Python: 3.14.10 (`.python-version`); keep `backend/pyproject.toml` compatible with Python 3.14.
+- FastAPI: 0.165.0 (exact pin in `backend/pyproject.toml`).
+- Node.js: 26.13.1 (`.nvmrc`).
+- Next.js: 16.4.6; React/React DOM: 19.3.1.
+- TypeScript: 6.0.3 until the Next.js/ESLint toolchain fully supports TypeScript 7.
+- Do not silently downgrade these versions; version changes must update README and lockfiles together.
+
+- Keep the learning UI and numerical backend separated.
+- Do not invent flight-test results. Label demo/synthetic data clearly.
+- Every equation added to the learning content must define all symbols, units, frames, and continuous/discrete domains.
+- Use standard stacked fractions and readable matrix layouts in KaTeX.
+- For each major topic include: problem, motivation, equation, step-by-step derivation, numeric example, engineering mapping, and conclusion.
+- Preserve raw experiment data. Derived/preprocessed datasets get new IDs.
+- Every model version must record operating condition, sample time, data provenance, estimator, and validation metrics.
+- For MPC, record solver status, feasibility, runtime, constraint activity, and fallback behavior.
+- Distinguish Host, SIL, HIL, and real-flight evidence.
+- Add tests for numerical algorithms and edge cases before marking them complete.
+- Never expose secrets or service-role keys in client code or source control.

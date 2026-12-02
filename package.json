@@ -1,0 +1,35 @@
+{
+  "name": "uav-control-lab",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "katex": "^0.16.22",
+    "lucide-react": "^0.577.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-plotly.js": "^2.6.0",
+    "plotly.js": "^3.3.0"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.7",
+    "@types/node": "^26.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/react-plotly.js": "^2.6.3",
+    "eslint": "^9.25.0",
+    "eslint-config-next": "16.4.6",
+    "typescript": "6.0.3",
+    "@types/plotly.js": "^2.35.2"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}
