@@ -1,50 +1,301 @@
 "use client";
 
-import { useState } from "react";
-import { Play, RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Download, Play, RotateCcw, Trash2 } from "lucide-react";
+import { IdentificationCharts } from "@/components/identification-charts";
 
-type Result = { a: number; b: number; c: number; rmse: number; r2: number; samples: number };
+type Excitation = "prbs" | "step" | "multisine";
+type Config = {
+  excitation: Excitation;
+  samples: number;
+  amplitude: number;
+  processNoise: number;
+  measurementNoise: number;
+  seed: number;
+  sampleTime: number;
+};
+type ApiResult = {
+  a: number;
+  b: number;
+  c: number;
+  rmse: number;
+  r2: number;
+  samples: number;
+  predicted: number[];
+  residual: number[];
+  parameter_std: { a: number; b: number; c: number };
+  condition_number: number;
+  residual_autocorrelation: number[];
+};
+type RunRecord = {
+  id: string;
+  createdAt: string;
+  config: Config;
+  input: number[];
+  output: number[];
+  truth: { a: number; b: number; c: number };
+  result: ApiResult;
+};
+
+const STORAGE_KEY = "uav-control-lab:identification-runs:v1";
+const PLANT = { a: 0.91, b: 0.16, c: 0.01 };
+
+function createRandom(seed: number) {
+  let state = Math.max(1, Math.floor(seed)) % 2147483647;
+  const uniform = () => {
+    state = (state * 16807) % 2147483647;
+    return state / 2147483647;
+  };
+  const normal = () => {
+    const first = Math.max(uniform(), 1e-12);
+    return Math.sqrt(-2 * Math.log(first)) * Math.cos(2 * Math.PI * uniform());
+  };
+  return { uniform, normal };
+}
+
+function createExcitation(config: Config) {
+  const input: number[] = [];
+  let register = (Math.floor(config.seed) & 0x7f) || 0x5d;
+
+  for (let index = 0; index < config.samples; index += 1) {
+    if (config.excitation === "prbs") {
+      const bit = register & 1;
+      const feedback = ((register >> 6) ^ (register >> 5)) & 1;
+      register = ((register << 1) | feedback) & 0x7f;
+      input.push(bit ? config.amplitude : -config.amplitude);
+    } else if (config.excitation === "step") {
+      const segment = Math.floor((index / config.samples) * 4);
+      input.push([config.amplitude, -config.amplitude, config.amplitude * 0.5, 0][segment] ?? 0);
+    } else {
+      const first = Math.sin((2 * Math.PI * 0.025 * index));
+      const second = Math.sin((2 * Math.PI * 0.09 * index));
+      input.push(config.amplitude * (0.65 * first + 0.35 * second));
+    }
+  }
+  return input;
+}
+
+function makeSyntheticDataset(config: Config) {
+  const random = createRandom(config.seed);
+  const input = createExcitation(config);
+  const state = [0];
+  const output = [random.normal() * config.measurementNoise];
+
+  for (let index = 0; index < input.length; index += 1) {
+    const next = PLANT.a * state[index] + PLANT.b * input[index] + PLANT.c
+      + random.normal() * config.processNoise;
+    state.push(next);
+    output.push(next + random.normal() * config.measurementNoise);
+  }
+  return { input, output };
+}
+
+function downloadCsv(run: RunRecord) {
+  const rows = [
+    ["k", "time_s", "input_u", "measured_y", "predicted_y", "residual"],
+    ...run.input.map((value, index) => [
+      String(index),
+      ((index + 1) * run.config.sampleTime).toFixed(6),
+      value.toFixed(9),
+      run.output[index + 1].toFixed(9),
+      run.result.predicted[index].toFixed(9),
+      run.result.residual[index].toFixed(9),
+    ]),
+  ];
+  const csv = "\uFEFF" + rows.map((row) => row.join(",")).join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `identification-${run.id}.csv`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function FieldRange({
+  id, label, value, min, max, step, format, onChange,
+}: {
+  id: string; label: string; value: number; min: number; max: number; step: number;
+  format: (value: number) => string; onChange: (value: number) => void;
+}) {
+  return (
+    <div className="lab-field">
+      <div className="control-row"><label htmlFor={id}>{label}</label><strong>{format(value)}</strong></div>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+    </div>
+  );
+}
 
 export function IdentificationLab() {
-  const [noise, setNoise] = useState(0.04);
-  const [amplitude, setAmplitude] = useState(0.8);
-  const [result, setResult] = useState<Result | null>(null);
+  const [config, setConfig] = useState<Config>({
+    excitation: "prbs", samples: 240, amplitude: 0.8,
+    processNoise: 0.02, measurementNoise: 0.03, seed: 42, sampleTime: 0.01,
+  });
+  const [current, setCurrent] = useState<RunRecord | null>(null);
+  const [history, setHistory] = useState<RunRecord[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function runExperiment() {
-    setBusy(true); setError("");
+  useEffect(() => {
     try {
-      const n = 120; const y = [0]; const u: number[] = [];
-      let seed = 19;
-      const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-      for (let k = 0; k < n; k++) {
-        const uk = (Math.floor(k / 8) % 2 ? 1 : -1) * amplitude;
-        u.push(uk);
-        y.push(0.91 * y[k] + 0.16 * uk + (rand() - 0.5) * 2 * noise);
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as RunRecord[];
+        if (Array.isArray(saved)) {
+          setHistory(saved);
+          if (saved.length > 0) setCurrent(saved[0]);
+        }
       }
-      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
-      const response = await fetch(`${base}/identification/least-squares`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input: u, output: y, model: "arx_1_1" }),
-      });
-      if (!response.ok) throw new Error(`API 返回 ${response.status}。请确认 Python 后端已启动。`);
-      setResult(await response.json());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "实验运行失败");
-    } finally { setBusy(false); }
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } finally {
+      setHistoryLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (historyLoaded) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+  }, [history, historyLoaded]);
+
+  function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
+    setConfig((previous) => ({ ...previous, [key]: value }));
   }
 
-  return <div className="lab-panel"><div className="lab-controls">
-    <div className="control-row"><label htmlFor="noise">测量噪声幅值</label><strong>{noise.toFixed(2)}</strong></div>
-    <input id="noise" type="range" min="0" max="0.25" step="0.01" value={noise} onChange={(e) => setNoise(Number(e.target.value))} />
-    <div className="control-row"><label htmlFor="amplitude">激励信号幅值</label><strong>{amplitude.toFixed(2)}</strong></div>
-    <input id="amplitude" type="range" min="0.2" max="1.5" step="0.05" value={amplitude} onChange={(e) => setAmplitude(Number(e.target.value))} />
-    <div className="button-row"><button className="primary-button" onClick={runExperiment} disabled={busy}><Play size={15} />{busy ? "计算中…" : "运行辨识实验"}</button><button className="ghost-button" onClick={() => { setResult(null); setError(""); }}><RotateCcw size={14} />重置结果</button></div>
-    <p className="small-hint">当前示例使用确定性伪随机噪声与阶跃序列激励，便于复现实验。它是教学用 ARX(1,1) 示例，不代表真实飞行器辨识结果。</p>
-  </div>
-  <div className="result-panel"><div className="result-title">辨识结果</div>{error ? <div className="error-message">{error}</div> : result ? <>
-    <div className="parameter-grid"><div><span>估计 a</span><b>{result.a.toFixed(5)}</b></div><div><span>估计 b</span><b>{result.b.toFixed(5)}</b></div><div><span>偏置 c</span><b>{result.c.toFixed(5)}</b></div></div>
-    <div className="result-foot"><span>RMSE <b>{result.rmse.toFixed(5)}</b></span><span>R² <b>{result.r2.toFixed(4)}</b></span><span>样本 <b>{result.samples}</b></span></div>
-  </> : <div className="empty-result"><div className="empty-glyph">Σ</div><p>调整噪声和激励幅值，然后运行实验。</p><span>结果将在这里显示</span></div>}</div></div>;
+  async function runExperiment() {
+    setBusy(true);
+    setError("");
+    try {
+      const dataset = makeSyntheticDataset(config);
+      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+      const response = await fetch(`${base}/identification/least-squares`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: dataset.input, output: dataset.output, model: "arx_1_1" }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        const detail = typeof body?.detail === "string" ? body.detail : `API 返回 ${response.status}`;
+        throw new Error(detail);
+      }
+      const result = await response.json() as ApiResult;
+      const record: RunRecord = {
+        id: `${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        config: { ...config },
+        input: dataset.input,
+        output: dataset.output,
+        truth: { ...PLANT },
+        result,
+      };
+      setCurrent(record);
+      setHistory((previous) => [record, ...previous.filter((item) => item.id !== record.id)].slice(0, 12));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "实验运行失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function resetControls() {
+    setConfig({
+      excitation: "prbs", samples: 240, amplitude: 0.8,
+      processNoise: 0.02, measurementNoise: 0.03, seed: 42, sampleTime: 0.01,
+    });
+    setError("");
+  }
+
+  return (
+    <div className="identification-workbench">
+      <div className="lab-panel">
+        <div className="lab-controls">
+          <div className="lab-section-label">EXCITATION & NOISE</div>
+          <label className="field-label" htmlFor="excitation-type">激励信号类型</label>
+          <select id="excitation-type" className="field-select" value={config.excitation} onChange={(event) => updateConfig("excitation", event.target.value as Excitation)}>
+            <option value="prbs">PRBS 伪随机二进制序列</option>
+            <option value="step">分段阶跃</option>
+            <option value="multisine">多正弦</option>
+          </select>
+
+          <FieldRange id="sample-count" label="采样点数" value={config.samples} min={80} max={600} step={40} format={(value) => String(value)} onChange={(value) => updateConfig("samples", value)} />
+          <FieldRange id="input-amplitude" label="激励幅值" value={config.amplitude} min={0.2} max={1.5} step={0.05} format={(value) => value.toFixed(2)} onChange={(value) => updateConfig("amplitude", value)} />
+          <FieldRange id="process-noise" label="过程噪声标准差 σw" value={config.processNoise} min={0} max={0.12} step={0.005} format={(value) => value.toFixed(3)} onChange={(value) => updateConfig("processNoise", value)} />
+          <FieldRange id="measurement-noise" label="测量噪声标准差 σv" value={config.measurementNoise} min={0} max={0.12} step={0.005} format={(value) => value.toFixed(3)} onChange={(value) => updateConfig("measurementNoise", value)} />
+          <FieldRange id="sample-time" label="采样周期 Ts" value={config.sampleTime} min={0.002} max={0.05} step={0.002} format={(value) => `${value.toFixed(3)} s`} onChange={(value) => updateConfig("sampleTime", value)} />
+
+          <div className="field-inline">
+            <label className="field-label" htmlFor="random-seed">随机种子（保证复现）</label>
+            <input id="random-seed" className="field-number" type="number" min={1} max={999999} value={config.seed} onChange={(event) => updateConfig("seed", Math.max(1, Number(event.target.value) || 1))} />
+          </div>
+          <div className="button-row">
+            <button className="primary-button" onClick={runExperiment} disabled={busy}><Play size={15} />{busy ? "计算中…" : "运行辨识实验"}</button>
+            <button className="ghost-button" onClick={resetControls} disabled={busy}><RotateCcw size={14} />恢复默认参数</button>
+          </div>
+          <p className="small-hint">仿真对象为教学用一阶离散系统。过程噪声作用于状态方程，测量噪声作用于传感器输出。改变随机种子可生成另一组数据；相同参数和种子可复现实验。</p>
+        </div>
+
+        <div className="result-panel">
+          <div className="result-title">辨识结果与参数诊断</div>
+          {error ? <div className="error-message">{error}</div> : current ? (
+            <>
+              <div className="parameter-grid">
+                <div><span>估计 a</span><b>{current.result.a.toFixed(5)}</b><small>仿真真值 {current.truth.a.toFixed(3)}</small></div>
+                <div><span>估计 b</span><b>{current.result.b.toFixed(5)}</b><small>仿真真值 {current.truth.b.toFixed(3)}</small></div>
+                <div><span>估计 c</span><b>{current.result.c.toFixed(5)}</b><small>仿真真值 {current.truth.c.toFixed(3)}</small></div>
+              </div>
+              <div className="parameter-uncertainty">
+                <div><span>a 的近似 95% 区间</span><b>±{(1.96 * current.result.parameter_std.a).toFixed(5)}</b></div>
+                <div><span>b 的近似 95% 区间</span><b>±{(1.96 * current.result.parameter_std.b).toFixed(5)}</b></div>
+                <div><span>回归矩阵条件数</span><b>{current.result.condition_number.toFixed(2)}</b></div>
+              </div>
+              <div className="result-foot">
+                <span>RMSE <b>{current.result.rmse.toFixed(5)}</b></span>
+                <span>R² <b>{current.result.r2.toFixed(4)}</b></span>
+                <span>样本 <b>{current.result.samples}</b></span>
+              </div>
+              <div className="result-actions">
+                <span className="tiny-tag">合成数据 · 本地实验</span>
+                <button className="ghost-button" onClick={() => downloadCsv(current)}><Download size={13} />导出 CSV</button>
+              </div>
+            </>
+          ) : (
+            <div className="empty-result"><div className="empty-glyph">Σ</div><p>先配置激励与噪声，再运行辨识。</p><span>结果、置信度和拟合曲线将在这里显示</span></div>
+          )}
+        </div>
+      </div>
+
+      {current && (
+        <>
+          <div className="workbench-section-heading"><div><div className="eyebrow">SIGNAL INSPECTION</div><h3>信号与残差分析</h3></div><span className="tiny-tag">Ts = {current.config.sampleTime.toFixed(3)} s</span></div>
+          <IdentificationCharts
+            input={current.input}
+            measured={current.output.slice(1)}
+            predicted={current.result.predicted}
+            residual={current.result.residual}
+            sampleTime={current.config.sampleTime}
+          />
+          <section className="residual-summary">
+            <div><span>残差均值</span><b>{(current.result.residual.reduce((sum, value) => sum + value, 0) / current.result.residual.length).toFixed(6)}</b></div>
+            <div><span>残差标准差</span><b>{Math.sqrt(current.result.residual.reduce((sum, value) => sum + value * value, 0) / current.result.residual.length).toFixed(6)}</b></div>
+            <div><span>残差 lag-1 自相关</span><b>{(current.result.residual_autocorrelation[0] ?? 0).toFixed(4)}</b></div>
+            <div><span>回归条件数</span><b>{current.result.condition_number.toFixed(2)}</b></div>
+          </section>
+          <p className="small-hint">注意：当前是 ARX 最小二乘教学实验。测量噪声同时进入回归量 y[k] 时，普通最小二乘可能产生误差变量偏差；参数标准差为基于回归残差的近似估计，不等同于完整统计置信保证。</p>
+        </>
+      )}
+
+      <section className="history-panel">
+        <div className="workbench-section-heading"><div><div className="eyebrow">LOCAL RUN HISTORY</div><h3>本浏览器实验历史</h3></div><div className="history-actions"><span className="tiny-tag">{history.length} 条记录</span><button className="ghost-button" onClick={() => { setHistory([]); setCurrent(null); }} disabled={history.length === 0}><Trash2 size={13} />清空历史</button></div></div>
+        {history.length === 0 ? <div className="history-empty">运行实验后，记录会保存在当前浏览器中；不会上传到云端。</div> : (
+          <div className="history-list">
+            {history.map((item) => (
+              <button className={current?.id === item.id ? "history-item selected" : "history-item"} key={item.id} onClick={() => { setCurrent(item); setError(""); }}>
+                <span><strong>{item.config.excitation.toUpperCase()} · {item.config.samples} 点</strong><small>{new Date(item.createdAt).toLocaleString()}</small></span>
+                <span><b>a = {item.result.a.toFixed(4)}</b><small>RMSE {item.result.rmse.toFixed(4)}</small></span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }
