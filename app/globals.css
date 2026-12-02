@@ -263,3 +263,17 @@
 .quad-nmpc-current-state b{display:block;font:9px/1.6 var(--mono);color:#d2e0e8;overflow-wrap:anywhere}
 @media(max-width:1050px){.quad-nmpc-controls{grid-template-columns:1fr}.quad-nmpc-chart-grid{grid-template-columns:1fr}.quad-nmpc-current-state{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.quad-nmpc-target-grid,.quad-nmpc-metrics,.quad-nmpc-motors,.quad-nmpc-current-state{grid-template-columns:1fr}.quad-nmpc-command-bars>div{grid-template-columns:62px 1fr 42px}}
+
+/* OLS / instrumental-variable comparison */
+.quad-id-estimator-comparison{margin:12px 0;padding:12px;background:#0e1a28;border:1px solid #31465a;border-radius:7px}
+.quad-id-comparison-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.quad-id-comparison-heading strong{font-size:10px;color:#d5e2eb}
+.quad-id-comparison-heading span{font-size:8px}
+.quad-id-comparison-grid{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr;gap:6px}
+.quad-id-comparison-grid>div{display:flex;flex-direction:column;gap:7px;min-width:0}
+.quad-id-comparison-grid>div:first-child{color:#8297aa}
+.quad-id-comparison-grid span{font-size:8px;color:#8297aa}
+.quad-id-comparison-grid b{font:9px var(--mono);color:#cbd9e4;overflow-wrap:anywhere}
+.quad-id-instrument-strength{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid #263b50;color:#8fa6b9;font:8px var(--mono)}
+.quad-id-warning{color:#e7bf79}
+@media(max-width:560px){.quad-id-comparison-grid{grid-template-columns:1fr 1fr}.quad-id-comparison-grid>div{padding:6px 0}}
