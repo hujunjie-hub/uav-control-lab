@@ -447,7 +447,7 @@ export function QuadrotorMotorIdentificationLab() {
         throw new Error(typeof body?.detail === "string" ? body.detail : "独立验证 API 返回 " + response.status);
       }
       const validated = body as ValidationResponse;
-      setValidationHistory((previous) => [...previous, validated]);
+      setValidationHistory((previous) => [...previous, validated].slice(-40));
       setValidationDataset(null);
       setValidationFileName("");
       setValidationRunId("HOLDOUT-" + Date.now());
@@ -780,6 +780,14 @@ export function QuadrotorMotorIdentificationLab() {
             <span className="small-hint">{validationDataset ? validationDataset.commands.length + " 个独立控制间隔 · Ts " + validationSampleTime.toFixed(4) + " s" : "尚未导入验证数据"}</span>
           </div>
           {validationError && <div className="error-message">{validationError}</div>}
+        </section>
+      )}
+      {validationHistory.length > 0 && (
+        <section className="quad-id-validation-history">
+          <div className="workbench-section-heading">
+            <div><div className="eyebrow">HOLDOUT RESULTS / LOCAL HISTORY</div><h3>独立验证历史</h3></div>
+            <span className="tiny-tag">{validationHistory.reduce((total, batch) => total + batch.results.length, 0)} batches · local</span>
+          </div>
           {validationHistory.map((batch) => batch.results.map((item) => (
             <div className="quad-id-validation-result" key={batch.reference_run_id + ":" + item.run_id}>
               <div className="quad-id-validation-heading">
@@ -788,6 +796,7 @@ export function QuadrotorMotorIdentificationLab() {
                   {item.assessment === "parameter_drift_exceeds_limit" ? "检测到参数漂移" : item.assessment === "parameter_estimate_unavailable" ? "参数重估不可用" : "参数漂移在筛查阈值内"}
                 </span>
               </div>
+              <div className="small-hint">参考校准批次：{batch.reference_run_id}</div>
               <div className="quad-id-validation-metrics">
                 <div><span>电机转速 RMSE</span><b>{item.reference_prediction_metrics.motor_speed.rmse.toFixed(3)} rad/s</b></div>
                 <div><span>推力 RMSE</span><b>{item.reference_prediction_metrics.thrust.rmse.toFixed(4)} N</b></div>
@@ -803,8 +812,7 @@ export function QuadrotorMotorIdentificationLab() {
               {item.warnings.map((warning) => <p className="small-hint quad-id-warning" key={warning}>{warning}</p>)}
             </div>
           )))}
-          {validationHistory.length === 0 && <div className="empty-result"><p>尚无独立验证记录。</p><span>每导入一份独立批次 CSV 并运行验证，结果会累积在这里，便于横向比较工况。</span></div>}
-          <p className="small-hint">RMSE 是冻结参考模型在独立数据上的预测误差；参数漂移是该工况重新辨识值相对参考参数的变化。10% 等阈值只用于工程筛查，不能单独证明模型有效或可飞。</p>
+          <p className="small-hint">历史最多保留最近 40 条结果，存于当前浏览器本地，不上传云端。RMSE 是冻结参考模型在独立数据上的预测误差；参数漂移是该工况重新辨识值相对参考参数的变化。筛查阈值不能单独证明模型有效或可飞。</p>
         </section>
       )}
       {result && dataSource === "synthetic" && (
