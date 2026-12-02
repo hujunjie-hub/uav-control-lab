@@ -14,6 +14,9 @@ from app.routers.quadrotor import (
 from app.schemas import (
     QuadrotorNMPCRequest,
     QuadrotorNMPCResponse,
+    QuadrotorSILRolloutRequest,
+    QuadrotorSILRolloutResponse,
+    QuadrotorSILSample,
     QuadrotorSimulationRequest,
 )
 
@@ -452,5 +455,198 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
             else "已找到满足约束的可行解，但尚未达到最优收敛标准。"
             if status == "feasible_suboptimal"
             else "求解超过时间预算或未找到满足约束的可行解；control_authorized=false，不返回电机指令。调用方必须转交已有飞控 failsafe，不能将未验证的 NMPC 解用于执行器。"
+        ),
+    )
+
+
+@router.post(
+    "/quadrotor-sil-rollout",
+    response_model=QuadrotorSILRolloutResponse,
+)
+def run_quadrotor_sil_rollout(
+    request: QuadrotorSILRolloutRequest,
+) -> QuadrotorSILRolloutResponse:
+    """Run receding-horizon NMPC against a mismatched plant with sensor noise and disturbances."""
+    controller = request.controller
+    sample_time = controller.sample_time_s
+    horizon = controller.horizon
+    hover_speed = math.sqrt(
+        controller.mass_kg * GRAVITY_M_S2
+        / (4.0 * controller.thrust_coefficient_n_per_rad_s2)
+    )
+    plant_state = _initial_state(controller, hover_speed)
+    nominal_physics = _make_physics_request(controller)
+    disturbance = np.asarray(request.disturbance_force_ned_n, dtype=float)
+    plant_physics = nominal_physics.model_copy(update={
+        "mass_kg": controller.mass_kg * request.plant_mass_scale,
+        "inertia_kg_m2": [
+            value * request.plant_inertia_scale
+            for value in controller.inertia_kg_m2
+        ],
+        "thrust_coefficient_n_per_rad_s2": (
+            controller.thrust_coefficient_n_per_rad_s2
+            * request.plant_thrust_coefficient_scale
+        ),
+        "torque_coefficient_nm_per_rad_s2": (
+            controller.torque_coefficient_nm_per_rad_s2
+            * request.plant_torque_coefficient_scale
+        ),
+        "motor_time_constant_s": (
+            controller.motor_time_constant_s
+            * request.plant_motor_time_constant_scale
+        ),
+        "linear_drag_n_s_per_m": (
+            controller.linear_drag_n_s_per_m
+            * request.plant_linear_drag_scale
+        ),
+        "angular_damping_nm_s_per_rad": (
+            controller.angular_damping_nm_per_rad_s
+            * request.plant_angular_damping_scale
+        ),
+        "external_force_ned_n": (
+            np.asarray(controller.external_force_ned_n, dtype=float) + disturbance
+        ).tolist(),
+        "duration_s": sample_time,
+    })
+
+    rng = np.random.default_rng(request.random_seed)
+    warm_start = controller.warm_start_motor_commands
+    trace: list[QuadrotorSILSample] = []
+    steps_completed = 0
+    solver_failures = 0
+    total_solver_time_ms = 0.0
+    target_position = np.asarray(controller.target_position_ned_m, dtype=float)
+
+    for index in range(request.steps):
+        measured_state = plant_state.copy()
+        measured_state[0:3] += rng.normal(
+            0.0,
+            request.sensor_noise_position_std_m,
+            size=3,
+        )
+        measured_state[3:6] += rng.normal(
+            0.0,
+            request.sensor_noise_velocity_std_m_s,
+            size=3,
+        )
+        measured_euler_deg = (
+            _euler_from_quaternion(plant_state[6:10])
+            + rng.normal(0.0, request.sensor_noise_attitude_std_deg, size=3)
+        )
+        measured_state[6:10] = _quaternion_from_euler(
+            *np.radians(measured_euler_deg)
+        )
+        measured_state[10:13] += rng.normal(
+            0.0,
+            request.sensor_noise_body_rate_std_rad_s,
+            size=3,
+        )
+        measured_state[13:17] = np.maximum(
+            0.0,
+            measured_state[13:17] + rng.normal(
+                0.0,
+                request.sensor_noise_motor_speed_std_rad_s,
+                size=4,
+            ),
+        )
+
+        controller_request = controller.model_copy(update={
+            "initial_position_ned_m": measured_state[0:3].tolist(),
+            "initial_velocity_ned_m_s": measured_state[3:6].tolist(),
+            "initial_euler_deg": measured_euler_deg.tolist(),
+            "initial_body_rates_rad_s": measured_state[10:13].tolist(),
+            "initial_motor_speed_rad_s": measured_state[13:17].tolist(),
+            "warm_start_motor_commands": warm_start,
+        })
+
+        solve_start = time.perf_counter()
+        try:
+            result = solve_quadrotor_nmpc(controller_request)
+        except HTTPException as error:
+            elapsed_ms = (time.perf_counter() - solve_start) * 1000.0
+            total_solver_time_ms += elapsed_ms
+            solver_failures += 1
+            trace.append(QuadrotorSILSample(
+                step=index,
+                time_s=index * sample_time,
+                actual_position_ned_m=plant_state[0:3].tolist(),
+                measured_position_ned_m=measured_state[0:3].tolist(),
+                actual_velocity_ned_m_s=plant_state[3:6].tolist(),
+                actual_attitude_euler_deg=_euler_from_quaternion(plant_state[6:10]),
+                actual_motor_speeds_rad_s=plant_state[13:17].tolist(),
+                first_motor_commands=None,
+                solver_status=f"request_rejected_{error.status_code}",
+                solver_time_ms=elapsed_ms,
+                dynamics_max_residual=0.0,
+                control_authorized=False,
+            ))
+            break
+
+        total_solver_time_ms += result.solver_time_ms
+        if not result.control_authorized or result.first_motor_commands is None:
+            solver_failures += 1
+            trace.append(QuadrotorSILSample(
+                step=index,
+                time_s=index * sample_time,
+                actual_position_ned_m=plant_state[0:3].tolist(),
+                measured_position_ned_m=measured_state[0:3].tolist(),
+                actual_velocity_ned_m_s=plant_state[3:6].tolist(),
+                actual_attitude_euler_deg=_euler_from_quaternion(plant_state[6:10]),
+                actual_motor_speeds_rad_s=plant_state[13:17].tolist(),
+                first_motor_commands=None,
+                solver_status=result.status,
+                solver_time_ms=result.solver_time_ms,
+                dynamics_max_residual=result.dynamics_max_residual,
+                control_authorized=False,
+            ))
+            break
+
+        plant_state = _rk4_step(
+            plant_state,
+            np.asarray(result.first_motor_commands, dtype=float),
+            plant_physics,
+            sample_time,
+        )
+        steps_completed += 1
+        trace.append(QuadrotorSILSample(
+            step=steps_completed,
+            time_s=steps_completed * sample_time,
+            actual_position_ned_m=plant_state[0:3].tolist(),
+            measured_position_ned_m=measured_state[0:3].tolist(),
+            actual_velocity_ned_m_s=plant_state[3:6].tolist(),
+            actual_attitude_euler_deg=_euler_from_quaternion(plant_state[6:10]),
+            actual_motor_speeds_rad_s=plant_state[13:17].tolist(),
+            first_motor_commands=result.first_motor_commands,
+            solver_status=result.status,
+            solver_time_ms=result.solver_time_ms,
+            dynamics_max_residual=result.dynamics_max_residual,
+            control_authorized=True,
+        ))
+
+        if result.control_sequence:
+            warm_start = (
+                result.control_sequence[1:] + [result.control_sequence[-1]]
+                if len(result.control_sequence) > 1
+                else result.control_sequence
+            )
+
+    final_error = plant_state[0:3] - target_position
+    completed = steps_completed == request.steps
+    return QuadrotorSILRolloutResponse(
+        status="completed" if completed else "aborted_solver",
+        steps_requested=request.steps,
+        steps_completed=steps_completed,
+        solver_failures=solver_failures,
+        total_solver_time_ms=total_solver_time_ms,
+        final_position_ned_m=plant_state[0:3].tolist(),
+        final_velocity_ned_m_s=plant_state[3:6].tolist(),
+        final_position_error_ned_m=final_error.tolist(),
+        trace=trace,
+        message=(
+            "闭环 SIL 滚动仿真完成：每个采样点使用带噪声的测量状态重新求解，"
+            "将首个控制量施加到存在参数偏差和外部扰动的被控对象。结果仅用于软件在环分析，"
+            "不代表 HIL 或真实飞行验证。"
+            if completed
+            else "闭环 SIL 已中止：NMPC 求解失败、超时或请求被拒绝；失败步没有施加未经授权的电机指令。"
         ),
     )
