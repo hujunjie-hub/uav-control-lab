@@ -89,3 +89,18 @@ def test_quadrotor_reports_when_maximum_thrust_cannot_hover():
     assert body["hover_feasible"] is False
     assert body["hover_motor_command"] > 1.0
     assert body["thrust_to_weight_ratio"] < 1.0
+
+
+def test_opposite_rotor_spin_groups_generate_yaw_reaction_torque():
+    payload = default_payload()
+    payload["duration_s"] = 0.5
+    hover = payload["motor_commands"][0]
+    payload["motor_commands"] = [min(1.0, hover + 0.05), max(0.0, hover - 0.05),
+                                 min(1.0, hover + 0.05), max(0.0, hover - 0.05)]
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "completed"
+    assert body["final_attitude_euler_deg"][2] < -0.1
