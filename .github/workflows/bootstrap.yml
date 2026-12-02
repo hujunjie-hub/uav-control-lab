@@ -56,6 +56,40 @@ jobs:
               raise SystemExit("Could not validate and restore the staged source archive.")
           PY
           cp -a /tmp/uav-bootstrap/uav-control-lab/. .
+          python - <<'PY'
+          from pathlib import Path
+
+          replacements = {
+              "app/identification/page.tsx": [
+                  ('import { Activity, AudioWaveform, Database, Info, Waves } from "lucide-react";',
+                   'import { AudioWaveform, Database, Info, Waves } from "lucide-react";'),
+              ],
+              "app/page.tsx": [
+                  ("MoveRight, RadioTower, ShieldCheck, Waypoints",
+                   "MoveRight, ShieldCheck, Waypoints"),
+              ],
+              "components/app-shell.tsx": [
+                  ("  Activity, BookOpen, Boxes, BrainCircuit, ChartNoAxesCombined, CircleHelp,\n"
+                   "  ClipboardList, Compass, Cpu, Database, FlaskConical, Gauge, GraduationCap,\n"
+                   "  Home, Library, RadioTower, SlidersHorizontal, Workflow,",
+                   "  Activity, Boxes, BrainCircuit, ClipboardList, FlaskConical, Gauge,\n"
+                   "  GraduationCap, Home, Library, RadioTower, Workflow,"),
+              ],
+              "components/identification-lab.tsx": [
+                  ("const n = 120; let y = [0]; const u: number[] = [];",
+                   "const n = 120; const y = [0]; const u: number[] = [];"),
+              ],
+          }
+
+          for filename, pairs in replacements.items():
+              path = Path(filename)
+              content = path.read_text()
+              for old, new in pairs:
+                  if old not in content:
+                      raise SystemExit(f"Expected lint cleanup pattern not found in {filename}: {old!r}")
+                  content = content.replace(old, new)
+              path.write_text(content)
+          PY
           rm -rf .bootstrap
           rm -f .github/workflows/bootstrap.yml
 
