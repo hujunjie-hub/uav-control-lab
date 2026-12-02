@@ -416,7 +416,7 @@ export function QuadrotorNMPCWorkbench() {
             <button className="primary-button" onClick={solve} disabled={busy}><Play size={15} />{busy ? "SQP 求解中…" : "求解非线性 MPC"}</button>
             <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />重置实验</button>
           </div>
-          <p className="small-hint">控制输入是四个电机的归一化目标转速，不是 PWM。当前求解器为 SciPy SLSQP（SQP）+ RK4 多重打靶；初始控制序列由目标方向生成启发式差动，再由 SQP 优化。时间预算是求解后判定阈值，不是硬实时中断。预算超限或约束不可行时，不返回可执行首控制量。</p>
+          <p className="small-hint">控制输入是四个电机的归一化目标转速，不是 PWM。当前求解器为 SciPy SLSQP（SQP）+ RK4 多重打靶；初始控制序列由目标方向生成启发式差动，再由 SQP 优化。时间预算通过 SQP 迭代边界回调实施软截止；无法中断正在执行的单次迭代，因此不是硬实时保证。预算超限或约束不可行时，不返回可执行首控制量。</p>
         </div>
 
         <div className="result-panel quad-nmpc-result">
