@@ -104,3 +104,43 @@ def test_opposite_rotor_spin_groups_generate_yaw_reaction_torque():
     body = response.json()
     assert body["status"] == "completed"
     assert body["final_attitude_euler_deg"][2] < -0.1
+
+
+def test_motor_command_change_occurs_at_exact_requested_time():
+    payload = default_payload()
+    payload["duration_s"] = 0.5
+    payload["motor_command_change_time_s"] = 0.253
+    hover = payload["motor_commands"][0]
+    payload["motor_commands"] = [min(1.0, hover + 0.05), min(1.0, hover + 0.05),
+                                 max(0.0, hover - 0.05), max(0.0, hover - 0.05)]
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    change_sample = next(sample for sample in body["trace"] if abs(sample["time_s"] - 0.253) < 1e-9)
+    assert max(abs(value) for value in change_sample["attitude_euler_deg"]) < 1e-8
+    assert body["final_attitude_euler_deg"][0] < -0.05
+    assert body["motor_command_change_time_s"] == 0.253
+
+
+def test_constant_external_north_force_accelerates_northward():
+    payload = default_payload()
+    payload["duration_s"] = 0.5
+    payload["external_force_ned_n"] = [1.0, 0.0, 0.0]
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["final_position_ned_m"][0] > 0.0
+    assert body["external_force_ned_n"] == [1.0, 0.0, 0.0]
+
+
+def test_motor_command_change_time_cannot_exceed_duration():
+    payload = default_payload()
+    payload["motor_command_change_time_s"] = 2.5
+
+    response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+    assert response.status_code == 422
