@@ -1,0 +1,478 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useState } from "react";
+import type { Data, Layout } from "plotly.js";
+import { Activity, Download, Play, RotateCcw, StepForward } from "lucide-react";
+
+const Plot = dynamic(() => import("react-plotly.js"), {
+  ssr: false,
+  loading: () => <div className="chart-loading">正在载入 NMPC 预测轨迹…</div>,
+});
+
+type Config = {
+  mass: number;
+  armLength: number;
+  inertiaX: number;
+  inertiaY: number;
+  inertiaZ: number;
+  thrustCoefficient: number;
+  torqueCoefficient: number;
+  maxMotorSpeed: number;
+  motorTimeConstant: number;
+  linearDrag: number;
+  angularDamping: number;
+  sampleTime: number;
+  horizon: number;
+  targetNorth: number;
+  targetEast: number;
+  targetDown: number;
+  qPosition: number;
+  qVelocity: number;
+  qAttitude: number;
+  qBodyRates: number;
+  rMotor: number;
+  rMotorDelta: number;
+  maxVelocity: number;
+  maxTilt: number;
+  maxBodyRate: number;
+  timeLimit: number;
+  maxIterations: number;
+};
+
+type CurrentState = {
+  position: number[];
+  velocity: number[];
+  attitude: number[];
+  bodyRates: number[];
+  motorSpeeds: number[];
+};
+
+type NMPCResponse = {
+  status: string;
+  feasible: boolean;
+  solver_name: string;
+  solver_time_ms: number;
+  iterations: number;
+  objective: number | null;
+  warm_start_used: boolean;
+  dynamics_max_residual: number;
+  max_predicted_velocity_m_s: number;
+  peak_tilt_deg: number;
+  first_motor_commands: number[] | null;
+  control_sequence: number[][];
+  predicted_positions_ned_m: number[][];
+  predicted_velocities_ned_m_s: number[][];
+  predicted_attitude_euler_deg: number[][];
+  predicted_body_rates_rad_s: number[][];
+  predicted_motor_speeds_rad_s: number[][];
+  active_constraints: string[];
+  message: string;
+};
+
+const DEFAULT_CONFIG: Config = {
+  mass: 1.5,
+  armLength: 0.23,
+  inertiaX: 0.029,
+  inertiaY: 0.029,
+  inertiaZ: 0.055,
+  thrustCoefficient: 8.5e-6,
+  torqueCoefficient: 1.6e-7,
+  maxMotorSpeed: 900,
+  motorTimeConstant: 0.04,
+  linearDrag: 0.12,
+  angularDamping: 0.002,
+  sampleTime: 0.01,
+  horizon: 8,
+  targetNorth: 1,
+  targetEast: 0,
+  targetDown: 0,
+  qPosition: 20,
+  qVelocity: 4,
+  qAttitude: 12,
+  qBodyRates: 1,
+  rMotor: 0.5,
+  rMotorDelta: 2,
+  maxVelocity: 5,
+  maxTilt: 25,
+  maxBodyRate: 4,
+  timeLimit: 2,
+  maxIterations: 40,
+};
+
+const IDENTIFIED_PARAMETERS_STORAGE_KEY = "uav-control-lab:quadrotor-identified-parameters:v1";
+const MOTOR_LABELS = ["M1 前右", "M2 后右", "M3 后左", "M4 前左"];
+
+function createInitialState(config: Config): CurrentState {
+  const hoverSpeed = Math.sqrt(
+    config.mass * 9.80665 / (4 * config.thrustCoefficient),
+  );
+  return {
+    position: [0, 0, 0],
+    velocity: [0, 0, 0],
+    attitude: [0, 0, 0],
+    bodyRates: [0, 0, 0],
+    motorSpeeds: [hoverSpeed, hoverSpeed, hoverSpeed, hoverSpeed],
+  };
+}
+
+function RangeControl({
+  id, label, value, min, max, step, format, onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  format: (value: number) => string;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="lab-field">
+      <div className="control-row"><label htmlFor={id}>{label}</label><strong>{format(value)}</strong></div>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+    </div>
+  );
+}
+
+function NumberControl({
+  id, label, value, min, max, step, onChange,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="lab-field">
+      <div className="control-row"><label htmlFor={id}>{label}</label></div>
+      <input id={id} className="field-number" type="number" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Math.min(max, Math.max(min, Number(event.target.value) || 0)))} />
+    </div>
+  );
+}
+
+const chartLayout: Partial<Layout> = {
+  autosize: true,
+  height: 320,
+  margin: { l: 0, r: 0, t: 6, b: 6 },
+  paper_bgcolor: "rgba(0,0,0,0)",
+  plot_bgcolor: "rgba(0,0,0,0)",
+  font: { color: "#9aabc0", family: "Manrope, sans-serif", size: 10 },
+  showlegend: true,
+  legend: { orientation: "h", y: -0.1, font: { size: 9 } },
+  scene: {
+    aspectmode: "data",
+    xaxis: { title: { text: "北 N (m)" }, gridcolor: "#243247", backgroundcolor: "#111c2a", color: "#9aabc0" },
+    yaxis: { title: { text: "东 E (m)" }, gridcolor: "#243247", backgroundcolor: "#111c2a", color: "#9aabc0" },
+    zaxis: { title: { text: "地 D (m)" }, gridcolor: "#243247", backgroundcolor: "#111c2a", color: "#9aabc0", autorange: "reversed" },
+    bgcolor: "#111c2a",
+  },
+};
+
+export function QuadrotorNMPCWorkbench() {
+  const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
+  const [currentState, setCurrentState] = useState<CurrentState>(() => createInitialState(DEFAULT_CONFIG));
+  const [warmStart, setWarmStart] = useState<number[][] | null>(null);
+  const [result, setResult] = useState<NMPCResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
+    setConfig((previous) => ({ ...previous, [key]: value }));
+    setWarmStart(null);
+    setResult(null);
+    setError("");
+    setNotice("");
+  }
+
+  function loadIdentifiedParameters() {
+    try {
+      const raw = window.localStorage.getItem(IDENTIFIED_PARAMETERS_STORAGE_KEY);
+      if (!raw) {
+        setNotice("当前浏览器没有已保存的推进系统辨识参数。");
+        return;
+      }
+      const draft = JSON.parse(raw) as {
+        id?: string;
+        validationStatus?: string;
+        parameters?: {
+          thrustCoefficient?: number;
+          torqueCoefficient?: number;
+          motorTimeConstant?: number;
+        };
+      };
+      const parameters = draft.parameters;
+      if (
+        !parameters
+        || !Number.isFinite(parameters.thrustCoefficient)
+        || !Number.isFinite(parameters.torqueCoefficient)
+        || !Number.isFinite(parameters.motorTimeConstant)
+        || (parameters.thrustCoefficient ?? 0) <= 0
+        || (parameters.torqueCoefficient ?? 0) <= 0
+        || (parameters.motorTimeConstant ?? 0) <= 0
+      ) {
+        throw new Error("辨识参数文件格式无效。");
+      }
+      const next = {
+        ...config,
+        thrustCoefficient: parameters.thrustCoefficient as number,
+        torqueCoefficient: parameters.torqueCoefficient as number,
+        motorTimeConstant: parameters.motorTimeConstant as number,
+      };
+      setConfig(next);
+      setCurrentState(createInitialState(next));
+      setWarmStart(null);
+      setResult(null);
+      setNotice(
+        "已载入 " + (draft.id ?? "辨识记录")
+        + (draft.validationStatus === "synthetic-only"
+          ? "。参数来自合成数据，仅用于算法演示。"
+          : "。参数来自 CSV 台架数据，独立验证前不可用于真实飞行。"),
+      );
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : "读取辨识参数失败。");
+    }
+  }
+
+  async function solve() {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setResult(null);
+    try {
+      const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
+      const response = await fetch(base + "/nmpc/quadrotor-position", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mass_kg: config.mass,
+          arm_length_m: config.armLength,
+          inertia_kg_m2: [config.inertiaX, config.inertiaY, config.inertiaZ],
+          thrust_coefficient_n_per_rad_s2: config.thrustCoefficient,
+          torque_coefficient_nm_per_rad_s2: config.torqueCoefficient,
+          max_motor_speed_rad_s: config.maxMotorSpeed,
+          motor_time_constant_s: config.motorTimeConstant,
+          linear_drag_n_s_per_m: config.linearDrag,
+          angular_damping_nm_s_per_rad: config.angularDamping,
+          sample_time_s: config.sampleTime,
+          horizon: config.horizon,
+          initial_position_ned_m: currentState.position,
+          initial_velocity_ned_m_s: currentState.velocity,
+          initial_euler_deg: currentState.attitude,
+          initial_body_rates_rad_s: currentState.bodyRates,
+          initial_motor_speed_rad_s: currentState.motorSpeeds,
+          target_position_ned_m: [config.targetNorth, config.targetEast, config.targetDown],
+          target_euler_deg: [0, 0, 0],
+          q_position: config.qPosition,
+          q_velocity: config.qVelocity,
+          q_attitude: config.qAttitude,
+          q_body_rates: config.qBodyRates,
+          r_motor: config.rMotor,
+          r_motor_delta: config.rMotorDelta,
+          max_velocity_m_s: config.maxVelocity,
+          max_tilt_deg: config.maxTilt,
+          max_body_rate_rad_s: config.maxBodyRate,
+          time_limit_s: config.timeLimit,
+          max_iterations: config.maxIterations,
+          warm_start_motor_commands: warmStart,
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(typeof body?.detail === "string" ? body.detail : "NMPC API 返回 " + response.status);
+      }
+      setResult(body as NMPCResponse);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "四旋翼 NMPC 求解失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function executeFirstPredictedStep() {
+    if (!result?.feasible || !result.control_sequence.length) return;
+    const nextPosition = result.predicted_positions_ned_m[0];
+    const nextVelocity = result.predicted_velocities_ned_m_s[0];
+    const nextAttitude = result.predicted_attitude_euler_deg[0];
+    const nextRates = result.predicted_body_rates_rad_s[0];
+    const nextMotorSpeeds = result.predicted_motor_speeds_rad_s[0];
+    if (!nextPosition || !nextVelocity || !nextAttitude || !nextRates || !nextMotorSpeeds) return;
+    const lastControl = result.control_sequence[result.control_sequence.length - 1];
+    if (!lastControl) return;
+    setCurrentState({
+      position: [...nextPosition],
+      velocity: [...nextVelocity],
+      attitude: [...nextAttitude],
+      bodyRates: [...nextRates],
+      motorSpeeds: [...nextMotorSpeeds],
+    });
+    setWarmStart([
+      ...result.control_sequence.slice(1).map((control) => [...control]),
+      [...lastControl],
+    ]);
+    setResult(null);
+    setNotice("已在 SIL 预测模型中推进一个采样周期，并将剩余控制序列左移作为下一次 Warm Start。这里推进的是模型预测状态，不是真实飞行器反馈。");
+  }
+
+  function reset() {
+    setConfig(DEFAULT_CONFIG);
+    setCurrentState(createInitialState(DEFAULT_CONFIG));
+    setWarmStart(null);
+    setResult(null);
+    setError("");
+    setNotice("");
+  }
+
+  const trajectoryData: Data[] = result ? [
+    {
+      type: "scatter3d",
+      mode: "lines+markers",
+      name: "NMPC 预测轨迹",
+      x: result.predicted_positions_ned_m.map((point) => point[0]),
+      y: result.predicted_positions_ned_m.map((point) => point[1]),
+      z: result.predicted_positions_ned_m.map((point) => point[2]),
+      line: { width: 4 },
+      marker: { size: 3 },
+    },
+    {
+      type: "scatter3d",
+      mode: "markers",
+      name: "目标位置",
+      x: [config.targetNorth],
+      y: [config.targetEast],
+      z: [config.targetDown],
+      marker: { size: 6, symbol: "diamond" },
+    },
+    {
+      type: "scatter3d",
+      mode: "markers",
+      name: "当前状态",
+      x: [currentState.position[0]],
+      y: [currentState.position[1]],
+      z: [currentState.position[2]],
+      marker: { size: 5, symbol: "circle" },
+    },
+  ] : [];
+
+  return (
+    <section className="panel quadrotor-nmpc-workbench">
+      <div className="panel-heading">
+        <div><div className="eyebrow">NONLINEAR MPC / RK4 MULTIPLE SHOOTING</div><h2>四旋翼六自由度 NMPC</h2></div>
+        <span className="tiny-tag">17 states · 4 motor inputs · SQP</span>
+      </div>
+      <p className="panel-intro">直接使用六自由度物理模型作为非线性预测约束。每个预测节点包含位置、速度、四元数、机体系角速度和四电机转速；优化变量同时包含预测状态与电机指令。求解后可在 SIL 预测模型中推进一步，再用新状态和移位控制序列重新求解。</p>
+      <div className="quad-nmpc-import-row">
+        <button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入推进系统辨识参数</button>
+        <span>{warmStart ? "Warm Start 已就绪" : "首次求解使用悬停电机指令作为初值"}</span>
+      </div>
+      {notice && <p className="small-hint quad-nmpc-notice">{notice}</p>}
+
+      <div className="lab-panel quad-nmpc-controls">
+        <div className="lab-controls">
+          <div className="lab-section-label">REFERENCE / LOCAL TARGET (NED)</div>
+          <div className="quad-nmpc-target-grid">
+            <NumberControl id="nmpc-target-n" label="目标北向 N (m)" value={config.targetNorth} min={-20} max={20} step={0.1} onChange={(value) => updateConfig("targetNorth", value)} />
+            <NumberControl id="nmpc-target-e" label="目标东向 E (m)" value={config.targetEast} min={-20} max={20} step={0.1} onChange={(value) => updateConfig("targetEast", value)} />
+            <NumberControl id="nmpc-target-d" label="目标地向 D (m)" value={config.targetDown} min={-20} max={20} step={0.1} onChange={(value) => updateConfig("targetDown", value)} />
+          </div>
+
+          <div className="lab-section-label quad-divider">PREDICTION / COMPUTE BUDGET</div>
+          <RangeControl id="nmpc-dt" label="控制采样周期 Ts" value={config.sampleTime} min={0.005} max={0.02} step={0.005} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("sampleTime", value)} />
+          <RangeControl id="nmpc-horizon" label="预测步长 N" value={config.horizon} min={4} max={15} step={1} format={(value) => value.toFixed(0) + " 步"} onChange={(value) => updateConfig("horizon", value)} />
+          <RangeControl id="nmpc-time-limit" label="求解时间预算" value={config.timeLimit} min={0.25} max={5} step={0.25} format={(value) => value.toFixed(2) + " s"} onChange={(value) => updateConfig("timeLimit", value)} />
+          <RangeControl id="nmpc-iterations" label="SQP 最大迭代次数" value={config.maxIterations} min={5} max={150} step={5} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("maxIterations", value)} />
+
+          <div className="lab-section-label quad-divider">COST WEIGHTS</div>
+          <RangeControl id="nmpc-q-position" label="位置误差权重 Qp" value={config.qPosition} min={1} max={100} step={1} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("qPosition", value)} />
+          <RangeControl id="nmpc-q-velocity" label="速度误差权重 Qv" value={config.qVelocity} min={0} max={30} step={0.5} format={(value) => value.toFixed(1)} onChange={(value) => updateConfig("qVelocity", value)} />
+          <RangeControl id="nmpc-q-attitude" label="姿态误差权重 Qatt" value={config.qAttitude} min={1} max={100} step={1} format={(value) => value.toFixed(0)} onChange={(value) => updateConfig("qAttitude", value)} />
+          <RangeControl id="nmpc-r-motor" label="电机输入权重 R" value={config.rMotor} min={0.01} max={5} step={0.05} format={(value) => value.toFixed(2)} onChange={(value) => updateConfig("rMotor", value)} />
+          <RangeControl id="nmpc-r-delta" label="电机变化率权重 Δu" value={config.rMotorDelta} min={0} max={10} step={0.1} format={(value) => value.toFixed(1)} onChange={(value) => updateConfig("rMotorDelta", value)} />
+
+          <div className="lab-section-label quad-divider">HARD CONSTRAINTS</div>
+          <RangeControl id="nmpc-max-velocity" label="最大速度" value={config.maxVelocity} min={1} max={15} step={0.5} format={(value) => value.toFixed(1) + " m/s"} onChange={(value) => updateConfig("maxVelocity", value)} />
+          <RangeControl id="nmpc-max-tilt" label="最大倾角" value={config.maxTilt} min={5} max={45} step={1} format={(value) => value.toFixed(0) + "°"} onChange={(value) => updateConfig("maxTilt", value)} />
+          <RangeControl id="nmpc-max-rate" label="最大机体系角速度" value={config.maxBodyRate} min={1} max={10} step={0.5} format={(value) => value.toFixed(1) + " rad/s"} onChange={(value) => updateConfig("maxBodyRate", value)} />
+
+          <details className="quad-nmpc-advanced">
+            <summary>物理模型参数（默认值）</summary>
+            <RangeControl id="nmpc-mass" label="整机质量" value={config.mass} min={0.8} max={3.5} step={0.05} format={(value) => value.toFixed(2) + " kg"} onChange={(value) => updateConfig("mass", value)} />
+            <RangeControl id="nmpc-kf" label="推力系数 kf" value={config.thrustCoefficient} min={4e-6} max={14e-6} step={0.25e-6} format={(value) => value.toExponential(2)} onChange={(value) => updateConfig("thrustCoefficient", value)} />
+            <RangeControl id="nmpc-km" label="反扭矩系数 km" value={config.torqueCoefficient} min={0.8e-7} max={3e-7} step={0.1e-7} format={(value) => value.toExponential(2)} onChange={(value) => updateConfig("torqueCoefficient", value)} />
+            <RangeControl id="nmpc-tau" label="电机时间常数 τm" value={config.motorTimeConstant} min={0.02} max={0.12} step={0.005} format={(value) => value.toFixed(3) + " s"} onChange={(value) => updateConfig("motorTimeConstant", value)} />
+          </details>
+
+          <div className="button-row">
+            <button className="primary-button" onClick={solve} disabled={busy}><Play size={15} />{busy ? "SQP 求解中…" : "求解非线性 MPC"}</button>
+            <button className="ghost-button" onClick={reset} disabled={busy}><RotateCcw size={14} />重置实验</button>
+          </div>
+          <p className="small-hint">控制输入是四个电机的归一化目标转速，不是 PWM。当前求解器为 SciPy SLSQP（SQP）+ RK4 多重打靶；计算预算超限或约束不可行时，不返回可执行首控制量。</p>
+        </div>
+
+        <div className="result-panel quad-nmpc-result">
+          <div className="result-title">非线性优化诊断</div>
+          {error ? <div className="error-message">{error}</div> : result ? (
+            <>
+              <div className="quad-nmpc-status"><span className={result.feasible ? "state-current" : "state-muted"}>{result.status}</span><span>{result.iterations} 次迭代</span><span>{result.solver_time_ms.toFixed(1)} ms</span></div>
+              <div className="parameter-grid quad-nmpc-metrics">
+                <div><span>目标函数 J</span><b>{result.objective?.toFixed(3) ?? "—"}</b></div>
+                <div><span>动力学最大残差</span><b>{result.dynamics_max_residual.toExponential(2)}</b></div>
+                <div><span>峰值预测速度</span><b>{result.max_predicted_velocity_m_s.toFixed(2)} m/s</b></div>
+                <div><span>峰值倾角</span><b>{result.peak_tilt_deg.toFixed(2)}°</b></div>
+              </div>
+              {result.first_motor_commands && (
+                <div className="quad-nmpc-motors">
+                  {result.first_motor_commands.map((command, index) => (
+                    <div key={index}><span>{MOTOR_LABELS[index]}</span><b>{(command * 100).toFixed(1)}%</b></div>
+                  ))}
+                </div>
+              )}
+              <div className="small-hint">Warm Start：{result.warm_start_used ? "已使用上一轮移位控制序列" : "未使用，采用悬停初值"}</div>
+              <div className="small-hint">活跃约束：{result.active_constraints.length ? result.active_constraints.join(" · ") : "无"}</div>
+              <p className="small-hint">{result.message}</p>
+              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.feasible}><StepForward size={14} />在 SIL 预测模型中推进首个采样周期</button>
+            </>
+          ) : (
+            <div className="empty-result"><div className="empty-glyph">NMPC</div><p>设置目标位置、预测步长和约束后运行 SQP。</p><span>优化状态、首个电机指令、预测轨迹和约束活动将在这里显示。</span></div>
+          )}
+          {notice && <p className="small-hint quad-nmpc-notice">{notice}</p>}
+        </div>
+      </div>
+
+      {result && (
+        <>
+          <div className="workbench-section-heading quad-nmpc-chart-heading">
+            <div><div className="eyebrow">MULTIPLE-SHOOTING PREDICTION</div><h3>预测轨迹与状态</h3></div>
+            <span className="tiny-tag">{config.horizon} steps · {config.sampleTime.toFixed(3)} s</span>
+          </div>
+          <div className="quad-nmpc-chart-grid">
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>三维预测轨迹</strong><span>NED · m</span></div>
+              <Plot data={trajectoryData} layout={chartLayout} config={{ displayModeBar: true, displaylogo: false, responsive: true }} useResizeHandler style={{ width: "100%" }} />
+            </section>
+            <section className="chart-card">
+              <div className="chart-card-heading"><strong>四电机首步指令</strong><span>uᵢ · 0…1</span></div>
+              <div className="quad-nmpc-command-bars">
+                {(result.first_motor_commands ?? [0, 0, 0, 0]).map((value, index) => (
+                  <div key={index}><span>{MOTOR_LABELS[index]}</span><div><i style={{ width: (value * 100) + "%" }} /></div><b>{(value * 100).toFixed(1)}%</b></div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </>
+      )}
+
+      <div className="quad-nmpc-current-state">
+        <div><span>当前 SIL 位置 N / E / D</span><b>{currentState.position.map((value) => value.toFixed(3)).join(" / ")} m</b></div>
+        <div><span>当前速度 N / E / D</span><b>{currentState.velocity.map((value) => value.toFixed(3)).join(" / ")} m/s</b></div>
+        <div><span>当前姿态 Roll / Pitch / Yaw</span><b>{currentState.attitude.map((value) => value.toFixed(2)).join(" / ")}°</b></div>
+        <div><span>当前四电机转速</span><b>{currentState.motorSpeeds.map((value) => value.toFixed(0)).join(" / ")} rad/s</b></div>
+      </div>
+    </section>
+  );
+}
