@@ -165,6 +165,8 @@ class QuadrotorSimulationResponse(BaseModel):
     integration_steps: int
     duration_s: float
     sample_time_s: float
+    motor_command_change_time_s: float
+    external_force_ned_n: list[float]
     hover_motor_command: float
     hover_feasible: bool
     thrust_to_weight_ratio: float
