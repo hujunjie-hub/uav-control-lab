@@ -1,5 +1,6 @@
-import numpy as np
 from types import SimpleNamespace
+
+import numpy as np
 from fastapi.testclient import TestClient
 
 from app.routers import nmpc as nmpc_router
