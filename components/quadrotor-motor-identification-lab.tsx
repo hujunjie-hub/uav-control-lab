@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Data, Layout } from "plotly.js";
 import { Activity, Download, Play, RotateCcw, Save, Upload } from "lucide-react";
 
@@ -139,6 +139,7 @@ const DEFAULT_CONFIG: Config = {
 };
 
 const STORAGE_KEY = "uav-control-lab:quadrotor-identified-parameters:v1";
+const VALIDATION_HISTORY_KEY = "uav-control-lab:quadrotor-validation-history:v1";
 const ROTOR_SPIN_SIGNS = [1, -1, 1, -1];
 const MOTOR_LABELS = ["M1 前右", "M2 后右", "M3 后左", "M4 前左"];
 
@@ -270,6 +271,30 @@ export function QuadrotorMotorIdentificationLab() {
   const [validationBusy, setValidationBusy] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [validationHistory, setValidationHistory] = useState<ValidationResponse[]>([]);
+  const [validationHistoryLoaded, setValidationHistoryLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(VALIDATION_HISTORY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as ValidationResponse[];
+        if (Array.isArray(parsed)) setValidationHistory(parsed);
+      }
+    } catch {
+      setNotice("读取本地独立验证历史失败；当前会话仍可继续验证。");
+    } finally {
+      setValidationHistoryLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!validationHistoryLoaded) return;
+    try {
+      window.localStorage.setItem(VALIDATION_HISTORY_KEY, JSON.stringify(validationHistory));
+    } catch {
+      setNotice("独立验证结果无法写入浏览器本地存储；请保留当前页面或截图记录。");
+    }
+  }, [validationHistory, validationHistoryLoaded]);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
