@@ -34,6 +34,8 @@
 - Editable continuous-time A/B matrices and sample time.
 - ZOH matrix-exponential results with live Ad/Bd display.
 - RK4 step-size control and numerical comparison against ZOH under matched input-hold assumptions.
+- Classical RK4 derivation from Taylor matching and Butcher order conditions; expose all four intermediate states/slopes and derive the 1:2:2:1 weights.
+- Compare Euler, midpoint RK2, classical RK4, and a refined RK4 reference; measure observed global convergence order while varying substeps per control interval.
 - Continuous reference response, discrete response, and discretization-error plots.
 
 ## Phase 3 — Interactive MPC workbench (current)
@@ -89,13 +91,23 @@
 - [x] Add live two-step QP coefficient, ZOH matrix, and noisy-identification workbenches.
 - [x] Add formula trace links for core equations to prerequisites, variable anchors, implementation source, and related experiments.
 
+## Phase 5.2 — RK4 derivation and NMPC integration (implemented)
+
+- [x] Derive the classical four-stage Butcher tableau from Taylor-series order conditions; solve the weights and verify all fourth-order conditions.
+- [x] Clarify that kᵢ are state derivatives, not increments; show why k₂ and k₃ share a midpoint time but use different predicted states.
+- [x] Distinguish local truncation error O(h⁵) from global error O(h⁴), including the expected 16× error reduction when h is halved in the asymptotic regime.
+- [x] Add a nonlinear translation workbench with live stage states/slopes, Euler/RK2/RK4 response curves, refined RK4 reference, and measured convergence order.
+- [x] Trace RK4 equations to the variable dictionary, four-rotor model implementation, NMPC multiple-shooting constraints, and the related experiment.
+- [x] Document the current NMPC integration choice (one RK4 step per control interval, M=1), zero-order-held motor command, and quaternion normalization.
+- [x] Add a backend regression test for fourth-order convergence using the analytic first-order motor-lag solution.
+
 ## Remaining Phase 5 audit
 
-- [ ] Continue chapter-by-chapter equation coverage beyond the four priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.
+- [ ] Continue chapter-by-chapter equation coverage beyond the five priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.
 - [ ] Compare repeated definitions across pages and backend schemas; keep one authoritative convention for units, frames, state order, and noise assumptions.
 - [ ] Add derivation checkpoints and misconception prompts at the points where learners commonly jump from one equation to the next.
 - [ ] Link the general experiment registry to derivation-specific run configurations and replay.
-- [ ] Add automated front-end interaction tests for the four derivation workbenches.
+- [ ] Add automated front-end interaction tests for the five derivation workbenches.
 
 ## Phase 6 — Advanced integrated simulation and teaching scenarios
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.

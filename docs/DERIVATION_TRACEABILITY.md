@@ -24,6 +24,7 @@ The platform remains a teaching and software-simulation environment. Hardware de
 | Statistical identification | State/measurement noise → regression matrix → least-squares objective → normal equations → residual variance → covariance assumptions → errors-in-variables / IV | Change sample count, process noise, measurement noise, and seed; inspect data, ΦᵀΦ, ΦᵀY, estimates, residuals, and uncertainty | backend/app/routers/identification.py |
 | ZOH | LTI differential equation → variation-of-constants solution → input integral → variable substitution → augmented matrix exponential | Change sample time; inspect A_d, B_d, and the augmented exponential for a double integrator | backend/app/routers/discretization.py |
 | MPC H/q | Stacked prediction → quadratic tracking cost → substitution → quadratic expansion → QP coefficients → inequality conversion | Change sample time, initial state, reference, and Q/R; inspect Ā, B̄, H, and q | backend/app/routers/mpc.py |
+| RK4 | Taylor matching → explicit stage structure → Butcher order conditions → solve b=[1,2,2,1]/6 → local/global error | Inspect k₁–k₄ predicted states and slopes; vary Tₛ and substeps; compare Euler/RK2/RK4 and observed convergence order | backend/app/routers/quadrotor.py; backend/app/routers/nmpc.py |
 
 ## Equation trace contract
 
@@ -38,9 +39,9 @@ The MathBlock trace metadata renders these links. Dictionary row IDs use the var
 
 ## Coverage status
 
-The first implementation covers the four highest-priority derivation chains and their key equations. It does not yet mean every formula in every chapter has been audited. Remaining work:
+The current implementation covers five priority derivation chains and their key equations. This is a focused baseline, not proof that every formula in every chapter has been audited. Remaining work:
 
-- audit all major equations in foundations, dynamics, propulsion identification, RK4, MPC, NMPC, and closed-loop simulation;
+- audit all major equations in foundations, dynamics, propulsion identification, RK4 implementation edge cases, MPC, NMPC, and closed-loop simulation;
 - reconcile repeated symbol definitions against backend request/response schemas;
 - add explicit variable/frame/unit definitions wherever a formula is currently only accompanied by prose;
 - add learner checkpoints for derivation transitions and common misconceptions;
@@ -51,5 +52,7 @@ The first implementation covers the four highest-priority derivation chains and 
 - The Newton–Euler workbench is a local numeric teaching calculation, not a substitute for the full 17-state simulator. It omits translational drag by holding the displayed velocity at zero and includes the simulator's simplified angular damping coefficient.
 - The ARX workbench uses synthetic, seeded data. Its covariance expression is shown with its classical assumptions; measured output in the regressor can violate exogeneity and introduce errors-in-variables bias.
 - The ZOH example is exact for the displayed LTI double integrator under a constant input during each sample interval. It is not a claim that all sampled physical systems are exact under arbitrary intra-sample input variation.
+- The RK4 workbench uses a one-dimensional nonlinear translation model with regularized quadratic drag. Its reference is a refined RK4 numerical solution, not an analytical truth; convergence order is meaningful only in the asymptotic region.
+- The quadrotor implementation applies classical RK4 and normalizes the quaternion after each step; this projection is an engineering invariant correction outside the four RK stages.
 - The QP workbench uses a two-step double-integrator example, equal stage weights, and an explicit ½ objective convention. The current backend additionally weights the terminal state by 5; the workbench shows the coefficient construction rather than claiming identical numeric coefficients. It also displays the corresponding OSQP P=2H and q=2q scaling.
 - All synthetic and numerical outputs remain teaching evidence; they are not measured aircraft data or hardware acceptance results.

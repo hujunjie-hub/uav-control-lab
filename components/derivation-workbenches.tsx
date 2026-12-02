@@ -462,3 +462,347 @@ export function QpMatrixWorkbench() {
     </section>
   );
 }
+
+
+type Rk4Vector = [number, number];
+type Rk4Point = { time: number; position: number; velocity: number };
+type Rk4Method = "euler" | "midpoint" | "rk4";
+type Rk4Error = { position: number; velocity: number };
+type Rk4Stage = {
+  label: string;
+  time: number;
+  state: Rk4Vector;
+  slope: Rk4Vector;
+  weight: number;
+};
+
+const RK4_CONTROL_INTERVALS = 20;
+const RK4_REFERENCE_FACTOR = 40;
+const RK4_DRAG_REGULARIZER_M_S = 0.02;
+
+function rk4Derivative(
+  state: Rk4Vector,
+  mass: number,
+  appliedForce: number,
+  quadraticDrag: number,
+): Rk4Vector {
+  const velocity = state[1];
+  return [
+    velocity,
+    (appliedForce - quadraticDrag * velocity * Math.sqrt(velocity * velocity + RK4_DRAG_REGULARIZER_M_S * RK4_DRAG_REGULARIZER_M_S)) / mass,
+  ];
+}
+
+function rk4PredictState(state: Rk4Vector, slope: Rk4Vector, scale: number): Rk4Vector {
+  return [state[0] + scale * slope[0], state[1] + scale * slope[1]];
+}
+
+function calculateRk4Stages(
+  state: Rk4Vector,
+  time: number,
+  step: number,
+  mass: number,
+  appliedForce: number,
+  quadraticDrag: number,
+): Rk4Stage[] {
+  const k1 = rk4Derivative(state, mass, appliedForce, quadraticDrag);
+  const state2 = rk4PredictState(state, k1, step / 2);
+  const k2 = rk4Derivative(state2, mass, appliedForce, quadraticDrag);
+  const state3 = rk4PredictState(state, k2, step / 2);
+  const k3 = rk4Derivative(state3, mass, appliedForce, quadraticDrag);
+  const state4 = rk4PredictState(state, k3, step);
+  const k4 = rk4Derivative(state4, mass, appliedForce, quadraticDrag);
+  return [
+    { label: "k₁", time, state, slope: k1, weight: 1 },
+    { label: "k₂", time: time + step / 2, state: state2, slope: k2, weight: 2 },
+    { label: "k₃", time: time + step / 2, state: state3, slope: k3, weight: 2 },
+    { label: "k₄", time: time + step, state: state4, slope: k4, weight: 1 },
+  ];
+}
+
+function advanceRk4(
+  state: Rk4Vector,
+  step: number,
+  mass: number,
+  appliedForce: number,
+  quadraticDrag: number,
+): Rk4Vector {
+  const stages = calculateRk4Stages(state, 0, step, mass, appliedForce, quadraticDrag);
+  const positionIncrement = step / 6 * stages.reduce((sum, stage) => sum + stage.weight * stage.slope[0], 0);
+  const velocityIncrement = step / 6 * stages.reduce((sum, stage) => sum + stage.weight * stage.slope[1], 0);
+  return [state[0] + positionIncrement, state[1] + velocityIncrement];
+}
+
+function advanceMidpoint(
+  state: Rk4Vector,
+  step: number,
+  mass: number,
+  appliedForce: number,
+  quadraticDrag: number,
+): Rk4Vector {
+  const k1 = rk4Derivative(state, mass, appliedForce, quadraticDrag);
+  const midpoint = rk4PredictState(state, k1, step / 2);
+  const k2 = rk4Derivative(midpoint, mass, appliedForce, quadraticDrag);
+  return rk4PredictState(state, k2, step);
+}
+
+function advanceEuler(
+  state: Rk4Vector,
+  step: number,
+  mass: number,
+  appliedForce: number,
+  quadraticDrag: number,
+): Rk4Vector {
+  return rk4PredictState(
+    state,
+    rk4Derivative(state, mass, appliedForce, quadraticDrag),
+    step,
+  );
+}
+
+function integrateRk4Study(
+  method: Rk4Method,
+  sampleTime: number,
+  substepsPerSample: number,
+  mass: number,
+  appliedForce: number,
+  quadraticDrag: number,
+  initialVelocity: number,
+  reference = false,
+): Rk4Point[] {
+  const refinement = reference ? RK4_REFERENCE_FACTOR : 1;
+  const substeps = substepsPerSample * refinement;
+  const step = sampleTime / substeps;
+  let state: Rk4Vector = [0, initialVelocity];
+  const points: Rk4Point[] = [{ time: 0, position: state[0], velocity: state[1] }];
+  const advance = method === "euler"
+    ? advanceEuler
+    : method === "midpoint"
+      ? advanceMidpoint
+      : advanceRk4;
+
+  for (let interval = 0; interval < RK4_CONTROL_INTERVALS; interval += 1) {
+    for (let substep = 0; substep < substeps; substep += 1) {
+      state = advance(state, step, mass, appliedForce, quadraticDrag);
+    }
+    points.push({
+      time: (interval + 1) * sampleTime,
+      position: state[0],
+      velocity: state[1],
+    });
+  }
+  return points;
+}
+
+function rk4FinalError(points: Rk4Point[], reference: Rk4Point[]): Rk4Error {
+  const actual = points[points.length - 1];
+  const expected = reference[reference.length - 1];
+  return {
+    position: Math.abs(actual.position - expected.position),
+    velocity: Math.abs(actual.velocity - expected.velocity),
+  };
+}
+
+function rk4ObservedOrder(coarseError: number, fineError: number): string {
+  if (!Number.isFinite(coarseError) || !Number.isFinite(fineError) || coarseError <= 0 || fineError <= 0) {
+    return "—";
+  }
+  return Math.log2(coarseError / fineError).toFixed(2);
+}
+
+function rk4FormatError(value: number): string {
+  return value.toExponential(3);
+}
+
+function rk4ChartPath(
+  points: Rk4Point[],
+  field: "position" | "velocity",
+  minValue: number,
+  maxValue: number,
+): string {
+  const left = 42;
+  const right = 620;
+  const top = 12;
+  const bottom = 154;
+  const span = maxValue - minValue || 1;
+  return points.map((point, index) => {
+    const x = left + (right - left) * index / Math.max(1, points.length - 1);
+    const y = bottom - (bottom - top) * (point[field] - minValue) / span;
+    return (index === 0 ? "M " : "L ") + x.toFixed(2) + " " + y.toFixed(2);
+  }).join(" ");
+}
+
+function Rk4ResponseChart({
+  title,
+  unit,
+  field,
+  series,
+}: {
+  title: string;
+  unit: string;
+  field: "position" | "velocity";
+  series: { label: string; points: Rk4Point[]; className: string }[];
+}) {
+  const values = series.flatMap((item) => item.points.map((point) => point[field]));
+  const rawMin = Math.min(...values);
+  const rawMax = Math.max(...values);
+  const padding = Math.max((rawMax - rawMin) * 0.12, 0.02);
+  const minValue = rawMin - padding;
+  const maxValue = rawMax + padding;
+  const gridLines = [0, 1, 2, 3].map((index) => 22 + index * 42);
+
+  return (
+    <div className="derivation-chart rk4-response-chart">
+      <div className="chart-card-heading"><strong>{title}</strong><span>{unit}</span></div>
+      <svg viewBox="0 0 640 190" role="img" aria-label={title + "数值积分对比"}>
+        {gridLines.map((y) => <line key={y} x1="42" y1={y} x2="620" y2={y} className="chart-grid-line" />)}
+        <line x1="42" y1="154" x2="620" y2="154" className="rk4-chart-axis" />
+        <line x1="42" y1="12" x2="42" y2="154" className="rk4-chart-axis" />
+        {series.map((item) => (
+          <path key={item.label} d={rk4ChartPath(item.points, field, minValue, maxValue)} className={item.className} />
+        ))}
+        <text x="42" y="174" className="rk4-chart-label">0</text>
+        <text x="620" y="174" textAnchor="end" className="rk4-chart-label">T = {series[0].points[series[0].points.length - 1].time.toFixed(2)} s</text>
+        <text x="48" y="10" className="rk4-chart-label">{maxValue.toFixed(3)}</text>
+        <text x="48" y="149" className="rk4-chart-label">{minValue.toFixed(3)}</text>
+      </svg>
+      <div className="derivation-chart-legend rk4-chart-legend">
+        {series.map((item) => <span key={item.label}><i className={item.className + "-dot"} />{item.label}</span>)}
+      </div>
+    </div>
+  );
+}
+
+export function Rk4DerivationWorkbench() {
+  const [mass, setMass] = useState(1.5);
+  const [appliedForce, setAppliedForce] = useState(0.8);
+  const [quadraticDrag, setQuadraticDrag] = useState(0.25);
+  const [initialVelocity, setInitialVelocity] = useState(0.4);
+  const [sampleTime, setSampleTime] = useState(0.1);
+  const [substeps, setSubsteps] = useState(1);
+
+  const result = useMemo(() => {
+    const evaluate = (count: number) => {
+      const reference = integrateRk4Study(
+        "rk4", sampleTime, count, mass, appliedForce, quadraticDrag, initialVelocity, true,
+      );
+      const euler = integrateRk4Study(
+        "euler", sampleTime, count, mass, appliedForce, quadraticDrag, initialVelocity,
+      );
+      const midpoint = integrateRk4Study(
+        "midpoint", sampleTime, count, mass, appliedForce, quadraticDrag, initialVelocity,
+      );
+      const rk4 = integrateRk4Study(
+        "rk4", sampleTime, count, mass, appliedForce, quadraticDrag, initialVelocity,
+      );
+      return {
+        reference,
+        euler,
+        midpoint,
+        rk4,
+        errors: {
+          euler: rk4FinalError(euler, reference),
+          midpoint: rk4FinalError(midpoint, reference),
+          rk4: rk4FinalError(rk4, reference),
+        },
+      };
+    };
+
+    const current = evaluate(substeps);
+    const refined = evaluate(substeps * 2);
+    const step = sampleTime / substeps;
+    const initial: Rk4Vector = [0, initialVelocity];
+    const stages = calculateRk4Stages(initial, 0, step, mass, appliedForce, quadraticDrag);
+    const positionIncrement = step / 6 * stages.reduce((sum, stage) => sum + stage.weight * stage.slope[0], 0);
+    const velocityIncrement = step / 6 * stages.reduce((sum, stage) => sum + stage.weight * stage.slope[1], 0);
+    return {
+      current,
+      refined,
+      stages,
+      step,
+      nextState: [initial[0] + positionIncrement, initial[1] + velocityIncrement] as Rk4Vector,
+      positionIncrement,
+      velocityIncrement,
+    };
+  }, [mass, appliedForce, quadraticDrag, initialVelocity, sampleTime, substeps]);
+
+  const series = [
+    { label: "Euler 一阶", points: result.current.euler, className: "rk4-series-euler" },
+    { label: "中点 RK2", points: result.current.midpoint, className: "rk4-series-midpoint" },
+    { label: "经典 RK4", points: result.current.rk4, className: "rk4-series-rk4" },
+    { label: "高精度参考", points: result.current.reference, className: "rk4-series-reference" },
+  ];
+
+  return (
+    <section className="panel derivation-workbench rk4-derivation-workbench" aria-label="RK4 中间斜率与误差收敛交互实验">
+      <div className="panel-heading">
+        <div><div className="eyebrow">INTERMEDIATE SLOPES / GLOBAL ERROR</div><h2>RK4 四次斜率与误差收敛工作台</h2></div>
+        <span className="tiny-tag">h = Tₛ / M</span>
+      </div>
+      <p className="panel-intro">用一维非线性平动模型演示 RK4：质量 m、恒定外力 F 和正则化二次阻力 c_d v√(v²+v_reg²)，其中 v_reg=0.02 m/s。正则化使零速附近保持光滑，便于观察四阶收敛。输入在每个控制区间内保持不变；改变积分子步数 M，观察中间预测点、斜率、状态曲线和全局误差如何同步变化。</p>
+
+      <div className="derivation-layout rk4-workbench-layout">
+        <div className="derivation-controls">
+          <div className="lab-section-label">PHYSICAL MODEL</div>
+          <SliderControl id="rk4-mass" label="等效质量 m" value={mass} min={0.5} max={3} step={0.1} format={(value) => value.toFixed(1) + " kg"} onChange={setMass} />
+          <SliderControl id="rk4-force" label="沿轴合外力 F" value={appliedForce} min={-1} max={2} step={0.05} format={(value) => value.toFixed(2) + " N"} onChange={setAppliedForce} />
+          <SliderControl id="rk4-drag" label="二次阻力系数 c_d" value={quadraticDrag} min={0} max={1.5} step={0.05} format={(value) => value.toFixed(2)} onChange={setQuadraticDrag} />
+          <SliderControl id="rk4-initial-velocity" label="初始速度 v₀" value={initialVelocity} min={-0.5} max={1.5} step={0.05} format={(value) => value.toFixed(2) + " m/s"} onChange={setInitialVelocity} />
+          <div className="lab-section-label derivation-control-divider">SAMPLING & INTEGRATION</div>
+          <SliderControl id="rk4-sample-time" label="控制区间 Tₛ" value={sampleTime} min={0.02} max={0.2} step={0.01} format={(value) => value.toFixed(2) + " s"} onChange={setSampleTime} />
+          <SliderControl id="rk4-substeps" label="每个控制区间子步数 M" value={substeps} min={1} max={10} step={1} format={(value) => value.toFixed(0)} onChange={setSubsteps} />
+          <div className="derivation-equation-output">积分步长 h = Tₛ / M = {result.step.toFixed(5)} s</div>
+          <p className="small-hint">共模拟 {RK4_CONTROL_INTERVALS} 个控制区间，保持总区间数不变。M 加倍时，h 减半；RK4 每个子步需要 4 次连续模型求值。</p>
+        </div>
+
+        <div className="derivation-results">
+          <div className="derivation-step-heading"><b>01</b><strong>四个阶段：在预测状态上重新计算原微分方程</strong></div>
+          <div className="derivation-table-wrap rk4-stage-table-wrap">
+            <table className="reference-table rk4-stage-table">
+              <thead><tr><th>阶段</th><th>时间 t</th><th>预测位置 x</th><th>预测速度 v</th><th>斜率 dx/dt</th><th>斜率 dv/dt</th></tr></thead>
+              <tbody>
+                {result.stages.map((stage) => (
+                  <tr key={stage.label}>
+                    <td><strong>{stage.label}</strong></td>
+                    <td>{stage.time.toFixed(5)}</td>
+                    <td>{stage.state[0].toFixed(5)}</td>
+                    <td>{stage.state[1].toFixed(5)}</td>
+                    <td>{stage.slope[0].toFixed(5)}</td>
+                    <td>{stage.slope[1].toFixed(5)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="assumption-note"><strong>观察 k₂ 与 k₃</strong><span>两者都位于 t₀+h/2，但预测状态不同：k₂ 使用 x₀+(h/2)k₁；k₃ 使用 x₀+(h/2)k₂。它们不是同一个中点斜率的重复计算，而是在逐步改善中点状态后重新求斜率。</span></div>
+          <div className="derivation-step-heading"><b>02</b><strong>用 1 : 2 : 2 : 1 加权，得到本子步状态更新</strong></div>
+          <div className="derivation-metric-grid">
+            <Metric label="位置增量 Δx" value={result.positionIncrement.toFixed(7)} unit="m" />
+            <Metric label="速度增量 Δv" value={result.velocityIncrement.toFixed(7)} unit="m/s" />
+            <Metric label="子步后位置 x₁" value={result.nextState[0].toFixed(7)} unit="m" />
+            <Metric label="子步后速度 v₁" value={result.nextState[1].toFixed(7)} unit="m/s" />
+          </div>
+          <div className="derivation-step-heading"><b>03</b><strong>比较整个仿真区间的数值误差</strong></div>
+          <div className="derivation-table-wrap rk4-stage-table-wrap">
+            <table className="reference-table rk4-error-table">
+              <thead><tr><th>方法</th><th>位置误差 (m)</th><th>位置阶</th><th>速度误差 (m/s)</th><th>速度阶</th></tr></thead>
+              <tbody>
+                <tr><td>Euler 一阶</td><td>{rk4FormatError(result.current.errors.euler.position)}</td><td>{rk4ObservedOrder(result.current.errors.euler.position, result.refined.errors.euler.position)}</td><td>{rk4FormatError(result.current.errors.euler.velocity)}</td><td>{rk4ObservedOrder(result.current.errors.euler.velocity, result.refined.errors.euler.velocity)}</td></tr>
+                <tr><td>中点 RK2</td><td>{rk4FormatError(result.current.errors.midpoint.position)}</td><td>{rk4ObservedOrder(result.current.errors.midpoint.position, result.refined.errors.midpoint.position)}</td><td>{rk4FormatError(result.current.errors.midpoint.velocity)}</td><td>{rk4ObservedOrder(result.current.errors.midpoint.velocity, result.refined.errors.midpoint.velocity)}</td></tr>
+                <tr><td>经典 RK4</td><td>{rk4FormatError(result.current.errors.rk4.position)}</td><td>{rk4ObservedOrder(result.current.errors.rk4.position, result.refined.errors.rk4.position)}</td><td>{rk4FormatError(result.current.errors.rk4.velocity)}</td><td>{rk4ObservedOrder(result.current.errors.rk4.velocity, result.refined.errors.rk4.velocity)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="small-hint">位置和速度误差分别计算，避免把 m 与 m/s 直接混合成一个没有统一量纲的范数。观测阶 p = log₂(Eₘ / E₂ₘ)。步长进入渐近收敛区间后，Euler、RK2、RK4 的全局误差阶分别趋近 1、2、4。参考曲线使用每个 RK4 子步再细分 {RK4_REFERENCE_FACTOR} 次的 RK4 数值解，并非解析真值。</p>
+        </div>
+      </div>
+
+      <div className="workbench-section-heading"><div><div className="eyebrow">SYNCHRONIZED STATE RESPONSE</div><h3>同一模型、同一输入下的积分结果</h3></div><span className="tiny-tag">{RK4_CONTROL_INTERVALS} intervals</span></div>
+      <div className="rk4-chart-grid">
+        <Rk4ResponseChart title="位置响应 x(t)" unit="m" field="position" series={series} />
+        <Rk4ResponseChart title="速度响应 v(t)" unit="m/s" field="velocity" series={series} />
+      </div>
+      <div className="assumption-note"><strong>计算量与当前项目实现</strong><span>当前工作台显示的经典 RK4 路径共进行 {4 * RK4_CONTROL_INTERVALS * substeps} 次连续模型求值（不含高精度参考）。项目四旋翼仿真和 NMPC 后端目前每个采样区间使用一次 RK4，即 M=1，且四旋翼模型采样周期上限为 0.02 s；本工作台为放大误差变化而允许更大的教学采样周期和 M，用来研究精度与计算量的关系，并不代表后端已启用子步积分或采用这些教学参数。</span></div>
+    </section>
+  );
+}

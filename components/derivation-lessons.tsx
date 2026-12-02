@@ -2,6 +2,7 @@ import { MathBlock } from "@/components/math-block";
 import {
   NewtonEulerWorkbench,
   QpMatrixWorkbench,
+  Rk4DerivationWorkbench,
   StatisticsDerivationWorkbench,
   ZohDerivationWorkbench,
 } from "@/components/derivation-workbenches";
@@ -9,6 +10,7 @@ import {
 const modelCode = "https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/quadrotor.py";
 const discretizationCode = "https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/discretization.py";
 const mpcCode = "https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/mpc.py";
+const nmpcCode = "https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/nmpc.py";
 
 export function NewtonEulerLesson() {
   return (
@@ -145,6 +147,86 @@ export function QpDerivationLesson() {
       <MathBlock label="状态约束转换为控制序列不等式" formula={"\\begin{bmatrix}\\bar B\\\\-\\bar B\\end{bmatrix}\\mathbf U\\leq\\begin{bmatrix}\\mathbf X_{\\max}-\\bar A\\mathbf x_0\\\\-\\mathbf X_{\\min}+\\bar A\\mathbf x_0\\end{bmatrix}"} note="原约束 Xmin≤X≤Xmax，代入 X=Āx₀+B̄U 并分别整理上界、下界，得到只含决策变量 U 的线性不等式。输入上下界也可用 [I;−I]U≤[Umax;−Umin] 表示。" />
       <div className="assumption-note"><strong>凸性与可行性</strong><span>若 Q̄ 半正定且 R̄ 正定，则 H 正定，目标函数严格凸，最优控制序列唯一（若可行）。约束仍可能彼此冲突而导致不可行；H、q 的正确构造不等于约束一定有解。</span></div>
       <div id="qp-matrix-workbench"><QpMatrixWorkbench /></div>
+    </section>
+  );
+}
+
+
+export function Rk4DerivationLesson() {
+  return (
+    <section className="panel derivation-lesson" id="rk4-derivation">
+      <div className="panel-heading">
+        <div><div className="eyebrow">05 / RUNGE–KUTTA FOURTH ORDER</div><h2>从泰勒展开到 RK4：四次斜率为什么这样组合？</h2></div>
+        <span className="tiny-tag">4 stages · 4th order</span>
+      </div>
+      <p className="panel-intro">RK4 要解决的不是“多算几次斜率”这么简单，而是：只知道微分方程和当前状态，怎样构造一个离散更新，使它在有限步长下仍能高精度逼近连续轨迹。</p>
+
+      <h3 className="subsection-title">一、先明确数值积分要逼近什么</h3>
+      <MathBlock label="一般非线性连续状态方程" formula={"\\dot{\\mathbf{x}}(t)=f(\\mathbf{x}(t),\\mathbf{u}(t),t)"} note="x 是状态向量；f 是连续模型给出的状态变化率；u 是输入；t 是连续时间。RK4 不改变 f 的物理模型，只近似求出一个时间步之后的状态。" trace={{
+        prerequisites: [{ label: "连续状态空间模型", href: "/dynamics#state-space-model" }, { label: "微分与积分基础", href: "/foundations#mathematical-tools" }],
+        variables: [{ label: "状态 x", href: "/reference#variable-x" }, { label: "控制输入 u", href: "/reference#variable-u" }, { label: "右端函数 f", href: "/reference#variable-rhs" }],
+        modelSource: { label: "四旋翼连续状态导数", href: "https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/quadrotor.py" },
+        experiment: { label: "四次斜率工作台", href: "#rk4-derivation-workbench" },
+      }} />
+      <MathBlock label="精确解在一个小时间步内的泰勒展开" formula={"\\mathbf{x}(t+h)=\\mathbf{x}(t)+h\\dot{\\mathbf{x}}(t)+\\frac{h^2}{2!}\\ddot{\\mathbf{x}}(t)+\\frac{h^3}{3!}\\mathbf{x}^{(3)}(t)+\\frac{h^4}{4!}\\mathbf{x}^{(4)}(t)+O(h^5)"} note="h 是积分步长。这个展开告诉我们：若离散更新能正确匹配到 h⁴ 项，单步局部误差就能达到 O(h⁵)。RK4 的设计目标正是让数值公式与精确解在这些低阶项上匹配。" trace={{
+        variables: [{ label: "积分步长 h", href: "/reference#variable-rk-step" }, { label: "局部截断误差", href: "/reference#variable-local-error" }],
+        experiment: { label: "观察步长减半后的误差", href: "#rk4-derivation-workbench" },
+      }} />
+      <MathBlock label="把增广状态的高阶导数改写成 F 的导数" formula={"\\begin{aligned}\\dot{\\mathbf{z}}&=\\mathbf{F}\\\\\\ddot{\\mathbf{z}}&=D\\mathbf{F}\\,\\mathbf{F}\\\\\\mathbf{z}^{(3)}&=D^2\\mathbf{F}[\\mathbf{F},\\mathbf{F}]+D\\mathbf{F}\\,D\\mathbf{F}\\,\\mathbf{F}\\\\\\mathbf{z}^{(4)}&=D^3\\mathbf{F}[\\mathbf{F},\\mathbf{F},\\mathbf{F}]+3D^2\\mathbf{F}[\\mathbf{F},D\\mathbf{F}\\,\\mathbf{F}]+D\\mathbf{F}\\,D^2\\mathbf{F}[\\mathbf{F},\\mathbf{F}]+(D\\mathbf{F})^3\\mathbf{F}\\end{aligned}"} note="D F 是增广向量场的雅可比；D²F、D³F 是二阶、三阶多线性导数；(DF)³F 表示雅可比连续作用三次。该式给出精确解泰勒展开中需要匹配的导数结构；Runge–Kutta 的 Butcher 条件就是让数值更新逐项匹配这些结构。" trace={{ variables: [{ label: "连续状态方程右端 f", href: "/reference#variable-rhs" }], experiment: { label: "查看四阶段数值斜率", href: "#rk4-derivation-workbench" } }} />
+
+      <h3 className="subsection-title">二、先构造四个评估点，再决定如何加权</h3>
+      <MathBlock label="显式 Runge–Kutta 的一般结构" formula={"\\begin{aligned}k_i&=f\\!\\left(\\mathbf{x}_k+h\\sum_{j=1}^{i-1}a_{ij}k_j,\\ \\mathbf{u}(t_k+c_i h),\\ t_k+c_i h\\right)\\\\\\mathbf{x}_{k+1}&=\\mathbf{x}_k+h\\sum_{i=1}^{s}b_i k_i\\end{aligned}"} note="aᵢⱼ 决定第 i 个阶段如何利用前面阶段预测状态；cᵢ 决定评估时刻；bᵢ 决定最终加权。这里 kᵢ 是斜率（状态/秒），不是状态增量；h 乘上加权斜率后才是状态增量。若输入在区间内零阶保持，所有阶段使用同一个 uₖ；若输入随时间变化，则应在各阶段时刻取 u(tₖ+cᵢh)。" trace={{
+        variables: [{ label: "积分步长 h", href: "/reference#variable-rk-step" }, { label: "阶段斜率 kᵢ", href: "/reference#variable-rk-stage" }, { label: "Butcher 系数 aᵢⱼ、bᵢ、cᵢ", href: "/reference#variable-butcher" }],
+        experiment: { label: "查看四个阶段状态和斜率", href: "#rk4-derivation-workbench" },
+      }} />
+      <MathBlock label="经典四阶段的 Butcher 表" formula={"\\begin{array}{c|cccc}c_i&a_{i1}&a_{i2}&a_{i3}&a_{i4}\\\\\\hline 0&0&0&0&0\\\\[2pt]\\frac12&\\frac12&0&0&0\\\\[2pt]\\frac12&0&\\frac12&0&0\\\\[2pt]1&0&0&1&0\\\\\\hline &\\frac16&\\frac13&\\frac13&\\frac16\\end{array}"} note="表的左列 cᵢ 是时间位置；中间区域是阶段之间的依赖关系；最下面一行 bᵢ 是最终权重。经典 RK4 选择两个中点阶段和一个终点阶段。不同 RK 方法可以有不同 Butcher 表；这里推导的是经典四阶段 RK4。" trace={{
+        variables: [{ label: "Butcher 系数", href: "/reference#variable-butcher" }],
+        experiment: { label: "逐行查看阶段预测值", href: "#rk4-derivation-workbench" },
+      }} />
+      <MathBlock label="把阶段位置写成 c 与 A_RK c" formula={"\\mathbf{c}=\\begin{bmatrix}0\\\\\\frac12\\\\\\frac12\\\\1\\end{bmatrix},\\qquad A_{\\mathrm{RK}}\\mathbf{c}=\\begin{bmatrix}0\\\\0\\\\\\frac14\\\\\\frac12\\end{bmatrix}"} note="c 表示各阶段在时间轴上的位置；A_RK 是 Butcher 阶段系数矩阵，不是连续系统状态矩阵 A。A_RK c 表示各阶段预测状态中已经包含的前序斜率时间权重。它决定了 k₃、k₄ 的状态预测不是简单地把同一个斜率重复使用。" />
+
+      <h3 className="subsection-title">三、权重 1、2、2、1 从哪里来？</h3>
+      <p className="panel-intro">将一般 Runge–Kutta 更新式代入精确解的泰勒展开，并逐项匹配 h、h²、h³、h⁴ 的系数，会得到四阶精度条件。对上面的阶段结构，先用其中四个条件求出 b，再检查其余四个条件是否成立。</p>
+      <MathBlock label="四阶精度条件：先求解权重的四个方程" formula={"\\begin{cases}b_1+b_2+b_3+b_4=1\\\\[2pt]\\frac12b_2+\\frac12b_3+b_4=\\frac12\\\\[2pt]\\frac14b_2+\\frac14b_3+b_4=\\frac13\\\\[2pt]\\frac14b_3+\\frac12b_4=\\frac16\\end{cases}"} note="四个方程分别来自一阶条件 bᵀ1=1、二阶条件 bᵀc=1/2，以及三阶的两个条件 bᵀc²=1/3、bᵀA_RK c=1/6；A_RK 是 Butcher 阶段系数矩阵，不是连续模型的状态矩阵 A。它们是泰勒系数匹配条件，不是人为规定的平均比例。" />
+      <MathBlock label="逐步解出四个权重" formula={"\\begin{aligned}\\text{第二式}-\\text{第三式}:&\\quad b_2+b_3=\\frac23\\\\\\text{代入第二式}:&\\quad b_4=\\frac16\\\\\\text{代入第四式}:&\\quad b_3=\\frac13\\\\\\text{回代第一式}:&\\quad b_2=\\frac13,\\quad b_1=\\frac16\\end{aligned}"} note="因此 b=[1/6, 1/3, 1/3, 1/6]ᵀ。乘以 6 后就是熟悉的 1:2:2:1。这个结果依赖前面选定的阶段位置和依赖结构，并不是所有四阶 Runge–Kutta 方法都必须采用同一组权重。" />
+      <MathBlock label="再检查剩余四个四阶条件" formula={"\\begin{aligned}\\mathbf{b}^T\\mathbf{c}^{\\circ3}&=\\frac14,&\\quad \\mathbf{b}^TC A_{\\mathrm{RK}}\\mathbf{c}&=\\frac18\\\\\\mathbf{b}^TA_{\\mathrm{RK}}\\mathbf{c}^{\\circ2}&=\\frac1{12},&\\quad \\mathbf{b}^TA_{\\mathrm{RK}}^2\\mathbf{c}&=\\frac1{24}\\end{aligned}"} note="C=diag(c)，A_RK 是 Butcher 系数矩阵（不是连续状态矩阵 A），c^{∘r} 表示逐元素 r 次幂。四个检查值都与精确解泰勒展开对应的系数一致；因此该 Butcher 表满足完整的四阶条件，而不只是满足前面用于求 b 的四个方程。" />
+
+      <h3 className="subsection-title">四、得到经典 RK4 的完整计算式</h3>
+      <MathBlock label="四个阶段的斜率" formula={"\\begin{aligned}k_1&=f(\\mathbf{x}_k,\\mathbf{u}_k,t_k)\\\\k_2&=f(\\mathbf{x}_k+\\frac h2k_1,\\mathbf{u}_k,t_k+\\frac h2)\\\\k_3&=f(\\mathbf{x}_k+\\frac h2k_2,\\mathbf{u}_k,t_k+\\frac h2)\\\\k_4&=f(\\mathbf{x}_k+h k_3,\\mathbf{u}_k,t_k+h)\\end{aligned}"} note="k₁ 在真实起点计算；k₂ 用 k₁ 预测半步状态；k₃ 用更新后的 k₂ 再预测半步状态；k₄ 用 k₃ 预测整步终点。每个 k 都重新调用原始连续模型 f。" trace={{
+        variables: [{ label: "状态 x", href: "/reference#variable-x" }, { label: "输入 u", href: "/reference#variable-u" }, { label: "积分步长 h", href: "/reference#variable-rk-step" }, { label: "阶段斜率 kᵢ", href: "/reference#variable-rk-stage" }],
+        modelSource: { label: "四旋翼 RK4 实现", href: "https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/quadrotor.py" },
+        experiment: { label: "查看 k₁ 至 k₄ 的数值", href: "#rk4-derivation-workbench" },
+      }} />
+      <MathBlock label="按 1:2:2:1 加权更新状态" formula={"\\boxed{\\mathbf{x}_{k+1}=\\mathbf{x}_k+\\frac h6(k_1+2k_2+2k_3+k_4)}"} note="四个斜率先按权重求平均，再乘以积分步长 h，得到状态增量。注意：k₂ 与 k₃ 的时间都在半步，但状态预测不同，因此它们提供的是两个不同的中点斜率。" trace={{
+        variables: [{ label: "积分步长 h", href: "/reference#variable-rk-step" }, { label: "阶段斜率 kᵢ", href: "/reference#variable-rk-stage" }],
+        modelSource: { label: "四旋翼 RK4 更新", href: "https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/quadrotor.py" },
+        experiment: { label: "查看加权状态增量", href: "#rk4-derivation-workbench" },
+      }} />
+
+      <h3 className="subsection-title">五、四阶精度意味着什么？</h3>
+      <MathBlock label="局部截断误差与全局误差" formula={"e_{\\mathrm{local}}=O(h^5),\\qquad e_{\\mathrm{global}}=O(h^4)"} note="局部误差指从精确初始状态出发，只做一个积分步产生的误差；全局误差指在固定总时间内连续推进许多步后累计的误差。这里假设 f 足够光滑且数值解处于方法的稳定工作范围。" trace={{
+        variables: [{ label: "局部截断误差", href: "/reference#variable-local-error" }, { label: "全局误差", href: "/reference#variable-global-error" }, { label: "积分步长 h", href: "/reference#variable-rk-step" }],
+        experiment: { label: "比较 M 与 2M 的收敛阶", href: "#rk4-derivation-workbench" },
+      }} />
+      <MathBlock label="步长减半时的误差缩放" formula={"\\frac{e_{\\mathrm{global}}(h)}{e_{\\mathrm{global}}(h/2)}\\approx 2^4=16"} note="在渐近收敛区间内，把步长减半，RK4 全局误差约缩小到原来的 1/16。代价是积分步数翻倍，每步需要四次右端函数求值，因此总模型求值次数约翻倍。" />
+      <MathBlock label="工作台使用的一维非线性平动模型" formula={"\\dot x=v,\\qquad m\\dot v=F-c_d v\\sqrt{v^2+v_{\\mathrm{reg}}^2}"} note="x 是沿单一轴的位置，v 是该轴速度，m 是等效质量，F 是恒定合外力，c_d 是二次阻力系数；v_reg=0.02 m/s 是固定的小速度正则化量，使零速附近的阻力函数足够光滑，便于观察经典 RK4 的四阶收敛。该模型是数值教学例子，不是完整四旋翼模型。" trace={{ variables: [{ label: "质量 m", href: "/reference#variable-mass" }, { label: "力 F", href: "/reference#variable-force" }, { label: "位置 x", href: "/reference#variable-x" }, { label: "速度 v", href: "/reference#variable-velocity" }, { label: "二次阻力系数 c_d", href: "/reference#variable-quadratic-drag" }, { label: "速度正则化量 v_reg", href: "/reference#variable-velocity-regularizer" }], experiment: { label: "运行非线性积分对比", href: "#rk4-derivation-workbench" } }} />
+      <div id="rk4-derivation-workbench"><Rk4DerivationWorkbench /></div>
+
+      <h3 className="subsection-title">六、RK4 如何进入四旋翼 NMPC？</h3>
+      <MathBlock label="一个控制区间内的 RK4 离散状态转移" formula={"h=\\frac{T_s}{M},\\qquad \\mathbf{x}_{k+1}=F_{\\mathrm{RK4}}(\\mathbf{x}_k,\\mathbf{u}_k;\\boldsymbol\\theta,T_s)"} note="Tₛ 是控制采样周期；M 是一个控制周期内的积分子步数；θ 包含质量、惯量、推力系数、电机时间常数等模型参数。当前项目 NMPC 后端使用 M=1，即每个控制区间执行一次 RK4；工作台允许增大 M 观察数值精度变化。" trace={{
+        prerequisites: [{ label: "牛顿—欧拉四旋翼动力学", href: "/models#newton-euler-model" }],
+        variables: [{ label: "采样周期 Tₛ", href: "/reference#variable-ts" }, { label: "积分子步数 M", href: "/reference#variable-rk-substeps" }, { label: "模型参数 θ", href: "/reference#variable-theta" }],
+        modelSource: { label: "NMPC 多重打靶实现", href: nmpcCode },
+        experiment: { label: "进入 NMPC 求解工作台", href: "/mpc#rk4-nmpc-connection" },
+      }} />
+      <MathBlock label="多重打靶把 RK4 映射变成动力学等式约束" formula={"\\mathbf{X}_{i+1}-F_{\\mathrm{RK4}}(\\mathbf{X}_i,\\mathbf{U}_i;\\boldsymbol\\theta,T_s)=0"} note="优化器的决策变量是预测节点状态 Xᵢ 和控制输入 Uᵢ；k₁ 至 k₄ 是每次评估状态转移函数时内部重新计算的中间斜率，不是额外的控制变量。SLSQP 反复评估这些动力学等式，并据此调整状态与电机控制序列。" trace={{
+        prerequisites: [{ label: "NMPC 非线性优化结构", href: "/mpc#nonlinear-mpc" }],
+        variables: [{ label: "状态 x", href: "/reference#variable-x" }, { label: "控制输入 u", href: "/reference#variable-u" }, { label: "阶段斜率 kᵢ", href: "/reference#variable-rk-stage" }],
+        modelSource: { label: "NMPC 动力学等式约束", href: nmpcCode },
+        experiment: { label: "观察 NMPC 预测和约束残差", href: "/mpc#rk4-nmpc-connection" },
+      }} />
+      <div className="assumption-note"><strong>项目实现中的两个工程细节</strong><span>第一，四个阶段在同一个控制区间内使用相同电机指令；如果指令在区间中途发生跳变，仿真器会在跳变时刻切开积分区间，避免一个 RK4 步跨过不连续输入。第二，四元数在 RK4 更新后会做单位化，维持姿态表示的单位范数；这是模型实现的几何约束处理，不是第五个 RK 阶段。</span></div>
+      <div className="assumption-note"><strong>适用边界</strong><span>经典 RK4 是显式方法，不是对任意刚性系统都稳定。电机时间常数、采样周期和姿态动力学的快慢尺度差异较大时，需要通过步长收敛与稳定性检查决定是否增加子步，或评估隐式积分方法。数值积分精度提高也不会自动消除物理模型误差。</span></div>
     </section>
   );
 }

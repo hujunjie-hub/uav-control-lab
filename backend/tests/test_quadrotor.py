@@ -169,3 +169,32 @@ def test_simulator_rejects_invalid_explicit_initial_motor_speeds():
     response = client.post("/api/v1/quadrotor/simulate", json=payload)
 
     assert response.status_code == 422
+
+
+def test_rk4_motor_lag_error_reduces_at_fourth_order_when_step_halves():
+    def integration_error(sample_time: float) -> float:
+        payload = default_payload()
+        payload.update({
+            "sample_time_s": sample_time,
+            "duration_s": 0.2,
+            "motor_time_constant_s": 0.04,
+            "motor_commands": [0.8] * 4,
+            "initial_motor_speed_rad_s": [300.0] * 4,
+        })
+        response = client.post("/api/v1/quadrotor/simulate", json=payload)
+
+        assert response.status_code == 200
+        assert response.json()["status"] == "completed"
+        final_speed = response.json()["trace"][-1]["motor_speed_rad_s"][0]
+        target_speed = 0.8 * payload["max_motor_speed_rad_s"]
+        exact_speed = target_speed + (300.0 - target_speed) * math.exp(
+            -payload["duration_s"] / payload["motor_time_constant_s"]
+        )
+        return abs(final_speed - exact_speed)
+
+    coarse_error = integration_error(0.01)
+    fine_error = integration_error(0.005)
+
+    assert 0.0 < fine_error < coarse_error
+    observed_order = math.log2(coarse_error / fine_error)
+    assert 3.8 < observed_order < 4.4

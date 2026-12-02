@@ -482,3 +482,32 @@
   .derivation-metric-grid{grid-template-columns:1fr 1fr}
   .derivation-truth-row{gap:7px}
 }
+
+
+/* RK4 derivation and convergence workbench */
+.rk4-workbench-layout{grid-template-columns:minmax(220px,.68fr) minmax(0,1.32fr)}
+.rk4-stage-table-wrap{overflow-x:auto;border:1px solid #293f54;border-radius:6px}
+.rk4-stage-table{min-width:690px;margin:0}
+.rk4-stage-table td,.rk4-stage-table th{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rk4-stage-table td:first-child strong{color:#a9d8ce}
+.rk4-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.rk4-response-chart{min-width:0}
+.rk4-response-chart .chart-card-heading{margin-bottom:6px}
+.rk4-response-chart svg{width:100%;height:auto;display:block}
+.rk4-chart-axis{stroke:#52677c;stroke-width:1}
+.rk4-chart-label{fill:#8095a9;font:10px var(--mono)}
+.rk4-series-euler{fill:none;stroke:#d7ae72;stroke-width:2;stroke-dasharray:5 3}
+.rk4-series-midpoint{fill:none;stroke:#8fa9d2;stroke-width:2;stroke-dasharray:3 3}
+.rk4-series-rk4{fill:none;stroke:#79c5b6;stroke-width:2.3}
+.rk4-series-reference{fill:none;stroke:#e4e9ed;stroke-width:1.5;stroke-dasharray:2 4}
+.rk4-series-euler-dot{background:#d7ae72}
+.rk4-series-midpoint-dot{background:#8fa9d2}
+.rk4-series-rk4-dot{background:#79c5b6}
+.rk4-series-reference-dot{background:#e4e9ed}
+.rk4-chart-legend{gap:8px 13px}
+.rk4-chart-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+@media(max-width:760px){
+  .rk4-workbench-layout,.rk4-chart-grid{grid-template-columns:1fr}
+}
+
+.rk4-error-table{min-width:650px}

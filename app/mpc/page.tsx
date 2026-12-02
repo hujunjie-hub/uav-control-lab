@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BrainCircuit, Gauge, GitBranch, Scale, ShieldAlert } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { LearningContext } from "@/components/learning-context";
@@ -73,6 +74,7 @@ export default function MpcPage() {
         <p className="panel-intro">当工作范围较大、动力学非线性不能忽略时，预测模型不再只是线性矩阵乘法，而是一般非线性状态转移函数。</p>
         <MathBlock label="非线性连续动力学与离散预测" formula={String.raw`\dot{\mathbf{x}}=f(\mathbf{x},\mathbf{u};\boldsymbol\theta),\qquad \mathbf{x}_{k+1}=F_{\mathrm{RK4}}(\mathbf{x}_k,\mathbf{u}_k;\boldsymbol\theta,T_s)`} note="f 是连续时间物理模型；FRK4 是用 RK4 对该模型进行数值积分后得到的离散状态转移；θ 包含质量、惯量、推力系数和电机时间常数等参数。" />
         <MathBlock label="多重打靶动力学等式约束" formula={String.raw`\mathbf{X}_{i+1}-F_{\mathrm{RK4}}(\mathbf{X}_i,\mathbf{U}_i;\boldsymbol\theta,T_s)=0,\qquad i=0,\ldots,N-1`} note="每个预测节点的状态 Xi 和输入 Ui 都进入优化变量；等式约束要求相邻节点满足 RK4 离散动力学。" />
+        <div id="rk4-nmpc-connection" className="assumption-note"><strong>RK4 在当前 NMPC 后端中的真实位置</strong><span>每个预测区间把电机指令保持为常值，调用四旋翼连续状态导数四次，得到从 Xᵢ 到下一节点的 RK4 状态转移。当前后端每个控制周期只做一次 RK4，即 M=1、h=Tₛ；优化器的决策变量是节点状态和电机输入，k₁～k₄ 只是每次评估动力学约束时内部重算的中间斜率。SLSQP 会反复评估这些约束和数值雅可比，因此积分步长、预测步数与求解迭代次数共同影响计算量。姿态四元数在阶段求值和更新后会归一化，以维持单位范数。</span><p className="small-hint"><Link href="/discretization#rk4-derivation">返回 RK4 完整推导与四阶段交互实验</Link> · <a href="https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/quadrotor.py" target="_blank" rel="noreferrer">查看四旋翼 RK4 实现</a> · <a href="https://github.com/hujunjie-hub/uav-control-lab/blob/main/backend/app/routers/nmpc.py" target="_blank" rel="noreferrer">查看 NMPC 动力学约束</a></p></div>
         <MathBlock label="非线性有限时域目标" formula={String.raw`\min_{\mathbf{X},\mathbf{U}}\sum_{i=1}^{N}\ell(\mathbf{X}_i,\mathbf{U}_i)+V_f(\mathbf{X}_N)`} note="ℓ 是每一步的运行代价，Vf 是终端代价。可以分别惩罚位置误差、速度误差、姿态误差和控制变化，并施加电机、速度、倾角和角速度约束。" />
         <div className="concept-grid">
           <div><span className="concept-number">01</span><h3>物理模型</h3><p>给出连续时间非线性状态变化率 f(x,u;θ)。</p></div>
