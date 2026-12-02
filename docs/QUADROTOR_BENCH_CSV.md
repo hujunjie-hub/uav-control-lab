@@ -30,29 +30,29 @@ UTF-8 CSV，逗号分隔，第一行为列名。列名必须与下表一致：
 
 电机指令在每个采样区间内按零阶保持处理：
 
-[
+\[
 \Omega_{i,k+1}=\alpha\Omega_{i,k}+(1-\alpha)u_{i,k}\Omega_{\max},
 \qquad
 \alpha=e^{-T_s/\tau_m}
-]
+\]
 
 因此：
 
-[
+\[
 \tau_m=-\frac{T_s}{\ln\alpha}
-]
+\]
 
 推力与偏航反扭矩模型为：
 
-[
+\[
 T=k_f\sum_{i=1}^{4}\Omega_i^2+b_T
-]
+\]
 
-[
+\[
 \tau_z=-k_m\sum_{i=1}^{4}s_i\Omega_i^2+b_\tau,
 \qquad
 \boldsymbol s=[+1,-1,+1,-1]^T
-]
+\]
 
 电机顺序为前右、后右、后左、前左。偏航扭矩传感器的正方向必须与该约定一致；反号数据会导致负的 `km`，API 会拒绝。
 
