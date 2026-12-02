@@ -26,6 +26,7 @@
 
 - Treat every engineering module as an interactive workbench, not a static article with decorative controls.
 - Every visible control must perform a real action; do not ship dead, disabled, or placeholder buttons as completed features.
+- Quadrotor dynamics must state frame conventions explicitly. This project baseline uses NED world / FRD body, body-to-NED quaternion attitude, and documented rotor numbering/signs.
 - Parameter changes must be traceable to the numerical result, plotted signals, equations, and engineering interpretation.
 - Every experiment must expose assumptions, units, sample time, data provenance, reproducibility settings, solver status, and failure behavior where applicable.
 - Provide loading, empty, validation, and error states for every asynchronous workflow.
