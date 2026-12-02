@@ -40,8 +40,12 @@
 - Constraint activity, infeasibility explanation, bounded solve time, and safe fallback behavior.
 
 ## Phase 4 — Models, experiments, and learning records
+- Unified closed-loop engineering workbench: local experiment sessions group propulsion identification, six-degree-of-freedom simulation, and quadrotor NMPC artifacts. Sessions can be created, paused, resumed, and completed.
+- Versioned propulsion-model registry with source/validation labels; switching the active version updates the existing simulator/NMPC import contract without rewriting historical run snapshots.
+- Browser-local workflow activity records capture model registration/loading, saved simulation summaries, and NMPC solver outcomes; full traces remain in their original experiment exports.
 - Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
 - Browser-local model version save, search, pairwise parameter comparison, and JSON export.
+- Current workflow persistence is local-only; immutable raw dataset management, durable cross-device sync, and full cross-run artifact lineage remain future work.
 - Immutable raw datasets and versioned derived datasets.
 - Model registry with operating conditions, sample time, provenance, estimator, and validation metrics.
 - Searchable experiment records, comparison, CSV/JSON export, and linked knowledge cards.
@@ -49,7 +53,7 @@
 - Interactive learning roadmap with per-topic completion and phase progress.
 - Searchable symbol/units dictionary with copy actions.
 
-## Phase 5 — Engineering integration
+## Phase 5 — Engineering integration (in progress)
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.
 - Save, reload, compare, and export reproducible simulation runs locally (CSV and full JSON).
 - X-layout four-motor thrust/reaction-torque mapping and first-order motor response.
