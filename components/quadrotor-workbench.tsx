@@ -331,9 +331,9 @@ export function QuadrotorWorkbench() {
           <div className="lab-section-label">AIRFRAME & INERTIA</div>
           <RangeControl id="quad-mass" label="整机质量 m" value={config.mass} min={0.8} max={3.5} step={0.05} format={(value) => `${value.toFixed(2)} kg`} onChange={(value) => updateConfig("mass", value)} />
           <RangeControl id="quad-arm" label="电机中心到质心距离 l" value={config.armLength} min={0.12} max={0.35} step={0.01} format={(value) => `${value.toFixed(2)} m`} onChange={(value) => updateConfig("armLength", value)} />
-          <RangeControl id="quad-ix" label="滚转轴惯量 Jx" value={config.inertiaX} min={0.01} max={0.08} step={0.001} format={(value) => value.toFixed(3)} onChange={(value) => updateConfig("inertiaX", value)} />
-          <RangeControl id="quad-iy" label="俯仰轴惯量 Jy" value={config.inertiaY} min={0.01} max={0.08} step={0.001} format={(value) => value.toFixed(3)} onChange={(value) => updateConfig("inertiaY", value)} />
-          <RangeControl id="quad-iz" label="偏航轴惯量 Jz" value={config.inertiaZ} min={0.02} max={0.12} step={0.001} format={(value) => value.toFixed(3)} onChange={(value) => updateConfig("inertiaZ", value)} />
+          <RangeControl id="quad-ix" label="滚转轴惯量 Jx" value={config.inertiaX} min={0.01} max={0.08} step={0.001} format={(value) => `${value.toFixed(3)} kg·m²`} onChange={(value) => updateConfig("inertiaX", value)} />
+          <RangeControl id="quad-iy" label="俯仰轴惯量 Jy" value={config.inertiaY} min={0.01} max={0.08} step={0.001} format={(value) => `${value.toFixed(3)} kg·m²`} onChange={(value) => updateConfig("inertiaY", value)} />
+          <RangeControl id="quad-iz" label="偏航轴惯量 Jz" value={config.inertiaZ} min={0.02} max={0.12} step={0.001} format={(value) => `${value.toFixed(3)} kg·m²`} onChange={(value) => updateConfig("inertiaZ", value)} />
 
           <div className="lab-section-label quad-divider">INITIAL ATTITUDE</div>
           <RangeControl id="quad-roll" label="初始滚转 φ₀" value={config.initialRoll} min={-20} max={20} step={1} format={(value) => `${value.toFixed(0)}°`} onChange={(value) => updateConfig("initialRoll", value)} />
@@ -373,12 +373,12 @@ export function QuadrotorWorkbench() {
 
           <details className="quad-advanced">
             <summary><SlidersHorizontal size={13} /> 电机与气动参数</summary>
-            <RangeControl id="quad-kf" label="推力系数 kf" value={config.thrustCoefficient} min={4e-6} max={14e-6} step={0.5e-6} format={(value) => value.toExponential(2)} onChange={(value) => updateConfig("thrustCoefficient", value)} />
-            <RangeControl id="quad-km" label="反扭矩系数 km" value={config.torqueCoefficient} min={0.8e-7} max={3e-7} step={0.1e-7} format={(value) => value.toExponential(2)} onChange={(value) => updateConfig("torqueCoefficient", value)} />
+            <RangeControl id="quad-kf" label="推力系数 kf" value={config.thrustCoefficient} min={4e-6} max={14e-6} step={0.5e-6} format={(value) => `${value.toExponential(2)} N/(rad/s)²`} onChange={(value) => updateConfig("thrustCoefficient", value)} />
+            <RangeControl id="quad-km" label="反扭矩系数 km" value={config.torqueCoefficient} min={0.8e-7} max={3e-7} step={0.1e-7} format={(value) => `${value.toExponential(2)} N·m/(rad/s)²`} onChange={(value) => updateConfig("torqueCoefficient", value)} />
             <RangeControl id="quad-max-rpm" label="最大电机角速度" value={config.maxMotorSpeed} min={700} max={1100} step={25} format={(value) => `${value.toFixed(0)} rad/s`} onChange={(value) => updateConfig("maxMotorSpeed", value)} />
             <RangeControl id="quad-motor-tau" label="电机时间常数 τm" value={config.motorTimeConstant} min={0.02} max={0.12} step={0.005} format={(value) => `${value.toFixed(3)} s`} onChange={(value) => updateConfig("motorTimeConstant", value)} />
-            <RangeControl id="quad-drag" label="平动线性阻尼" value={config.linearDrag} min={0} max={0.5} step={0.01} format={(value) => value.toFixed(2)} onChange={(value) => updateConfig("linearDrag", value)} />
-            <RangeControl id="quad-angular-damping" label="角速度阻尼" value={config.angularDamping} min={0} max={0.01} step={0.0005} format={(value) => value.toFixed(4)} onChange={(value) => updateConfig("angularDamping", value)} />
+            <RangeControl id="quad-drag" label="平动线性阻尼" value={config.linearDrag} min={0} max={0.5} step={0.01} format={(value) => `${value.toFixed(2)} N·s/m`} onChange={(value) => updateConfig("linearDrag", value)} />
+            <RangeControl id="quad-angular-damping" label="角速度阻尼" value={config.angularDamping} min={0} max={0.01} step={0.0005} format={(value) => `${value.toFixed(4)} N·m·s/rad`} onChange={(value) => updateConfig("angularDamping", value)} />
           </details>
 
           <div className="quad-solver-settings">
@@ -479,10 +479,10 @@ export function QuadrotorWorkbench() {
         <div className="workbench-section-heading"><div><div className="eyebrow">NONLINEAR EQUATIONS OF MOTION</div><h3>模型方程与物理意义</h3></div></div>
         <div className="formula-grid">
           <MathBlock label="平动动力学（NED）" formula={String.raw`\dot{\boldsymbol p}_n=\boldsymbol v_n,\quad \dot{\boldsymbol v}_n=g\boldsymbol e_3-\frac{T}{m}R_{nb}\boldsymbol e_3-\frac{c_v}{m}\boldsymbol v_n+\frac{\boldsymbol F_{ext,n}}{m}`} note="T 是四电机总推力；Rnb 将机体系向量旋转到 NED 世界系；Fext,n 是 NED 恒定外力；机体推力沿 −Zb，因此重力项为 +g e3。" />
-          <MathBlock label="转动动力学（刚体欧拉方程）" formula={String.raw`J\dot{\boldsymbol\omega}=\boldsymbol\tau-\boldsymbol\omega\times(J\boldsymbol\omega)-c_\omega\boldsymbol\omega`} note="J 为机体惯量矩阵；ω=[p,q,r]ᵀ 为机体系角速度；τ 为四电机合成力矩。" />
+          <MathBlock label="转动动力学（刚体欧拉方程）" formula={String.raw`J\dot{\boldsymbol\omega}=\boldsymbol\tau-\boldsymbol\omega\times(J\boldsymbol\omega)-c_\omega\boldsymbol\omega`} note="J=diag(Jx,Jy,Jz) 为主惯量矩阵；ω=[p,q,r]ᵀ 为机体系角速度；τ 为四电机合成力矩。" />
           <MathBlock label="电机一阶动态与推力模型" formula={String.raw`\dot\Omega_i=\frac{u_i(t)\Omega_{\max}-\Omega_i}{\tau_m},\qquad T_i=k_f\Omega_i^2`} note="uᵢ 是归一化目标转速；Ωᵢ 是实际电机角速度；τm 描述电机转速响应滞后。" />
           <MathBlock label="X 型四电机分配矩阵" formula={String.raw`\begin{bmatrix}T\\\tau_x\\\tau_y\\\tau_z\end{bmatrix}=\begin{bmatrix}k_f&k_f&k_f&k_f\\-\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}\\\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&-\frac{lk_f}{\sqrt2}&\frac{lk_f}{\sqrt2}\\-k_m&k_m&-k_m&k_m\end{bmatrix}\begin{bmatrix}\Omega_1^2\\\Omega_2^2\\\Omega_3^2\\\Omega_4^2\end{bmatrix}`} note="电机顺序为前右、后右、后左、前左；该矩阵采用本项目定义的旋翼自转符号 [+,-,+,-]，反扭矩符号 [-,+,-,+]。" />
-          <MathBlock label="四元数姿态运动学" formula={String.raw`\dot q=\frac{1}{2}q\otimes\begin{bmatrix}0\\\boldsymbol\omega\end{bmatrix},\qquad \|q\|=1`} note="q 为标量在前的单位四元数；内部积分避免欧拉角俯仰 ±90° 附近的运动学奇异；欧拉角只用于显示。" />
+          <MathBlock label="四元数姿态运动学" formula={String.raw`\dot q=\frac{1}{2}q\otimes\begin{bmatrix}0\\\boldsymbol\omega\end{bmatrix},\qquad \|q\|=1`} note="q 为标量在前、表示机体系到 NED 的单位四元数；内部积分避免欧拉角俯仰 ±90° 附近的运动学奇异；欧拉角只用于显示。" />
         </div>
       </div>
 
