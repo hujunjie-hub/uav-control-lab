@@ -2,8 +2,8 @@ from pydantic import BaseModel, Field, model_validator
 
 
 class LeastSquaresRequest(BaseModel):
-    input: list[float] = Field(min_length=3)
-    output: list[float] = Field(min_length=4)
+    input: list[float] = Field(min_length=4, max_length=5000)
+    output: list[float] = Field(min_length=5, max_length=5001)
     model: str = "arx_1_1"
 
     @model_validator(mode="after")
@@ -15,6 +15,12 @@ class LeastSquaresRequest(BaseModel):
         return self
 
 
+class ParameterStd(BaseModel):
+    a: float
+    b: float
+    c: float
+
+
 class LeastSquaresResponse(BaseModel):
     a: float
     b: float
@@ -22,6 +28,11 @@ class LeastSquaresResponse(BaseModel):
     rmse: float
     r2: float
     samples: int
+    predicted: list[float]
+    residual: list[float]
+    parameter_std: ParameterStd
+    condition_number: float
+    residual_autocorrelation: list[float]
 
 
 class ZOHRequest(BaseModel):
