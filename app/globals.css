@@ -42,3 +42,18 @@
 .history-empty{padding:22px 12px;text-align:center;color:#74899f;font-size:9px;background:#0f1b29;border:1px dashed #30445a;border-radius:6px}
 @media(max-width:900px){.identification-chart-grid{grid-template-columns:1fr}.chart-card:last-child{grid-column:auto}.residual-summary{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.parameter-uncertainty{grid-template-columns:1fr}.workbench-section-heading{align-items:flex-start;flex-direction:column}.history-item{align-items:flex-start;flex-direction:column}.history-item span:last-child{text-align:left}}
+
+/* Interactive discretization comparison */
+.discretization-workbench{margin-top:18px}
+.discretization-controls{margin-top:15px}
+.matrix-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.matrix-card{background:#0f1b29;border:1px solid #293c50;border-radius:6px;padding:12px;min-width:0}
+.matrix-card>strong{display:block;color:#78bdb1;font:11px var(--mono);margin-bottom:10px}
+.matrix-values{display:flex;flex-direction:column;gap:7px}
+.matrix-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.matrix-row span{background:#17283a;border-radius:4px;padding:7px 4px;text-align:center;color:#d0e0e8;font:9px var(--mono);min-width:0;overflow-wrap:anywhere}
+.discretization-metrics{margin-top:12px}
+.discretization-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.discretization-chart-grid .chart-card:last-child{grid-column:1/-1}
+@media(max-width:900px){.discretization-chart-grid{grid-template-columns:1fr}.discretization-chart-grid .chart-card:last-child{grid-column:auto}}
+@media(max-width:560px){.matrix-pair{grid-template-columns:1fr}}
