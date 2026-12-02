@@ -30,7 +30,8 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - `POST /api/v1/mpc/linear-double-integrator` — condensed constrained QP solved by OSQP
 - `POST /api/v1/quadrotor/simulate` — six-degree-of-freedom rigid-body dynamics, X-layout motor allocation, first-order motor lag, quaternion attitude integration, and RK4
 - `POST /api/v1/identification/quadrotor-motors` — estimate `kf`, `km`, and `τm` using OLS or command-instrumented two-stage least squares (2SLS/IV), with first-stage F diagnostics and OLS/IV comparison
-- `POST /api/v1/nmpc/quadrotor-position` — 17-state nonlinear position NMPC using RK4 multiple shooting, four normalized motor commands, velocity/tilt/body-rate constraints, SLSQP/SQP, and shifted warm starts
+- `POST /api/v1/nmpc/quadrotor-position` — 17-state nonlinear position NMPC using RK4 multiple shooting, four normalized motor commands, velocity/tilt/body-rate and decision-bound constraints, SLSQP/SQP, and shifted warm starts
+- `POST /api/v1/nmpc/quadrotor-sil-rollout` — repeated receding-horizon NMPC against a perturbed plant, with external NED force, mass/inertia/propulsion/drag mismatch, deterministic sensor noise, and per-step no-command abort on solver failure
 
 ## Quadrotor propulsion identification
 
@@ -49,7 +50,8 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - Input: four normalized target rotor-speed commands; actuator lag and motor thrust/reaction torque are inside the RK4 prediction model.
 - Transcription: multiple shooting; all predicted state nodes and motor inputs are decision variables, with RK4 dynamics equality constraints between nodes.
 - Solver: SciPy SLSQP (SQP) baseline. The API checks dynamics residuals, velocity norm, tilt, body-rate and motor bounds. An iteration-boundary callback stops SLSQP after the configured soft deadline; any deadline overrun or infeasible result sets `control_authorized=false`, returns no motor command, and tells the caller to invoke the existing flight-controller failsafe.
-- Warm start accepts a shifted motor-command sequence. The deadline is best-effort because SLSQP cannot be interrupted inside an iteration; this is not a hard-real-time guarantee. The browser SIL workbench advances only the predicted state and is not real vehicle feedback.
+- Warm start accepts a shifted motor-command sequence. The deadline is best-effort because SLSQP cannot be interrupted inside an iteration; this is not a hard-real-time guarantee. Any timeout or failed feasibility check returns no motor command and explicitly delegates to the existing flight-controller failsafe.
+- Closed-loop SIL re-solves at each sample using noisy measurements, then applies only the authorized first input to a plant with separately scaled physical parameters and an external disturbance. It reports actual/measured trajectories and aborts before applying an unauthorized input. SIL is not HIL or real-flight evidence.
 
 ## Quadrotor physics conventions
 
