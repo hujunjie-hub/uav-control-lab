@@ -4,6 +4,7 @@ import { PageHeading } from "@/components/page-heading";
 import { LearningContext } from "@/components/learning-context";
 import { KnowledgeCheckpoints } from "@/components/knowledge-checkpoints";
 import { MathBlock } from "@/components/math-block";
+import { DynamicResponseWorkbench } from "@/components/dynamic-response-workbench";
 import { equationTraces } from "@/lib/equation-traces";
 
 export default function DynamicsPage() {
@@ -15,6 +16,8 @@ export default function DynamicsPage() {
         description="在建立四旋翼物理模型之后，先研究系统如何随时间响应，再理解如何在指定工作点附近得到线性状态空间模型。这是系统辨识和线性 MPC 之间的重要桥梁。"
       />
       <LearningContext stageIds={["03"]} />
+
+      <DynamicResponseWorkbench />
 
       <section className="panel">
         <div className="panel-heading"><div><div className="eyebrow">01 / FIRST-ORDER RESPONSE</div><h2>一、一阶系统与时间常数</h2></div><Activity size={19} /></div>

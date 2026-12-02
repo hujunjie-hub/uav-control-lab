@@ -97,3 +97,10 @@ Database provisioning and authentication are intentionally deferred until the pr
 - Each derivation separates static mathematical reasoning from a client-side workbench. The workbench must recompute all displayed intermediate values from the current controls.
 - Synthetic data and local numeric examples must be labelled; a derivation workbench is not evidence of measured aircraft behaviour.
 - See [DERIVATION_TRACEABILITY.md](DERIVATION_TRACEABILITY.md) for the trace contract, shared conventions, coverage, and remaining audit work.
+
+
+## Live-linked simulation presentation
+- Use a split control/visualization surface with consistent range sliders, visible numeric values and units, live derived metrics, and responsive stacking.
+- Deterministic previews update immediately from current state. Debounced solver previews discard stale responses. Expensive nonlinear and integrated simulations remain explicit.
+- Clearly distinguish analytical preview, backend optimization, integrated trajectory, saved run, and hardware result.
+- See [INTERACTIVE_SIMULATION_DESIGN.md](INTERACTIVE_SIMULATION_DESIGN.md).
