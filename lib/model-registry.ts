@@ -11,6 +11,7 @@ export type ModelVersion = {
   title: string;
   sourceRunId: string;
   parentModelIds?: string[];
+  datasetVersionIds?: string[];
   createdAt: string;
   source: string;
   dataSource: string;
@@ -213,6 +214,9 @@ function normalizeStoredModel(value: unknown): ModelVersion | null {
   const parentModelIds = Array.isArray(value.parentModelIds)
     ? value.parentModelIds.filter((item): item is string => typeof item === "string" && item.length > 0)
     : undefined;
+  const datasetVersionIds = Array.isArray(value.datasetVersionIds)
+    ? [...new Set(value.datasetVersionIds.filter((item): item is string => typeof item === "string" && item.length > 0))]
+    : undefined;
 
   return {
     schemaVersion: 1,
@@ -221,6 +225,7 @@ function normalizeStoredModel(value: unknown): ModelVersion | null {
     title: typeof value.title === "string" && value.title.trim() ? value.title : value.kind,
     sourceRunId: typeof value.sourceRunId === "string" && value.sourceRunId.trim() ? value.sourceRunId : id,
     ...(parentModelIds ? { parentModelIds } : {}),
+    ...(datasetVersionIds ? { datasetVersionIds } : {}),
     createdAt,
     source: typeof value.source === "string" && value.source.trim() ? value.source : "未知来源",
     dataSource: typeof value.dataSource === "string" && value.dataSource.trim() ? value.dataSource : "unknown",
