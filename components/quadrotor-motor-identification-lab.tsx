@@ -320,13 +320,14 @@ export function QuadrotorMotorIdentificationLab() {
       id: "QID-" + Date.now(),
       createdAt: new Date().toISOString(),
       source: dataSource === "synthetic" ? "synthetic-four-motor-identification" : "csv-bench-identification",
+      dataSource,
       validationStatus: dataSource === "synthetic" ? "synthetic-only" : "needs-independent-validation",
       operatingConditions: {
         sampleTime: config.sampleTime,
         samples: config.samples,
         maxMotorSpeed: config.maxMotorSpeed,
-        processNoiseRatio: config.processNoiseRatio,
-        measurementNoiseRatio: config.measurementNoiseRatio,
+        processNoiseRatio: dataSource === "synthetic" ? config.processNoiseRatio : null,
+        measurementNoiseRatio: dataSource === "synthetic" ? config.measurementNoiseRatio : null,
         seed: config.seed,
       },
       parameters: {
@@ -469,9 +470,9 @@ export function QuadrotorMotorIdentificationLab() {
           {error ? <div className="error-message">{error}</div> : result ? (
             <>
               <div className="parameter-grid quad-id-parameter-grid">
-                <div><span>估计 kf</span><b>{result.thrust_coefficient_n_per_rad_s2.toExponential(4)}</b><small>真值 {config.thrustCoefficient.toExponential(3)}</small><small>近似 ±1.96σ { (1.96 * result.parameter_std.thrust_coefficient_n_per_rad_s2).toExponential(2) }</small></div>
-                <div><span>估计 km</span><b>{result.torque_coefficient_nm_per_rad_s2.toExponential(4)}</b><small>真值 {config.torqueCoefficient.toExponential(3)}</small><small>近似 ±1.96σ { (1.96 * result.parameter_std.torque_coefficient_nm_per_rad_s2).toExponential(2) }</small></div>
-                <div><span>估计 τm</span><b>{result.motor_time_constant_s.toFixed(5)} s</b><small>真值 {config.motorTimeConstant.toFixed(3)} s</small><small>近似 ±1.96σ {(1.96 * result.parameter_std.motor_time_constant_s).toFixed(5)} s</small></div>
+                <div><span>估计 kf</span><b>{result.thrust_coefficient_n_per_rad_s2.toExponential(4)}</b><small>{dataSource === "synthetic" ? "真值 " + config.thrustCoefficient.toExponential(3) : "CSV 实测 · 真值未知"}</small><small>近似 ±1.96σ { (1.96 * result.parameter_std.thrust_coefficient_n_per_rad_s2).toExponential(2) }</small></div>
+                <div><span>估计 km</span><b>{result.torque_coefficient_nm_per_rad_s2.toExponential(4)}</b><small>{dataSource === "synthetic" ? "真值 " + config.torqueCoefficient.toExponential(3) : "CSV 实测 · 真值未知"}</small><small>近似 ±1.96σ { (1.96 * result.parameter_std.torque_coefficient_nm_per_rad_s2).toExponential(2) }</small></div>
+                <div><span>估计 τm</span><b>{result.motor_time_constant_s.toFixed(5)} s</b><small>{dataSource === "synthetic" ? "真值 " + config.motorTimeConstant.toFixed(3) + " s" : "CSV 实测 · 真值未知"}</small><small>近似 ±1.96σ {(1.96 * result.parameter_std.motor_time_constant_s).toFixed(5)} s</small></div>
               </div>
               <div className="quad-id-metrics">
                 <div><span>电机响应 RMSE</span><b>{result.motor_speed_rmse_rad_s.toFixed(3)} rad/s</b></div>
