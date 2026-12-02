@@ -469,7 +469,6 @@ def run_quadrotor_sil_rollout(
     """Run receding-horizon NMPC against a mismatched plant with sensor noise and disturbances."""
     controller = request.controller
     sample_time = controller.sample_time_s
-    horizon = controller.horizon
     hover_speed = math.sqrt(
         controller.mass_kg * GRAVITY_M_S2
         / (4.0 * controller.thrust_coefficient_n_per_rad_s2)
@@ -500,7 +499,7 @@ def run_quadrotor_sil_rollout(
             * request.plant_linear_drag_scale
         ),
         "angular_damping_nm_s_per_rad": (
-            controller.angular_damping_nm_per_rad_s
+            controller.angular_damping_nm_s_per_rad
             * request.plant_angular_damping_scale
         ),
         "external_force_ned_n": (

@@ -18,6 +18,7 @@
 - Every model version must record operating condition, sample time, data provenance, estimator, and validation metrics.
 - For MPC, record solver status, feasibility, runtime, constraint activity, and fallback behavior.
 - Quadrotor NMPC must use the same documented NED/FRD 17-state model as the simulator, include motor lag in the prediction, validate RK4 multiple-shooting residuals and state/input constraints, and never claim hard real-time or flight readiness for the SLSQP SIL baseline. Enforce a best-effort iteration-boundary deadline; on timeout/infeasibility return no motor command, set `control_authorized=false`, and explicitly delegate to an already validated flight-controller failsafe.
+- Closed-loop SIL must re-solve from measured (possibly noisy) state every sample, apply only an explicitly authorized first input to the perturbed plant, and stop without applying a command on timeout/infeasibility.
 - Distinguish Host, SIL, HIL, and real-flight evidence.
 - Add tests for numerical algorithms and edge cases before marking them complete.
 - Never expose secrets or service-role keys in client code or source control.

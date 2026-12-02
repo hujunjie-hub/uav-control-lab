@@ -278,6 +278,14 @@
 .quad-id-warning{color:#e7bf79}
 @media(max-width:560px){.quad-id-comparison-grid{grid-template-columns:1fr 1fr}.quad-id-comparison-grid>div{padding:6px 0}}
 
+/* Closed-loop SIL disturbance and model-mismatch experiment */
+.quad-nmpc-sil-panel{margin-top:14px;padding:12px;background:#0f1b29;border:1px solid #30465b;border-radius:7px}
+.quad-nmpc-sil-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.quad-nmpc-sil-button{width:100%;justify-content:center;font-size:9px}
+.quad-nmpc-sil-result{margin-top:12px;padding-top:10px;border-top:1px solid #293d52}
+.quad-nmpc-sil-chart{margin-top:12px}
+@media(max-width:560px){.quad-nmpc-sil-controls{grid-template-columns:1fr}}
+
 /* Unified closed-loop engineering workbench */
 .engineering-workbench{display:flex;flex-direction:column;gap:15px}
 .engineering-workbench .panel{margin-bottom:0}
