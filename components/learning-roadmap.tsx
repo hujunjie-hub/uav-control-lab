@@ -79,6 +79,11 @@ export function LearningRoadmap() {
         {curriculumStages.map((stage, index) => {
           const done = stage.topics.filter((topic) => completed[`${stage.id}:${topic.id}`]).length;
           const percent = Math.round((done / stage.topics.length) * 100);
+          const prerequisiteStages = stage.prerequisiteStageIds.map((id) => {
+            const prerequisite = curriculumStages.find((item) => item.id === id);
+            if (!prerequisite) throw new Error(`Unknown prerequisite stage ID: ${id}`);
+            return prerequisite;
+          });
           return (
             <section className={`phase-card ${index === 0 ? "phase-active" : ""}`} key={stage.id}>
               <div className="phase-index">{stage.id}</div>
@@ -92,7 +97,19 @@ export function LearningRoadmap() {
                 </div>
                 <p className="phase-purpose">{stage.purpose}</p>
                 <div className="phase-context-grid">
-                  <div><span>前置知识</span><strong>{stage.prerequisite}</strong></div>
+                  <div className="phase-prerequisite">
+                    <span>前置阶段</span>
+                    {prerequisiteStages.length > 0 ? (
+                      <div className="phase-prerequisite-links">
+                        {prerequisiteStages.map((prerequisite) => (
+                          <Link href={prerequisite.href} key={prerequisite.id}>
+                            {prerequisite.id} · {prerequisite.title}
+                          </Link>
+                        ))}
+                      </div>
+                    ) : <strong>无</strong>}
+                    <small>{stage.prerequisite}</small>
+                  </div>
                   <div><span>阶段产出</span><strong>{stage.output}</strong></div>
                 </div>
                 <div className="phase-progress">

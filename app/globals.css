@@ -629,3 +629,10 @@
   .learning-context-handoff{align-items:flex-start;flex-direction:column}
   .learning-context-handoff>a{white-space:normal}
 }
+
+
+.phase-prerequisite-links,.learning-context-prerequisite-links{display:flex;flex-wrap:wrap;gap:6px}
+.phase-prerequisite-links a,.learning-context-prerequisite-links a{display:inline-flex;align-items:center;padding:4px 7px;border:1px solid #294b55;border-radius:5px;background:#142a34;color:#9bd8ce;font-size:8px;line-height:1.4;text-decoration:none}
+.phase-prerequisite-links a:hover,.learning-context-prerequisite-links a:hover{border-color:#4e827d;color:#d0fff4}
+.phase-prerequisite small,.learning-context-prerequisites small{display:block;margin-top:7px;color:#8298aa;font-size:8px;line-height:1.55}
+.learning-context-prerequisites>strong{font-size:9px;color:#a7b8c8;font-weight:500}

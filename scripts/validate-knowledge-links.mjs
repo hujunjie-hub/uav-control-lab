@@ -54,9 +54,27 @@ for (const key of traceKeys) {
   if (!usedTraceKeys.has(key)) errors.push(`Unused equation trace definition: "${key}".`);
 }
 
+const stageRecords = [...curriculum.matchAll(/"id": "(\d+)",[\s\S]*?"prerequisiteStageIds": \[([^\]]*)\]/g)].map((match) => ({
+  id: match[1],
+  prerequisites: [...match[2].matchAll(/"([^"]+)"/g)].map((item) => item[1]),
+}));
 const stageIds = [...curriculum.matchAll(/"id": "(\d+)"/g)].map((match) => match[1]);
 const stageIdSet = new Set(stageIds);
 if (stageIds.length !== stageIdSet.size) errors.push("Curriculum stage IDs are not unique.");
+if (stageRecords.length !== stageIds.length) errors.push("Every curriculum stage must define prerequisiteStageIds.");
+const stageOrder = new Map(stageIds.map((id, index) => [id, index]));
+for (const stage of stageRecords) {
+  if (new Set(stage.prerequisites).size !== stage.prerequisites.length) {
+    errors.push(`Stage "${stage.id}" contains duplicate prerequisite stage IDs.`);
+  }
+  for (const prerequisiteId of stage.prerequisites) {
+    if (!stageIdSet.has(prerequisiteId)) {
+      errors.push(`Stage "${stage.id}" references unknown prerequisite "${prerequisiteId}".`);
+    } else if (prerequisiteId === stage.id || stageOrder.get(prerequisiteId) >= stageOrder.get(stage.id)) {
+      errors.push(`Stage "${stage.id}" has a self, forward, or cyclic prerequisite "${prerequisiteId}".`);
+    }
+  }
+}
 const learningPages = [
   "app/foundations/page.tsx",
   "app/models/page.tsx",
@@ -91,6 +109,7 @@ for (const id of boundStageIds) {
   }
 }
 
+if (formulaCount === 0) errors.push("No traceable MathBlock formulas were found.");
 if (errors.length) {
   throw new Error(`Knowledge-link validation failed:\\n- ${errors.join("\\n- ")}`);
 }

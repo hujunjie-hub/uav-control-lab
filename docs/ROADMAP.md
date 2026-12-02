@@ -168,6 +168,16 @@
 
 **Coverage at this checkpoint:** 102 core-page and derivation-lesson formulas are linked to their knowledge dependencies; 60 shared trace definitions resolve to 82 unique dictionary entries. This is coverage of the audited teaching pages, not a claim that every equation in every simulator/workbench has been audited.
 
+## Phase 5.6 — Explicit curriculum dependency graph (implemented)
+
+- [x] Add machine-readable `prerequisiteStageIds` to every curriculum stage.
+- [x] Represent the real dependencies, including non-adjacent links such as identification → discretization and optimization → MPC.
+- [x] Render prerequisite stages as direct links in both the learning roadmap and page-level learning context.
+- [x] For multi-stage pages, calculate the union of external prerequisites and exclude dependencies already covered inside the page.
+- [x] Extend the CI knowledge validator to reject unknown, duplicate, forward, self-referential, or cyclic prerequisite edges.
+
+**Interpretation:** the course is still presented in a progressive order, but the dependency graph is no longer assumed to be a simple chain. For example, NMPC explicitly consumes physical modelling, numerical integration, and linear MPC rather than only the immediately preceding chapter.
+
 ## Remaining Phase 5 audit
 
 - [ ] Continue chapter-by-chapter equation coverage beyond the five priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.

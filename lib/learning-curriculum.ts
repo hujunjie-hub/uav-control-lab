@@ -6,6 +6,7 @@ export type CurriculumStage = {
   title: string;
   duration: string;
   href: string;
+  prerequisiteStageIds: string[];
   prerequisite: string;
   purpose: string;
   topics: CurriculumTopic[];
@@ -17,11 +18,12 @@ export type CurriculumStage = {
 export const curriculumStages: CurriculumStage[] = [
   {
     "id": "00",
+    "prerequisiteStageIds": [],
     "layer": "基础准备",
     "title": "数学工具与系统语言",
     "duration": "按需补齐",
     "href": "/foundations#mathematical-tools",
-    "prerequisite": "无；按需要补齐数学基础",
+    "prerequisite": "无；数学内容可按需要补齐和回看",
     "purpose": "先统一向量、矩阵、变化率、微分方程、噪声和优化问题的语言。后续每个公式都建立在这些基本概念上。",
     "topics": [
       {
@@ -46,11 +48,12 @@ export const curriculumStages: CurriculumStage[] = [
   },
   {
     "id": "01",
+    "prerequisiteStageIds": ["00"],
     "layer": "系统认知",
     "title": "系统描述与坐标体系",
     "duration": "建议 2–3 次学习",
     "href": "/foundations#system-description",
-    "prerequisite": "阶段 00：数学工具与系统语言",
+    "prerequisite": "需要能够读懂向量、矩阵、变化率和基础随机变量。",
     "purpose": "把真实对象抽象成系统边界、状态、输入、输出、扰动和参数，并明确每个量的坐标系、单位与含义。",
     "topics": [
       {
@@ -75,11 +78,12 @@ export const curriculumStages: CurriculumStage[] = [
   },
   {
     "id": "02",
+    "prerequisiteStageIds": ["00", "01"],
     "layer": "物理建模",
     "title": "四旋翼物理建模",
     "duration": "建议 1–2 周",
     "href": "/models",
-    "prerequisite": "阶段 00–01：数学工具、系统边界与坐标约定",
+    "prerequisite": "需要明确系统边界、状态/输入/输出及 NED/FRD 坐标约定。",
     "purpose": "从牛顿—欧拉方程和推进系统关系出发，解释每个模型项的物理来源，而不是直接记忆完整状态方程。",
     "topics": [
       {
@@ -104,11 +108,12 @@ export const curriculumStages: CurriculumStage[] = [
   },
   {
     "id": "03",
+    "prerequisiteStageIds": ["02"],
     "layer": "物理建模",
     "title": "系统响应与局部线性化",
     "duration": "建议 1 周",
     "href": "/dynamics",
-    "prerequisite": "阶段 02：连续时间物理模型",
+    "prerequisite": "需要连续时间物理模型和微分方程基础。",
     "purpose": "从微分方程理解系统响应、时间常数、稳定性和局部线性化，为系统辨识与线性 MPC 建立桥梁。",
     "topics": [
       {
@@ -133,11 +138,12 @@ export const curriculumStages: CurriculumStage[] = [
   },
   {
     "id": "04",
+    "prerequisiteStageIds": ["01", "02", "03"],
     "layer": "数据建模",
     "title": "系统辨识与统计验证",
     "duration": "建议 1–2 周",
     "href": "/identification",
-    "prerequisite": "阶段 01–03：系统描述、物理模型与动态响应",
+    "prerequisite": "需要明确模型结构，并理解动态响应与基本统计假设。",
     "purpose": "当模型结构已选定、但参数未知时，通过有设计的激励和测量数据估计参数，并判断估计结果是否可信。",
     "topics": [
       {
@@ -162,11 +168,12 @@ export const curriculumStages: CurriculumStage[] = [
   },
   {
     "id": "05",
+    "prerequisiteStageIds": ["02", "03", "04"],
     "layer": "数字模型",
     "title": "采样与数值离散化",
     "duration": "建议 1 周",
     "href": "/discretization",
-    "prerequisite": "阶段 02–04：连续模型、采样数据与输入保持假设",
+    "prerequisite": "需要连续时间模型、采样数据和输入保持假设。",
     "purpose": "区分物理模型与数值计算方法：ZOH 解决线性系统在保持假设下的采样点离散化，RK4 近似积分一般非线性微分方程。",
     "topics": [
       {
@@ -191,11 +198,12 @@ export const curriculumStages: CurriculumStage[] = [
   },
   {
     "id": "06",
+    "prerequisiteStageIds": ["00", "05"],
     "layer": "优化基础",
     "title": "约束优化与数值求解",
     "duration": "建议 1 周",
     "href": "/mpc#optimization-foundations",
-    "prerequisite": "阶段 00、05：优化基本语言与离散模型",
+    "prerequisite": "需要掌握优化基本语言，并能使用离散模型。",
     "purpose": "先理解在约束边界内寻找最优解的数学过程，再进入 MPC；KKT 和 QP 不是孤立公式，而是优化问题的结构化表达。",
     "topics": [
       {
@@ -220,11 +228,12 @@ export const curriculumStages: CurriculumStage[] = [
   },
   {
     "id": "07",
+    "prerequisiteStageIds": ["05", "06"],
     "layer": "预测控制",
     "title": "线性 MPC 与滚动优化",
     "duration": "建议 1–2 周",
     "href": "/mpc#linear-mpc",
-    "prerequisite": "阶段 05–06：离散状态空间模型与约束优化",
+    "prerequisite": "需要离散状态空间模型和约束优化基础。",
     "purpose": "把离散模型、有限时域预测、代价函数和约束组合成 QP，理解为什么预测 N 步、只执行第一个控制量并在下一采样点重算。",
     "topics": [
       {
@@ -249,11 +258,12 @@ export const curriculumStages: CurriculumStage[] = [
   },
   {
     "id": "08",
+    "prerequisiteStageIds": ["02", "05", "07"],
     "layer": "预测控制",
     "title": "非线性 MPC 与数值求解",
     "duration": "建议 1–2 周",
     "href": "/mpc#nonlinear-mpc",
-    "prerequisite": "阶段 02、05–07：非线性物理模型、数值积分与线性 MPC",
+    "prerequisite": "需要非线性物理模型、数值积分和线性 MPC 基础。",
     "purpose": "理解非线性模型如何进入有限时域优化，以及多重打靶、RK4 和 SQP 各自在求解链路中承担什么工作。",
     "topics": [
       {
@@ -278,11 +288,12 @@ export const curriculumStages: CurriculumStage[] = [
   },
   {
     "id": "09",
+    "prerequisiteStageIds": ["01", "02", "03", "04", "05", "06", "07", "08"],
     "layer": "综合实验",
     "title": "闭环仿真与实验分析",
     "duration": "持续迭代",
     "href": "/workspace",
-    "prerequisite": "阶段 01–08：系统模型、辨识、离散化、优化与 MPC/NMPC",
+    "prerequisite": "需要理解参考目标、控制器模型、被控对象、噪声与扰动的分工。",
     "purpose": "将参考目标、控制器模型、被控对象、测量噪声、外部扰动和模型失配放进同一闭环，解释预测与实际为何出现差异。",
     "topics": [
       {

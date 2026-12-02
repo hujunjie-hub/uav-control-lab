@@ -14,6 +14,15 @@ export function LearningContext({ stageIds }: { stageIds: readonly string[] }) {
 
   const firstStage = stages[0];
   const lastStage = stages[stages.length - 1];
+  const selectedStageIds = new Set(stages.map((stage) => stage.id));
+  const prerequisiteIds = [...new Set(stages.flatMap((stage) => stage.prerequisiteStageIds))]
+    .filter((id) => !selectedStageIds.has(id));
+  const prerequisiteStages = prerequisiteIds.map((id) => {
+    const prerequisite = curriculumStages.find((stage) => stage.id === id);
+    if (!prerequisite) throw new Error(`Unknown prerequisite stage ID: ${id}`);
+    return prerequisite;
+  });
+  const prerequisiteNote = [...new Set(stages.map((stage) => stage.prerequisite))].join("；");
   const lastIndex = curriculumStages.findIndex((stage) => stage.id === lastStage.id);
   const nextStage = curriculumStages[lastIndex + 1];
   const nextHref = nextStage?.href ?? lastStage.continuation?.href;
@@ -36,9 +45,16 @@ export function LearningContext({ stageIds }: { stageIds: readonly string[] }) {
         <strong>{position}</strong>
       </div>
       <div className="learning-context-grid">
-        <div>
-          <span>前置知识</span>
-          <strong>{firstStage.prerequisite}</strong>
+        <div className="learning-context-prerequisites">
+          <span>前置阶段</span>
+          {prerequisiteStages.length > 0 ? (
+            <div className="learning-context-prerequisite-links">
+              {prerequisiteStages.map((stage) => (
+                <Link href={stage.href} key={stage.id}>{stage.id} · {stage.title}</Link>
+              ))}
+            </div>
+          ) : <strong>无</strong>}
+          <small>{prerequisiteNote}</small>
         </div>
         <div>
           <span>本页阶段产出</span>
