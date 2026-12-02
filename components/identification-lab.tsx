@@ -261,6 +261,7 @@ export function IdentificationLab() {
         createdAt: model.createdAt,
         source: "系统辨识实验",
         dataSource: model.dataKind,
+        estimator: "least-squares ARX(1,1)",
         validationStatus: model.validationStatus,
         operatingConditions: {
           excitation: model.config.excitation,
