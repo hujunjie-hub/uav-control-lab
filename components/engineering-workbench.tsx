@@ -82,6 +82,7 @@ export function EngineeringWorkbench() {
   const [sessionName, setSessionName] = useState("四旋翼闭环实验");
   const [notice, setNotice] = useState("");
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const refresh = () => setSnapshot(readWorkflowSnapshot());
     window.addEventListener(WORKFLOW_UPDATED_EVENT, refresh);
@@ -92,6 +93,7 @@ export function EngineeringWorkbench() {
       window.removeEventListener("storage", refresh);
     };
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const activeSession = snapshot.activeSession;
   const sessionArtifacts = activeSession?.artifacts ?? [];
