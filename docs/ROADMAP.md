@@ -59,10 +59,10 @@
 - Remaining: compare multiple SIL sessions on aligned time axes and migrate model/session persistence to Supabase after project provisioning.
 
 ## Phase 4 — Models, experiments, and learning records
-- Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
-- Browser-local model version save, search, pairwise parameter comparison, and JSON export.
-- Immutable raw datasets and versioned derived datasets.
-- Model registry with operating conditions, sample time, provenance, estimator, and validation metrics.
+- Link every experiment to immutable raw datasets, preprocessing versions, and the exact model/controller version used.
+- Add cross-session comparison on aligned sample-time axes, including state, measurement, control, solver, and constraint traces.
+- Add model validation reports with operating-envelope coverage, residual analysis, uncertainty, and independent dataset evidence.
+- Migrate model/session persistence to Supabase only after project provisioning and access policy are confirmed.
 - Searchable experiment records, comparison, CSV/JSON export, and linked knowledge cards.
 - Editable knowledge notebook with status, personal derivation notes, search, and browser-local persistence.
 - Interactive learning roadmap with per-topic completion and phase progress.
