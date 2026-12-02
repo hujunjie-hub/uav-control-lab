@@ -35,6 +35,7 @@
 - Condensed linear MPC QP with OSQP and visible solver diagnostics.
 - Double-integrator position/velocity prediction with acceleration and velocity hard constraints.
 - Execute-first-control interaction that advances one sample and resolves the remaining horizon.
+- Six-degree-of-freedom quadrotor NMPC with RK4 multiple shooting, SLSQP/SQP, state/input constraints, feasibility diagnostics, and shifted warm start; SIL predicted-state stepping.
 - Prediction horizon vs control horizon, first-input execution, and receding-horizon comparison.
 - Constraint activity, infeasibility explanation, bounded solve time, and safe fallback behavior.
 
