@@ -16,7 +16,7 @@ type Phase = {
 
 const STORAGE_KEY = "uav-control-lab:learning-progress:v1";
 const phases: Phase[] = [
-  { id: "01", title: "物理建模与状态空间", duration: "建议 1–2 周", status: "当前重点", href: "/models", topics: ["坐标系、姿态表示与旋转矩阵", "四旋翼平动与转动动力学", "电机推力、力矩与控制分配", "状态变量、控制输入与扰动建模"], output: "四旋翼连续时间状态方程与变量表" },
+  { id: "01", title: "物理建模与状态空间", duration: "建议 1–2 周", status: "当前重点", href: "/reference", topics: ["坐标系、姿态表示与旋转矩阵", "四旋翼平动与转动动力学", "电机推力、力矩与控制分配", "状态变量、控制输入与扰动建模"], output: "四旋翼连续时间状态方程与变量表" },
   { id: "02", title: "连续系统离散化", duration: "建议 1 周", status: "下一阶段", href: "/discretization", topics: ["采样与零阶保持假设", "ZOH 矩阵指数推导", "RK4 的 k₁、k₂、k₃、k₄ 构造", "离散化误差与采样周期选择"], output: "可对比的离散模型与误差报告" },
   { id: "03", title: "带噪声系统辨识", duration: "建议 2 周", status: "待开始", href: "/identification", topics: ["激励信号设计：PRBS、Chirp、多正弦", "测量噪声、过程噪声与偏差", "最小二乘、递推最小二乘", "ABCD 参数估计、可辨识性与残差检验"], output: "带数据来源与置信评估的模型版本" },
   { id: "04", title: "线性 MPC 数学基础", duration: "建议 2 周", status: "待开始", href: "/mpc", topics: ["有限时域最优控制问题", "拉格朗日乘子与 KKT 条件", "QP 标准形式与求解器", "代价函数、硬约束与软约束"], output: "可运行的线性 MPC 与约束测试" },
