@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Database, Download, Play, RotateCcw, Trash2 } from "lucide-react";
 import { IdentificationCharts } from "@/components/identification-charts";
 import { saveModelVersion } from "@/lib/model-registry";
+import { EXPERIMENT_REGISTRY_CHANGED_EVENT } from "@/lib/experiment-session";
 
 type Excitation = "prbs" | "step" | "multisine";
 type Config = {
@@ -175,7 +176,10 @@ export function IdentificationLab() {
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
-    if (historyLoaded) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+    if (historyLoaded) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      window.dispatchEvent(new Event(EXPERIMENT_REGISTRY_CHANGED_EVENT));
+    }
   }, [history, historyLoaded]);
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
