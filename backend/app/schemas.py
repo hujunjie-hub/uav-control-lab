@@ -242,6 +242,7 @@ class QuadrotorMotorIdentificationResponse(BaseModel):
     yaw_torque_sensor_bias_nm: float
     parameter_std: QuadrotorMotorParameterStd
     motor_speed_rmse_rad_s: float
+    motor_speed_r2: float
     thrust_rmse_n: float
     thrust_r2: float
     yaw_torque_rmse_nm: float
