@@ -45,3 +45,11 @@
 - Prefer interactive plots, editable parameters, formula/variable links, guided derivations, searchable registries, comparisons, and exportable results over static screenshots or fixed example tables.
 - Major lessons should include the problem, motivation, equation, symbol/unit/frame definitions, step-by-step derivation, numeric example, visual explanation, interactive experiment, engineering interpretation, and conclusion.
 - When a control changes a parameter, synchronize all dependent formula values, numerical outputs, plots, and explanations; do not leave controls disconnected from what they claim to teach.
+
+
+## Live-linked visualization contract
+- All major simulation workbenches use a consistent split control/visualization layout, numeric range sliders, visible units, and responsive mobile stacking.
+- Lightweight deterministic previews update formulas, intermediate values, plots, and engineering metrics immediately as controls move.
+- Backend QP previews may be debounced; stale responses must be discarded when parameters change.
+- Expensive nonlinear SQP, full RK4 trajectories, identification API runs, and multi-step SIL remain explicit actions. Clearly distinguish previews from solver results and integrated trajectories.
+- Every visualization must label axes, units, coordinate frames, assumptions, and omitted dynamics. A slider is incomplete if only its displayed number changes.

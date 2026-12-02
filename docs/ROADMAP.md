@@ -215,15 +215,6 @@
 - [ ] Link the general experiment registry to derivation-specific run configurations and replay.
 - [ ] Add automated front-end interaction tests for the six derivation workbenches.
 
-## Phase 6.1 — Time-synchronized six-degree-of-freedom playback (implemented)
-
-- [x] Add a draggable sample-time timeline after a six-DOF simulation run.
-- [x] Drive one shared selected sample from the slider and expose position, velocity, attitude, body rates, motor speeds, and total thrust at that exact timestamp.
-- [x] Synchronize the selected timestamp across the 3D trajectory marker and attitude, motor-speed, and thrust plots.
-- [x] Keep the playback cursor separate from model parameters: scrubbing never reruns or mutates the physical simulation.
-
-**Scope:** this increment covers the standalone six-DOF physical-model workbench. The same interaction pattern still needs to be propagated to closed-loop SIL, identification, and discretization/MPC teaching views where a shared time cursor materially helps compare signals.
-
 ## Phase 6 — Advanced integrated simulation and teaching scenarios
 - Six-degree-of-freedom nonlinear quadrotor rigid-body model with NED/FRD conventions.
 - Save, reload, compare, and export reproducible simulation runs locally (CSV and full JSON).
@@ -239,3 +230,14 @@
 ## Acceptance principle
 
 A module is complete only when the learner can explain the underlying idea, follow the derivation, identify every important variable, change meaningful inputs, observe synchronized numerical and visual consequences, reproduce the experiment, inspect diagnostics, and explain limitations. Numerical algorithms require automated tests before they are marked complete. Teaching clarity and interaction quality take priority over hardware integration.
+
+
+## Phase 7 — Live-linked visual simulation system
+- [x] Shared split-panel layout and range-slider visual language.
+- [x] 3D Lagrange geometry, movable feasible point, gradient vectors, multiplier projection, and extrema navigation.
+- [x] First-/second-order live response curves and metrics.
+- [x] Live ZOH/RK4 comparison and identification preview.
+- [x] Debounced linear MPC QP preview.
+- [x] Quadrotor motor/thrust/torque/acceleration preview and NMPC/SIL target geometry.
+- [ ] Audit remaining chart workbenches for missing intermediate-state visualization and explanatory callouts.
+- [ ] Add browser interaction and visual regression tests for slider-to-formula/plot links, reset, and stale solver invalidation.

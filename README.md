@@ -144,3 +144,13 @@ Supabase 项目尚未创建。数据库 schema、认证策略和 RLS 将在确�
 - 关键直接依赖采用精确版本，升级后必须生成并提交锁文件，执行前端构建与后端测试。
 
 - NMPC 算法教学基准：静态冷/热启动与逐采样周期闭环 SIL 对比，观察 P95/P99 求解时间、模拟采样截止错过率和动力学残差；不作为目标硬件实时性验收
+
+
+## Live-linked visual experiments
+- Constrained optimization: 3D objective surface, feasible ellipse, candidate point, gradient vectors, projected multiplier, residual, and boundary extrema.
+- System response: first-/second-order step responses linked to gain, input, time constant, damping ratio, and natural frequency.
+- Discretization: live ZOH/RK4 matrix and trajectory comparison, with position and velocity errors reported separately by unit.
+- Identification: live excitation/noise dataset and ARX least-squares preview; formal FastAPI run remains explicit.
+- Quadrotor physics: live motor layout, per-motor thrust, total thrust, body torque, thrust-to-weight ratio, and initial NED acceleration; full RK4 remains explicit.
+- MPC/NMPC/SIL: parameter-to-prediction links and target geometry previews; nonlinear solves and closed-loop runs remain explicit.
+- See [INTERACTIVE_SIMULATION_DESIGN.md](docs/INTERACTIVE_SIMULATION_DESIGN.md).
