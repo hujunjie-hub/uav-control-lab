@@ -193,7 +193,7 @@ export function ModelRegistry() {
             <tbody>
               {filtered.map((model) => (
                 <tr key={model.id}>
-                  <td><span className="mono-cell">{model.id}</span><small className="registry-id">{model.title} · {new Date(model.createdAt).toLocaleString()}</small>{model.parentModelIds && model.parentModelIds.length > 0 && <small className="registry-id">父版本：{model.parentModelIds.join(", ")}</small>}</td>
+                  <td><span className="mono-cell">{model.id}</span><small className="registry-id">{model.title} · {new Date(model.createdAt).toLocaleString()}</small>{model.parentModelIds && model.parentModelIds.length > 0 && <small className="registry-id">父版本：{model.parentModelIds.join(", ")}</small>}{model.datasetVersionIds && model.datasetVersionIds.length > 0 && <small className="registry-id">数据集：{model.datasetVersionIds.map((datasetId, index) => <span key={datasetId}>{index > 0 ? "、" : ""}<a href={"/datasets?dataset=" + encodeURIComponent(datasetId)}>{datasetId}</a></span>)}</small>}</td>
                   <td><span className="tiny-tag">{KIND_LABELS[model.kind]}</span><small className="registry-id">{model.source} · {model.dataSource}</small><small className="registry-id">估计器：{model.estimator}</small><small className="registry-id">来源 {model.sourceRunId}</small></td>
                   <td><small>{summarizeConditions(model)}</small></td>
                   <td><div className="model-value-list">{Object.entries(model.parameters).map(([key, value]) => {
