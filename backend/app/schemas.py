@@ -367,6 +367,10 @@ class QuadrotorNMPCRequest(BaseModel):
 class QuadrotorNMPCResponse(BaseModel):
     status: str
     feasible: bool
+    control_authorized: bool
+    fallback_action: str
+    solver_deadline_reached: bool
+    solver_message: str
     solver_name: str
     solver_time_ms: float
     iterations: int
