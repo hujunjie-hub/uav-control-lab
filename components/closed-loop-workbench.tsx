@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Data, Layout } from "plotly.js";
-import { Download, History, Play, RotateCcw, Save, Square, UploadCloud } from "lucide-react";
+import { Download, History, Play, RotateCcw, Save, UploadCloud } from "lucide-react";
 import {
   readClosedLoopSessions,
   saveClosedLoopSession,
@@ -44,43 +44,35 @@ type ActiveModel = {
   validationStatus: string;
 };
 
-type NMPCResponse = {
-  status: string;
-  feasible: boolean;
-  control_authorized: boolean;
-  fallback_action: string;
-  solver_deadline_reached: boolean;
-  solver_message: string;
-  decision_bound_max_violation: number;
-  solver_name: string;
-  solver_time_ms: number;
-  iterations: number;
-  objective: number | null;
-  warm_start_used: boolean;
-  dynamics_max_residual: number;
-  first_motor_commands: number[] | null;
-  control_sequence: number[][];
-  predicted_positions_ned_m: number[][];
-  predicted_velocities_ned_m_s: number[][];
-  predicted_attitude_euler_deg: number[][];
-  predicted_body_rates_rad_s: number[][];
-  predicted_motor_speeds_rad_s: number[][];
-  active_constraints: string[];
-  message: string;
-};
-
-type SimulationSample = {
+type SILRolloutSample = {
+  step: number;
   time_s: number;
-  position_ned_m: number[];
-  velocity_ned_m_s: number[];
-  attitude_euler_deg: number[];
-  body_rates_rad_s: number[];
-  motor_speed_rad_s: number[];
+  actual_position_ned_m: number[];
+  measured_position_ned_m: number[];
+  actual_velocity_ned_m_s: number[];
+  actual_attitude_euler_deg: number[];
+  actual_body_rates_rad_s: number[];
+  actual_motor_speeds_rad_s: number[];
+  first_motor_commands: number[] | null;
+  solver_status: string;
+  solver_time_ms: number;
+  objective: number | null;
+  dynamics_max_residual: number;
+  decision_bound_max_violation: number;
+  active_constraints: string[];
+  control_authorized: boolean;
 };
 
-type SimulationResponse = {
+type SILRolloutResponse = {
   status: string;
-  trace: SimulationSample[];
+  steps_requested: number;
+  steps_completed: number;
+  solver_failures: number;
+  total_solver_time_ms: number;
+  final_position_ned_m: number[];
+  final_velocity_ned_m_s: number[];
+  final_position_error_ned_m: number[];
+  trace: SILRolloutSample[];
   message: string;
 };
 
@@ -103,7 +95,7 @@ const DEFAULT_PHYSICS: ClosedLoopPhysicsModel = {
 const DEFAULT_CONFIGURATION: ClosedLoopConfiguration = {
   sampleTime: 0.02,
   horizon: 6,
-  maxSteps: 20,
+  maxSteps: 8,
   targetNorth: 0.2,
   targetEast: 0,
   targetDown: 0,
@@ -111,8 +103,11 @@ const DEFAULT_CONFIGURATION: ClosedLoopConfiguration = {
   forceEast: 0,
   forceDown: 0,
   massMismatchPercent: 0,
+  inertiaMismatchPercent: 0,
   thrustMismatchPercent: 0,
   motorLagMismatchPercent: 0,
+  sensorNoiseScale: 1,
+  randomSeed: 42,
   qPosition: 100,
   qVelocity: 1,
   qAttitude: 4,
@@ -155,11 +150,6 @@ function createInitialState(model: ClosedLoopPhysicsModel): FlightState {
   };
 }
 
-function shiftWarmStart(sequence: number[][]): number[][] {
-  if (sequence.length === 0) return [];
-  return [...sequence.slice(1), [...sequence[sequence.length - 1]]];
-}
-
 function downloadFile(filename: string, content: string, mimeType: string) {
   const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
   const anchor = document.createElement("a");
@@ -181,8 +171,10 @@ function exportSessionCsv(session: ClosedLoopSession) {
     "roll_deg", "pitch_deg", "yaw_deg",
     "body_p_rad_s", "body_q_rad_s", "body_r_rad_s",
     "motor_1_rad_s", "motor_2_rad_s", "motor_3_rad_s", "motor_4_rad_s",
+    "measured_north_m", "measured_east_m", "measured_down_m",
     "command_m1", "command_m2", "command_m3", "command_m4",
     "solver_status", "solver_time_ms", "objective", "dynamics_max_residual",
+    "decision_bound_max_violation", "control_authorized", "active_constraints",
   ];
   const rows = session.samples.map((sample) => [
     sample.step,
@@ -192,11 +184,15 @@ function exportSessionCsv(session: ClosedLoopSession) {
     ...sample.attitude_euler_deg,
     ...sample.body_rates_rad_s,
     ...sample.motor_speed_rad_s,
-    ...sample.motor_commands,
+    ...sample.measured_position_ned_m,
+    ...(sample.motor_commands ?? [NaN, NaN, NaN, NaN]),
     sample.solver_status,
     sample.solver_time_ms,
     sample.objective ?? "",
     sample.dynamics_max_residual,
+    sample.decision_bound_max_violation,
+    sample.control_authorized,
+    JSON.stringify(sample.active_constraints),
   ].join(","));
   downloadFile(session.id + ".csv", [header.join(","), ...rows].join("\n"), "text/csv;charset=utf-8");
 }
@@ -255,12 +251,11 @@ export function ClosedLoopWorkbench() {
   const [sessions, setSessions] = useState<ClosedLoopSession[]>([]);
   const [lastSession, setLastSession] = useState<ClosedLoopSession | null>(null);
   const [currentState, setCurrentState] = useState<FlightState>(() => createInitialState(DEFAULT_PHYSICS));
-  const [latestSolver, setLatestSolver] = useState<NMPCResponse | null>(null);
+  const [latestSolver, setLatestSolver] = useState<ClosedLoopSample | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const stopRequested = useRef(false);
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
@@ -335,202 +330,158 @@ export function ClosedLoopWorkbench() {
     setLatestSolver(null);
     setError("");
     setNotice("");
-    stopRequested.current = false;
 
     const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
     const target = [configuration.targetNorth, configuration.targetEast, configuration.targetDown];
     const disturbance = [configuration.forceNorth, configuration.forceEast, configuration.forceDown];
-    let state = createInitialState(physics);
-    let warmStart: number[][] | null = null;
-    const runSamples: ClosedLoopSample[] = [];
-    let finalStatus: ClosedLoopSession["status"] = "completed";
-    let reachedTarget = false;
+    const initialState = createInitialState(physics);
+    const massScale = 1 + configuration.massMismatchPercent / 100;
+    const inertiaScale = 1 + configuration.inertiaMismatchPercent / 100;
+    const thrustScale = 1 + configuration.thrustMismatchPercent / 100;
+    const motorLagScale = 1 + configuration.motorLagMismatchPercent / 100;
+    const noiseScale = configuration.sensorNoiseScale;
+    const plantModel = {
+      mass: physics.mass * massScale,
+      inertia: [physics.inertiaX, physics.inertiaY, physics.inertiaZ].map((value) => value * inertiaScale),
+      thrustCoefficient: physics.thrustCoefficient * thrustScale,
+      torqueCoefficient: physics.torqueCoefficient,
+      motorTimeConstant: physics.motorTimeConstant * motorLagScale,
+      linearDrag: physics.linearDrag,
+      angularDamping: physics.angularDamping,
+    };
+
+    const controller = {
+      mass_kg: physics.mass,
+      arm_length_m: physics.armLength,
+      inertia_kg_m2: [physics.inertiaX, physics.inertiaY, physics.inertiaZ],
+      thrust_coefficient_n_per_rad_s2: physics.thrustCoefficient,
+      torque_coefficient_nm_per_rad_s2: physics.torqueCoefficient,
+      max_motor_speed_rad_s: physics.maxMotorSpeed,
+      motor_time_constant_s: physics.motorTimeConstant,
+      linear_drag_n_s_per_m: physics.linearDrag,
+      angular_damping_nm_s_per_rad: physics.angularDamping,
+      sample_time_s: configuration.sampleTime,
+      horizon: configuration.horizon,
+      initial_position_ned_m: initialState.position,
+      initial_velocity_ned_m_s: initialState.velocity,
+      initial_euler_deg: initialState.attitude,
+      initial_body_rates_rad_s: initialState.bodyRates,
+      initial_motor_speed_rad_s: initialState.motorSpeeds,
+      target_position_ned_m: target,
+      target_euler_deg: [0, 0, 0],
+      external_force_ned_n: [0, 0, 0],
+      q_position: configuration.qPosition,
+      q_velocity: configuration.qVelocity,
+      q_attitude: configuration.qAttitude,
+      q_body_rates: configuration.qBodyRates,
+      r_motor: configuration.rMotor,
+      r_motor_delta: configuration.rMotorDelta,
+      max_velocity_m_s: configuration.maxVelocity,
+      max_tilt_deg: configuration.maxTilt,
+      max_body_rate_rad_s: configuration.maxBodyRate,
+      time_limit_s: configuration.timeLimit,
+      max_iterations: configuration.maxIterations,
+      warm_start_motor_commands: null,
+    };
 
     try {
       const health = await fetch(apiBase + "/health");
       if (!health.ok) throw new Error("FastAPI 健康检查失败，请确认后端运行在端口 8000。");
 
-      for (let index = 0; index < configuration.maxSteps; index += 1) {
-        if (stopRequested.current) {
-          finalStatus = "stopped";
-          break;
-        }
-        setProgress(index);
-
-        const nmpcPayload = {
-          mass_kg: physics.mass,
-          arm_length_m: physics.armLength,
-          inertia_kg_m2: [physics.inertiaX, physics.inertiaY, physics.inertiaZ],
-          thrust_coefficient_n_per_rad_s2: physics.thrustCoefficient,
-          torque_coefficient_nm_per_rad_s2: physics.torqueCoefficient,
-          max_motor_speed_rad_s: physics.maxMotorSpeed,
-          motor_time_constant_s: physics.motorTimeConstant,
-          linear_drag_n_s_per_m: physics.linearDrag,
-          angular_damping_nm_s_per_rad: physics.angularDamping,
-          sample_time_s: configuration.sampleTime,
-          horizon: configuration.horizon,
-          initial_position_ned_m: state.position,
-          initial_velocity_ned_m_s: state.velocity,
-          initial_euler_deg: state.attitude,
-          initial_body_rates_rad_s: state.bodyRates,
-          initial_motor_speed_rad_s: state.motorSpeeds,
-          target_position_ned_m: target,
-          target_euler_deg: [0, 0, 0],
-          external_force_ned_n: [0, 0, 0],
-          q_position: configuration.qPosition,
-          q_velocity: configuration.qVelocity,
-          q_attitude: configuration.qAttitude,
-          q_body_rates: configuration.qBodyRates,
-          r_motor: configuration.rMotor,
-          r_motor_delta: configuration.rMotorDelta,
-          max_velocity_m_s: configuration.maxVelocity,
-          max_tilt_deg: configuration.maxTilt,
-          max_body_rate_rad_s: configuration.maxBodyRate,
-          time_limit_s: configuration.timeLimit,
-          max_iterations: configuration.maxIterations,
-          warm_start_motor_commands: warmStart,
-        };
-
-        const solveResponse = await fetch(apiBase + "/nmpc/quadrotor-position", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(nmpcPayload),
-        });
-        const solveBody = await solveResponse.json().catch(() => null);
-        if (!solveResponse.ok) {
-          const detail = typeof solveBody?.detail === "string" ? solveBody.detail : "NMPC API 返回 " + solveResponse.status;
-          throw new Error("第 " + (index + 1) + " 个控制周期求解失败：" + detail);
-        }
-        const solution = solveBody as NMPCResponse;
-        setLatestSolver(solution);
-
-        if (!solution.feasible || !solution.control_authorized || !solution.first_motor_commands) {
-          finalStatus = "infeasible";
-          const reason = solution.solver_message || solution.message;
-          setError(
-            "第 " + (index + 1) + " 个控制周期未获控制授权：" + reason
-            + "。回退动作：" + solution.fallback_action + "。已停止执行，不会使用未授权控制量。",
-          );
-          break;
-        }
-
-        const plantMass = physics.mass * (1 + configuration.massMismatchPercent / 100);
-        const plantThrust = physics.thrustCoefficient * (1 + configuration.thrustMismatchPercent / 100);
-        const plantMotorLag = physics.motorTimeConstant * (1 + configuration.motorLagMismatchPercent / 100);
-        const plantPayload = {
-          mass_kg: plantMass,
-          arm_length_m: physics.armLength,
-          inertia_kg_m2: [physics.inertiaX, physics.inertiaY, physics.inertiaZ],
-          thrust_coefficient_n_per_rad_s2: plantThrust,
-          torque_coefficient_nm_per_rad_s2: physics.torqueCoefficient,
-          max_motor_speed_rad_s: physics.maxMotorSpeed,
-          motor_time_constant_s: plantMotorLag,
-          linear_drag_n_s_per_m: physics.linearDrag,
-          angular_damping_nm_s_per_rad: physics.angularDamping,
-          sample_time_s: configuration.sampleTime,
-          duration_s: configuration.sampleTime,
-          motor_commands: solution.first_motor_commands,
-          motor_command_change_time_s: 0,
-          external_force_ned_n: disturbance,
-          initial_position_ned_m: state.position,
-          initial_velocity_ned_m_s: state.velocity,
-          initial_euler_deg: state.attitude,
-          initial_body_rates_rad_s: state.bodyRates,
-          initial_motor_speed_rad_s: state.motorSpeeds,
-        };
-
-        const plantResponse = await fetch(apiBase + "/quadrotor/simulate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(plantPayload),
-        });
-        const plantBody = await plantResponse.json().catch(() => null);
-        if (!plantResponse.ok) {
-          const detail = typeof plantBody?.detail === "string" ? plantBody.detail : "六自由度仿真 API 返回 " + plantResponse.status;
-          throw new Error("第 " + (index + 1) + " 个控制周期执行失败：" + detail);
-        }
-        const plantResult = plantBody as SimulationResponse;
-        if (plantResult.status !== "completed" || plantResult.trace.length < 2) {
-          throw new Error("第 " + (index + 1) + " 个控制周期的 SIL 物理积分未完成：" + plantResult.message);
-        }
-
-        const plantSample = plantResult.trace[plantResult.trace.length - 1];
-        state = {
-          position: [...plantSample.position_ned_m],
-          velocity: [...plantSample.velocity_ned_m_s],
-          attitude: [...plantSample.attitude_euler_deg],
-          bodyRates: [...plantSample.body_rates_rad_s],
-          motorSpeeds: [...plantSample.motor_speed_rad_s],
-        };
-        const sample: ClosedLoopSample = {
-          step: index + 1,
-          time_s: (index + 1) * configuration.sampleTime,
-          position_ned_m: [...state.position],
-          velocity_ned_m_s: [...state.velocity],
-          attitude_euler_deg: [...state.attitude],
-          body_rates_rad_s: [...state.bodyRates],
-          motor_speed_rad_s: [...state.motorSpeeds],
-          motor_commands: [...solution.first_motor_commands],
-          solver_status: solution.status,
-          solver_time_ms: solution.solver_time_ms,
-          objective: solution.objective,
-          dynamics_max_residual: solution.dynamics_max_residual,
-          active_constraints: [...solution.active_constraints],
-        };
-        runSamples.push(sample);
-        setSamples([...runSamples]);
-        setCurrentState(state);
-        setProgress(index + 1);
-
-        const distance = Math.hypot(
-          target[0] - state.position[0],
-          target[1] - state.position[1],
-          target[2] - state.position[2],
-        );
-        const speed = Math.hypot(state.velocity[0], state.velocity[1], state.velocity[2]);
-        if (distance <= 0.05 && speed <= 0.15) {
-          reachedTarget = true;
-          break;
-        }
-        warmStart = shiftWarmStart(solution.control_sequence);
+      const response = await fetch(apiBase + "/nmpc/quadrotor-sil-rollout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          controller,
+          steps: configuration.maxSteps,
+          disturbance_force_ned_n: disturbance,
+          plant_mass_scale: massScale,
+          plant_inertia_scale: inertiaScale,
+          plant_thrust_coefficient_scale: thrustScale,
+          plant_torque_coefficient_scale: 1,
+          plant_motor_time_constant_scale: motorLagScale,
+          plant_linear_drag_scale: 1,
+          plant_angular_damping_scale: 1,
+          sensor_noise_position_std_m: 0.001 * noiseScale,
+          sensor_noise_velocity_std_m_s: 0.005 * noiseScale,
+          sensor_noise_attitude_std_deg: 0.05 * noiseScale,
+          sensor_noise_body_rate_std_rad_s: 0.002 * noiseScale,
+          sensor_noise_motor_speed_std_rad_s: 0.5 * noiseScale,
+          random_seed: configuration.randomSeed,
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok) {
+        const detail = typeof body?.detail === "string" ? body.detail : "SIL rollout API 返回 " + response.status;
+        throw new Error(detail);
       }
 
-      if (stopRequested.current && !reachedTarget && finalStatus === "completed") finalStatus = "stopped";
-      const finalPosition = [...state.position];
-      const finalDistance = Math.hypot(
-        target[0] - finalPosition[0],
-        target[1] - finalPosition[1],
-        target[2] - finalPosition[2],
-      );
+      const result = body as SILRolloutResponse;
+      const runSamples: ClosedLoopSample[] = result.trace.map((sample) => ({
+        step: sample.step,
+        time_s: sample.time_s,
+        position_ned_m: [...sample.actual_position_ned_m],
+        measured_position_ned_m: [...sample.measured_position_ned_m],
+        velocity_ned_m_s: [...sample.actual_velocity_ned_m_s],
+        attitude_euler_deg: [...sample.actual_attitude_euler_deg],
+        body_rates_rad_s: [...sample.actual_body_rates_rad_s],
+        motor_speed_rad_s: [...sample.actual_motor_speeds_rad_s],
+        motor_commands: sample.first_motor_commands ? [...sample.first_motor_commands] : null,
+        solver_status: sample.solver_status,
+        solver_time_ms: sample.solver_time_ms,
+        objective: sample.objective,
+        dynamics_max_residual: sample.dynamics_max_residual,
+        decision_bound_max_violation: sample.decision_bound_max_violation,
+        control_authorized: sample.control_authorized,
+        active_constraints: [...sample.active_constraints],
+      }));
+      const lastSample = runSamples[runSamples.length - 1] ?? null;
+      const finalPosition = [...result.final_position_ned_m];
+      const finalDistance = Math.hypot(...result.final_position_error_ned_m);
+      const finalSpeed = Math.hypot(...result.final_velocity_ned_m_s);
+      const reachedTarget = result.status === "completed" && finalDistance <= 0.05 && finalSpeed <= 0.15;
       const session: ClosedLoopSession = {
         id: "SIL-" + Date.now(),
         createdAt: new Date().toISOString(),
         mode: "SIL",
-        status: finalStatus,
+        status: result.status === "completed" ? "completed" : "infeasible",
+        failureMessage: result.status === "completed" ? undefined : result.message,
         modelVersion: { ...activeModel },
         controllerModel: { ...physics },
-        plantModel: {
-          mass: physics.mass * (1 + configuration.massMismatchPercent / 100),
-          thrustCoefficient: physics.thrustCoefficient * (1 + configuration.thrustMismatchPercent / 100),
-          motorTimeConstant: physics.motorTimeConstant * (1 + configuration.motorLagMismatchPercent / 100),
-        },
+        plantModel,
         configuration: { ...configuration },
-        samples: [...runSamples],
+        samples: runSamples,
         summary: {
-          steps: runSamples.length,
+          steps: result.steps_completed,
           reachedTarget,
           finalPosition,
           finalDistance,
-          totalSolverTimeMs: runSamples.reduce((sum, sample) => sum + sample.solver_time_ms, 0),
+          totalSolverTimeMs: result.total_solver_time_ms,
           maxDynamicsResidual: runSamples.reduce((maximum, sample) => Math.max(maximum, sample.dynamics_max_residual), 0),
+          solverFailures: result.solver_failures,
         },
       };
+
+      setSamples(runSamples);
+      setProgress(result.steps_completed);
+      setLatestSolver(lastSample);
+      setCurrentState(lastSample ? {
+        position: [...result.final_position_ned_m],
+        velocity: [...result.final_velocity_ned_m_s],
+        attitude: [...lastSample.attitude_euler_deg],
+        bodyRates: [...lastSample.body_rates_rad_s],
+        motorSpeeds: [...lastSample.motor_speed_rad_s],
+      } : initialState);
       setLastSession(session);
+      if (result.status !== "completed") {
+        setError(result.message + " 未授权的控制量没有施加到被控模型。");
+      }
       try {
         setSessions(saveClosedLoopSession(session));
         setNotice(
-          "实验 " + session.id + " 已保存到当前浏览器。" +
-          (reachedTarget ? " 已进入目标容差范围。" : " 已完成本次运行；最终距离目标 " + finalDistance.toFixed(3) + " m。"),
+          "实验 " + session.id + " 已保存到当前浏览器。完成 " + result.steps_completed
+          + " / " + result.steps_requested + " 个控制周期，最终距离目标 "
+          + finalDistance.toFixed(3) + " m。",
         );
       } catch {
         setNotice("实验已运行，但本地存储失败。请立即导出 JSON，避免关闭页面后丢失记录。");
@@ -538,12 +489,6 @@ export function ClosedLoopWorkbench() {
     } catch (cause) {
       const failureMessage = cause instanceof Error ? cause.message : "闭环 SIL 实验失败。";
       setError(failureMessage);
-      const finalPosition = [...state.position];
-      const finalDistance = Math.hypot(
-        target[0] - finalPosition[0],
-        target[1] - finalPosition[1],
-        target[2] - finalPosition[2],
-      );
       const failedSession: ClosedLoopSession = {
         id: "SIL-" + Date.now(),
         createdAt: new Date().toISOString(),
@@ -552,26 +497,23 @@ export function ClosedLoopWorkbench() {
         failureMessage,
         modelVersion: { ...activeModel },
         controllerModel: { ...physics },
-        plantModel: {
-          mass: physics.mass * (1 + configuration.massMismatchPercent / 100),
-          thrustCoefficient: physics.thrustCoefficient * (1 + configuration.thrustMismatchPercent / 100),
-          motorTimeConstant: physics.motorTimeConstant * (1 + configuration.motorLagMismatchPercent / 100),
-        },
+        plantModel,
         configuration: { ...configuration },
-        samples: [...runSamples],
+        samples: [],
         summary: {
-          steps: runSamples.length,
+          steps: 0,
           reachedTarget: false,
-          finalPosition,
-          finalDistance,
-          totalSolverTimeMs: runSamples.reduce((sum, sample) => sum + sample.solver_time_ms, 0),
-          maxDynamicsResidual: runSamples.reduce((maximum, sample) => Math.max(maximum, sample.dynamics_max_residual), 0),
+          finalPosition: [...initialState.position],
+          finalDistance: Math.hypot(...target),
+          totalSolverTimeMs: 0,
+          maxDynamicsResidual: 0,
+          solverFailures: 0,
         },
       };
       setLastSession(failedSession);
       try {
         setSessions(saveClosedLoopSession(failedSession));
-        setNotice("异常终止的实验 " + failedSession.id + " 已保存，包含 " + runSamples.length + " 个已完成控制周期。");
+        setNotice("异常终止的实验 " + failedSession.id + " 已保存。");
       } catch {
         setNotice("实验异常终止，且本地存储不可用；请检查浏览器存储空间。");
       }
@@ -580,13 +522,7 @@ export function ClosedLoopWorkbench() {
     }
   }
 
-  function stopRun() {
-    stopRequested.current = true;
-    setNotice("已请求停止；当前正在执行的求解周期结束后将停止。");
-  }
-
   function resetExperiment() {
-    stopRequested.current = true;
     setPhysics(DEFAULT_PHYSICS);
     setConfiguration(DEFAULT_CONFIGURATION);
     setActiveModel(EMPTY_MODEL);
@@ -601,7 +537,7 @@ export function ClosedLoopWorkbench() {
 
   function loadSession(session: ClosedLoopSession) {
     setLastSession(session);
-    setLatestSolver(null);
+    setLatestSolver(session.samples[session.samples.length - 1] ?? null);
     setPhysics({ ...session.controllerModel });
     setConfiguration({ ...session.configuration });
     setActiveModel({ ...session.modelVersion });
@@ -653,7 +589,7 @@ export function ClosedLoopWorkbench() {
     mode: "lines",
     name: "M" + (motor + 1),
     x: [0, ...samples.map((sample) => sample.time_s)],
-    y: [samples[0]?.motor_commands[motor] ?? 0, ...samples.map((sample) => sample.motor_commands[motor])],
+    y: [samples[0]?.motor_commands?.[motor] ?? NaN, ...samples.map((sample) => sample.motor_commands?.[motor] ?? NaN)],
   }));
   const finalDistance = Math.hypot(
     configuration.targetNorth - currentState.position[0],
@@ -694,14 +630,17 @@ export function ClosedLoopWorkbench() {
             <NumberControl id="cl-target-d" label="目标地向 D" value={configuration.targetDown} min={-20} max={20} step={0.05} unit="m" onChange={(value) => updateConfiguration("targetDown", value)} />
             <NumberControl id="cl-ts" label="控制采样周期 Ts" value={configuration.sampleTime} min={0.005} max={0.02} step={0.001} unit="s" onChange={(value) => updateConfiguration("sampleTime", value)} />
             <NumberControl id="cl-horizon" label="预测步长 N" value={configuration.horizon} min={4} max={15} step={1} onChange={(value) => updateConfiguration("horizon", Math.round(value))} />
-            <NumberControl id="cl-steps" label="最大控制周期数" value={configuration.maxSteps} min={1} max={60} step={1} onChange={(value) => updateConfiguration("maxSteps", Math.round(value))} />
+            <NumberControl id="cl-steps" label="SIL 控制周期数" value={configuration.maxSteps} min={1} max={10} step={1} onChange={(value) => updateConfiguration("maxSteps", Math.round(value))} />
           </div>
 
           <div className="lab-section-label closed-loop-section-divider">03 / PLANT MISMATCH & DISTURBANCE</div>
           <div className="closed-loop-control-grid">
             <RangeControl id="cl-mass-mismatch" label="被控模型质量偏差" value={configuration.massMismatchPercent} min={-20} max={20} step={1} unit="%" onChange={(value) => updateConfiguration("massMismatchPercent", value)} />
+            <RangeControl id="cl-inertia-mismatch" label="被控模型惯量偏差" value={configuration.inertiaMismatchPercent} min={-20} max={20} step={1} unit="%" onChange={(value) => updateConfiguration("inertiaMismatchPercent", value)} />
             <RangeControl id="cl-kf-mismatch" label="被控模型推力系数偏差" value={configuration.thrustMismatchPercent} min={-20} max={20} step={1} unit="%" onChange={(value) => updateConfiguration("thrustMismatchPercent", value)} />
             <RangeControl id="cl-tau-mismatch" label="被控模型电机滞后偏差" value={configuration.motorLagMismatchPercent} min={-20} max={20} step={1} unit="%" onChange={(value) => updateConfiguration("motorLagMismatchPercent", value)} />
+            <RangeControl id="cl-sensor-noise" label="传感器噪声强度" value={configuration.sensorNoiseScale} min={0} max={3} step={0.1} unit="×" onChange={(value) => updateConfiguration("sensorNoiseScale", value)} />
+            <NumberControl id="cl-random-seed" label="可复现实验随机种子" value={configuration.randomSeed} min={1} max={999999} step={1} onChange={(value) => updateConfiguration("randomSeed", Math.round(value))} />
             <NumberControl id="cl-force-n" label="外力 N" value={configuration.forceNorth} min={-20} max={20} step={0.1} unit="N" onChange={(value) => updateConfiguration("forceNorth", value)} />
             <NumberControl id="cl-force-e" label="外力 E" value={configuration.forceEast} min={-20} max={20} step={0.1} unit="N" onChange={(value) => updateConfiguration("forceEast", value)} />
             <NumberControl id="cl-force-d" label="外力 D" value={configuration.forceDown} min={-20} max={20} step={0.1} unit="N" onChange={(value) => updateConfiguration("forceDown", value)} />
@@ -729,14 +668,13 @@ export function ClosedLoopWorkbench() {
 
           <div className="button-row closed-loop-actions">
             <button className="primary-button" onClick={runClosedLoop} disabled={busy}><Play size={15} />{busy ? "闭环运行中…" : "运行闭环 SIL 实验"}</button>
-            <button className="ghost-button" onClick={stopRun} disabled={!busy}><Square size={13} />停止</button>
             <button className="ghost-button" onClick={resetExperiment} disabled={busy}><RotateCcw size={14} />重置参数</button>
           </div>
           {lastSession && <div className="button-row closed-loop-actions">
             <button className="ghost-button" onClick={() => exportSessionJson(lastSession)}><Download size={13} />导出最近实验 JSON</button>
             <button className="ghost-button" onClick={() => exportSessionCsv(lastSession)}><Save size={13} />导出最近实验 CSV</button>
           </div>}
-          {busy && <div className="closed-loop-progress"><div><span>控制周期进度</span><strong>{progress} / {configuration.maxSteps}</strong></div><div className="progress-track"><span style={{ width: (progress / configuration.maxSteps * 100) + "%" }} /></div></div>}
+          {(busy || samples.length > 0) && <div className="closed-loop-progress"><div><span>{busy ? "后端正在执行闭环 SIL 批量仿真" : "已完成控制周期"}</span><strong>{busy ? configuration.maxSteps + " 个周期" : progress + " / " + configuration.maxSteps}</strong></div><div className={busy ? "progress-track closed-loop-indeterminate" : "progress-track"}><span style={busy ? undefined : { width: (progress / configuration.maxSteps * 100) + "%" }} /></div></div>}
           {error && <div className="error-message">{error}</div>}
           {notice && <p className="small-hint closed-loop-notice">{notice}</p>}
         </div>
@@ -756,18 +694,17 @@ export function ClosedLoopWorkbench() {
           {latestSolver && (
             <>
               <div className="closed-loop-solver-grid">
-                <div><span>求解器</span><b>{latestSolver.solver_name}</b></div>
-                <div><span>求解状态</span><b>{latestSolver.status}</b></div>
+                <div><span>求解器</span><b>预定义 SLSQP / SQP</b></div>
+                <div><span>最近一次状态</span><b>{latestSolver.solver_status}</b></div>
                 <div><span>最近一次耗时</span><b>{latestSolver.solver_time_ms.toFixed(2)} ms</b></div>
                 <div><span>控制授权</span><b>{latestSolver.control_authorized ? "已授权" : "未授权"}</b></div>
-                <div><span>软截止状态</span><b>{latestSolver.solver_deadline_reached ? "已触发" : "未触发"}</b></div>
                 <div><span>动力学约束残差</span><b>{latestSolver.dynamics_max_residual.toExponential(2)}</b></div>
                 <div><span>决策边界最大违规</span><b>{latestSolver.decision_bound_max_violation.toExponential(2)}</b></div>
               </div>
               <div className="quad-nmpc-motors">
-                {latestSolver.first_motor_commands ? latestSolver.first_motor_commands.map((command, index) => (
+                {latestSolver.motor_commands ? latestSolver.motor_commands.map((command, index) => (
                   <div key={index}><span>M{index + 1} 电机指令</span><b>{command.toFixed(4)}</b></div>
-                )) : <p className="small-hint">求解器未提供可执行控制量，本周期已停止执行。</p>}
+                )) : <p className="small-hint">求解器未授权控制量，本周期没有向被控模型施加电机指令。</p>}
               </div>
               <p className="small-hint">活跃约束：{latestSolver.active_constraints.length ? latestSolver.active_constraints.join("、") : "当前无活跃约束"}</p>
             </>
