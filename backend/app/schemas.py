@@ -100,6 +100,8 @@ class QuadrotorSimulationRequest(BaseModel):
     sample_time_s: float = Field(default=0.01, gt=0, le=0.02)
     duration_s: float = Field(default=4.0, gt=0, le=10)
     motor_commands: list[float] = Field(default_factory=lambda: [0.731, 0.731, 0.731, 0.731], min_length=4, max_length=4)
+    motor_command_change_time_s: float = Field(default=0.0, ge=0, le=10)
+    external_force_ned_n: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
     initial_position_ned_m: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
     initial_velocity_ned_m_s: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
     initial_euler_deg: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
@@ -110,6 +112,7 @@ class QuadrotorSimulationRequest(BaseModel):
         vectors = [
             self.inertia_kg_m2,
             self.motor_commands,
+            self.external_force_ned_n,
             self.initial_position_ned_m,
             self.initial_velocity_ned_m_s,
             self.initial_euler_deg,
@@ -126,6 +129,7 @@ class QuadrotorSimulationRequest(BaseModel):
             self.angular_damping_nm_s_per_rad,
             self.sample_time_s,
             self.duration_s,
+            self.motor_command_change_time_s,
         ]
         if not all(math.isfinite(value) for value in scalars):
             raise ValueError("all physical parameters must be finite")
@@ -135,7 +139,9 @@ class QuadrotorSimulationRequest(BaseModel):
             raise ValueError("all principal moments of inertia must be positive")
         if any(value < 0 or value > 1 for value in self.motor_commands):
             raise ValueError("motor commands must be between 0 and 1")
-        if self.duration_s / self.sample_time_s > 5000:
+        if self.motor_command_change_time_s > self.duration_s:
+            raise ValueError("motor command change time must not exceed simulation duration")
+        if self.duration_s / self.sample_time_s > 4999:
             raise ValueError("duration / sample_time must not exceed 5000 integration steps")
         return self
 
