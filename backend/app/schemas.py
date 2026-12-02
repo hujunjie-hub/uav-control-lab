@@ -108,6 +108,7 @@ class QuadrotorSimulationRequest(BaseModel):
     initial_velocity_ned_m_s: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
     initial_euler_deg: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
     initial_body_rates_rad_s: list[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0], min_length=3, max_length=3)
+    initial_motor_speed_rad_s: list[float] | None = Field(default=None, min_length=4, max_length=4)
 
     @model_validator(mode="after")
     def validate_physical_parameters(self):
@@ -120,6 +121,8 @@ class QuadrotorSimulationRequest(BaseModel):
             self.initial_euler_deg,
             self.initial_body_rates_rad_s,
         ]
+        if self.initial_motor_speed_rad_s is not None:
+            vectors.append(self.initial_motor_speed_rad_s)
         scalars = [
             self.mass_kg,
             self.arm_length_m,
@@ -141,6 +144,11 @@ class QuadrotorSimulationRequest(BaseModel):
             raise ValueError("all principal moments of inertia must be positive")
         if any(value < 0 or value > 1 for value in self.motor_commands):
             raise ValueError("motor commands must be between 0 and 1")
+        if self.initial_motor_speed_rad_s is not None and any(
+            value < 0 or value > self.max_motor_speed_rad_s * 1.2
+            for value in self.initial_motor_speed_rad_s
+        ):
+            raise ValueError("initial motor speeds are outside the physical range")
         if self.motor_command_change_time_s > self.duration_s:
             raise ValueError("motor command change time must not exceed simulation duration")
         if self.duration_s / self.sample_time_s > 4999:
@@ -429,11 +437,15 @@ class QuadrotorSILSample(BaseModel):
     measured_position_ned_m: list[float]
     actual_velocity_ned_m_s: list[float]
     actual_attitude_euler_deg: list[float]
+    actual_body_rates_rad_s: list[float]
     actual_motor_speeds_rad_s: list[float]
     first_motor_commands: list[float] | None
     solver_status: str
     solver_time_ms: float
+    objective: float | None
     dynamics_max_residual: float
+    decision_bound_max_violation: float
+    active_constraints: list[str]
     control_authorized: bool
 
 
