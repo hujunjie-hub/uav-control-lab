@@ -774,10 +774,10 @@ export function QuadrotorNMPCWorkbench() {
     ) - 1)
     : 0;
   const activePredictionIndex = Math.min(predictionMaxIndex, predictionIndex);
-  const selectedPredictionPosition = result?.predicted_positions_ned_m[activePredictionIndex];
-  const selectedPredictionVelocity = result?.predicted_velocities_ned_m_s[activePredictionIndex];
-  const selectedPredictionAttitude = result?.predicted_attitude_euler_deg[activePredictionIndex];
-  const selectedPredictionMotorSpeed = result?.predicted_motor_speeds_rad_s[activePredictionIndex];
+  const selectedPredictionPosition = result?.predicted_positions_ned_m[activePredictionIndex + 1];
+  const selectedPredictionVelocity = result?.predicted_velocities_ned_m_s[activePredictionIndex + 1];
+  const selectedPredictionAttitude = result?.predicted_attitude_euler_deg[activePredictionIndex + 1];
+  const selectedPredictionMotorSpeed = result?.predicted_motor_speeds_rad_s[activePredictionIndex + 1];
   const selectedPredictionControl = result?.control_sequence[activePredictionIndex];
   const predictionTime = (activePredictionIndex + 1) * config.sampleTime;
   const trajectoryData: Data[] = result ? [
