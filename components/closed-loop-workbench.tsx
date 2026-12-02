@@ -40,6 +40,11 @@ type ActiveModel = {
   title?: string;
   sourceRunId?: string;
   createdAt?: string;
+  estimator?: string;
+  dataSource?: string;
+  operatingConditions?: Record<string, string | number | null>;
+  parameterStd?: Record<string, number>;
+  metrics?: Record<string, number>;
   parentModelIds?: string[];
 };
 
@@ -340,6 +345,11 @@ export function ClosedLoopWorkbench() {
       title: selected.title,
       sourceRunId: selected.sourceRunId,
       createdAt: selected.createdAt,
+      estimator: selected.estimator,
+      dataSource: selected.dataSource,
+      operatingConditions: selected.operatingConditions,
+      parameterStd: selected.parameterStd,
+      metrics: selected.metrics,
       parentModelIds: selected.parentModelIds,
     });
     setCurrentState(createInitialState(nextPhysics));
@@ -392,6 +402,11 @@ export function ClosedLoopWorkbench() {
         title: model.title,
         sourceRunId: model.sourceRunId,
         createdAt: model.createdAt,
+        estimator: model.estimator,
+        dataSource: model.dataSource,
+        operatingConditions: model.operatingConditions,
+        parameterStd: model.parameterStd,
+        metrics: model.metrics,
         parentModelIds: model.parentModelIds,
       });
       setNotice("已将当前六自由度物理参数保存为模型版本 " + id + "。旧版本保持不变。");
