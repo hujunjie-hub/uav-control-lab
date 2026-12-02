@@ -47,7 +47,7 @@ type DatasetLibraryDocument = {
 
 export type CreateDatasetVersionInput = Omit<
   DatasetVersion,
-  "schemaVersion" | "id" | "createdAt" | "contentHash" | "sourceChecksum"
+  "schemaVersion" | "id" | "createdAt" | "contentHash" | "sourceChecksum" | "intervalCount" | "measurementCount"
 > & {
   id?: string;
   createdAt?: string;
