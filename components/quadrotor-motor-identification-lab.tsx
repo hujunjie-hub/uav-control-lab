@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import type { Data, Layout } from "plotly.js";
 import { Activity, Download, Play, RotateCcw, Save, Upload } from "lucide-react";
-import { saveModelVersion } from "@/lib/model-registry";
+import { findModelVersion, saveModelVersion } from "@/lib/model-registry";
+import { findDatasetVersion, saveDatasetVersion, type BenchDataset } from "@/lib/dataset-registry";
 
 const Plot = dynamic(() => import("react-plotly.js"), {
   ssr: false,
@@ -23,12 +24,7 @@ type Config = {
   seed: number;
 };
 
-type Dataset = {
-  commands: number[][];
-  motorSpeeds: number[][];
-  totalThrust: number[];
-  yawTorque: number[];
-};
+type Dataset = BenchDataset;
 
 type IdentificationResult = {
   status: string;
@@ -126,6 +122,8 @@ type ValidationResponse = {
     estimation_error: string | null;
   }[];
   message: string;
+  referenceDatasetVersionId?: string;
+  validationDatasetVersionId?: string;
 };
 
 const DEFAULT_CONFIG: Config = {
@@ -159,7 +157,7 @@ function createRandom(seed: number) {
 }
 
 
-function parseBenchCsv(csvText: string, maxMotorSpeed: number): { dataset: Dataset; sampleTime: number } {
+function parseBenchCsv(csvText: string, maxMotorSpeed: number): { dataset: Dataset; sampleTime: number; timeStartS: number } {
   const lines = csvText.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   if (lines.length < 10 || lines.length > 2002) {
     throw new Error("CSV 需要包含表头和 9 至 2001 行等间隔测量数据。");
@@ -214,6 +212,7 @@ function parseBenchCsv(csvText: string, maxMotorSpeed: number): { dataset: Datas
       yawTorque: rows.map((row, index) => valueAt(row, "yaw_torque_nm", index + 2)),
     },
     sampleTime,
+    timeStartS: time[0],
   };
 }
 
@@ -252,6 +251,7 @@ const chartBase: Partial<Layout> = {
 export function QuadrotorMotorIdentificationLab() {
   const [config, setConfig] = useState<Config>(DEFAULT_CONFIG);
   const [dataset, setDataset] = useState<Dataset | null>(null);
+  const [datasetVersionId, setDatasetVersionId] = useState("");
   const [result, setResult] = useState<IdentificationResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -261,6 +261,7 @@ export function QuadrotorMotorIdentificationLab() {
   const [calibrationRunId, setCalibrationRunId] = useState(() => "CAL-" + Date.now());
   const [validationRunId, setValidationRunId] = useState(() => "HOLDOUT-" + Date.now());
   const [validationDataset, setValidationDataset] = useState<Dataset | null>(null);
+  const [validationDatasetVersionId, setValidationDatasetVersionId] = useState("");
   const [validationSampleTime, setValidationSampleTime] = useState(DEFAULT_CONFIG.sampleTime);
   const [validationMaxMotorSpeed, setValidationMaxMotorSpeed] = useState(DEFAULT_CONFIG.maxMotorSpeed);
   const [validationFileName, setValidationFileName] = useState("");
@@ -298,11 +299,56 @@ export function QuadrotorMotorIdentificationLab() {
       setNotice("独立验证结果无法写入浏览器本地存储；请保留当前页面或截图记录。");
     }
   }, [validationHistory, validationHistoryLoaded]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const calibrationId = params.get("dataset");
+    const holdoutId = params.get("validationDataset");
+    const notices: string[] = [];
+    if (calibrationId) {
+      const version = findDatasetVersion(calibrationId);
+      if (version && version.role !== "validation") {
+        setDataset(version.data);
+        setDatasetVersionId(version.id);
+        setDataSource(version.sourceKind === "synthetic" ? "synthetic" : "csv");
+        setConfig((previous) => ({
+          ...previous,
+          samples: version.intervalCount,
+          sampleTime: version.sampleTime,
+          maxMotorSpeed: version.maxMotorSpeedRadS,
+        }));
+        setResult(null);
+        notices.push("已从数据集库载入 " + version.id + "。");
+      } else {
+        setError("找不到可用于辨识的校准数据集：" + calibrationId);
+      }
+    }
+    if (holdoutId) {
+      const version = findDatasetVersion(holdoutId);
+      if (version?.role === "validation") {
+        setValidationDataset(version.data);
+        setValidationDatasetVersionId(version.id);
+        setValidationSampleTime(version.sampleTime);
+        setValidationMaxMotorSpeed(version.maxMotorSpeedRadS);
+        setValidationFileName(version.sourceFileName || version.name);
+        notices.push("已载入独立验证数据集 " + version.id + "。");
+      } else {
+        setValidationError("找不到独立验证数据集：" + holdoutId);
+      }
+    }
+    if (notices.length > 0) setNotice(notices.join(" "));
+    if (calibrationId || holdoutId) {
+      params.delete("dataset");
+      params.delete("validationDataset");
+      window.history.replaceState(null, "", window.location.pathname + (params.size ? "?" + params.toString() : "") + window.location.hash);
+    }
+  }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
     setDataset(null);
+    setDatasetVersionId("");
     setDataSource("synthetic");
     setResult(null);
     setError("");
@@ -362,8 +408,21 @@ export function QuadrotorMotorIdentificationLab() {
     setError("");
     setNotice("");
     try {
-      const parsed = parseBenchCsv(await file.text(), config.maxMotorSpeed);
+      const rawCsvText = await file.text();
+      const parsed = parseBenchCsv(rawCsvText, config.maxMotorSpeed);
+      const savedDataset = await saveDatasetVersion({
+        name: file.name,
+        sourceKind: "bench-csv",
+        role: "calibration",
+        sampleTime: parsed.sampleTime,
+        timeStartS: parsed.timeStartS,
+        maxMotorSpeedRadS: config.maxMotorSpeed,
+        sourceFileName: file.name,
+        rawCsvText,
+        data: parsed.dataset,
+      });
       setDataset(parsed.dataset);
+      setDatasetVersionId(savedDataset.id);
       setDataSource("csv");
       setResult(null);
       setConfig((previous) => ({
@@ -371,8 +430,8 @@ export function QuadrotorMotorIdentificationLab() {
         samples: parsed.dataset.commands.length,
         sampleTime: parsed.sampleTime,
       }));
-      setNotice("已导入 " + parsed.dataset.commands.length + " 个控制间隔、"
-        + parsed.dataset.motorSpeeds.length + " 组测量值。请运行辨识并检查残差与激励条件数。");
+      setNotice("已导入并登记原始数据集 " + savedDataset.id + "；" + parsed.dataset.commands.length + " 个控制间隔、"
+        + parsed.dataset.motorSpeeds.length + " 组测量值。原始 CSV 不会被后续处理覆盖。");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "CSV 文件读取失败。");
     } finally {
@@ -384,11 +443,24 @@ export function QuadrotorMotorIdentificationLab() {
   async function importValidationCsv(file: File) {
     setValidationError("");
     try {
-      const parsed = parseBenchCsv(await file.text(), validationMaxMotorSpeed);
+      const rawCsvText = await file.text();
+      const parsed = parseBenchCsv(rawCsvText, validationMaxMotorSpeed);
+      const savedDataset = await saveDatasetVersion({
+        name: file.name,
+        sourceKind: "bench-csv",
+        role: "validation",
+        sampleTime: parsed.sampleTime,
+        timeStartS: parsed.timeStartS,
+        maxMotorSpeedRadS: validationMaxMotorSpeed,
+        sourceFileName: file.name,
+        rawCsvText,
+        data: parsed.dataset,
+      });
       setValidationDataset(parsed.dataset);
+      setValidationDatasetVersionId(savedDataset.id);
       setValidationSampleTime(parsed.sampleTime);
       setValidationFileName(file.name);
-      setNotice("已载入独立验证数据 " + file.name + "，共 " + parsed.dataset.commands.length + " 个控制间隔。该文件不会参与参考参数拟合。");
+      setNotice("已登记独立验证数据集 " + savedDataset.id + "，共 " + parsed.dataset.commands.length + " 个控制间隔。该文件不会参与参考参数拟合。");
     } catch (cause) {
       setValidationError(cause instanceof Error ? cause.message : "独立验证 CSV 读取失败。");
     }
@@ -405,6 +477,17 @@ export function QuadrotorMotorIdentificationLab() {
     }
     if (validationRunId.trim() === calibrationRunId.trim()) {
       setValidationError("验证批次 ID 必须与参考校准批次 ID 不同。");
+      return;
+    }
+    const referenceModel = findModelVersion(calibrationRunId);
+    const referenceDataset = datasetVersionId ? findDatasetVersion(datasetVersionId) : undefined;
+    const holdoutDataset = validationDatasetVersionId ? findDatasetVersion(validationDatasetVersionId) : undefined;
+    if (!referenceModel || !referenceDataset || !holdoutDataset || holdoutDataset.role !== "validation") {
+      setValidationError("请先保存参考模型，并确保校准数据集和独立验证数据集均已登记。");
+      return;
+    }
+    if (referenceDataset.contentHash === holdoutDataset.contentHash) {
+      setValidationError("校准数据与验证数据内容完全相同，不能作为独立验证。请导入另一批真实采集数据。");
       return;
     }
     setValidationBusy(true);
@@ -451,8 +534,65 @@ export function QuadrotorMotorIdentificationLab() {
         throw new Error(typeof body?.detail === "string" ? body.detail : "独立验证 API 返回 " + response.status);
       }
       const validated = body as ValidationResponse;
-      setValidationHistory((previous) => [...previous, validated].slice(-40));
+      const validatedWithProvenance: ValidationResponse = {
+        ...validated,
+        referenceDatasetVersionId: referenceDataset.id,
+        validationDatasetVersionId: holdoutDataset.id,
+      };
+      setValidationHistory((previous) => [...previous, validatedWithProvenance].slice(-40));
+
+      const holdoutResult = validated.results[0];
+      let childVersionNotice = "";
+      if (holdoutResult) {
+        const drift = holdoutResult.parameter_drift_percent;
+        const metrics = holdoutResult.reference_prediction_metrics;
+        try {
+          saveModelVersion({
+            ...referenceModel,
+            id: "QPV-" + Date.now().toString(36).toUpperCase() + "-" + holdoutDataset.contentHash.slice(0, 8).toUpperCase(),
+            title: referenceModel.title + " · 独立验证",
+            sourceRunId: holdoutResult.run_id,
+            createdAt: new Date().toISOString(),
+            source: "independent-bench-validation",
+            dataSource: "bench-csv-holdout",
+            estimator: holdoutResult.estimator,
+            validationStatus: holdoutResult.assessment,
+            parentModelIds: [referenceModel.id],
+            datasetVersionIds: [...new Set([...(referenceModel.datasetVersionIds ?? []), holdoutDataset.id])],
+            operatingConditions: {
+              ...referenceModel.operatingConditions,
+              validationCondition: holdoutResult.condition.label,
+              validationBatteryVoltageV: holdoutResult.condition.battery_voltage_v,
+              validationMotorTemperatureC: holdoutResult.condition.motor_temperature_c,
+              validationPayloadMassKg: holdoutResult.condition.payload_mass_kg,
+              validationPropellerId: holdoutResult.condition.propeller_id,
+              validationSampleTime: holdoutDataset.sampleTime,
+              validationSamples: holdoutDataset.intervalCount,
+            },
+            metrics: {
+              ...referenceModel.metrics,
+              validationMotorSpeedRmse: metrics.motor_speed.rmse,
+              validationMotorSpeedR2: metrics.motor_speed.r2,
+              validationThrustRmse: metrics.thrust.rmse,
+              validationThrustR2: metrics.thrust.r2,
+              validationYawTorqueRmse: metrics.yaw_torque.rmse,
+              validationYawTorqueR2: metrics.yaw_torque.r2,
+              ...(drift ? {
+                maxMotorSpeedDriftPercent: drift.max_motor_speed_percent,
+                thrustCoefficientDriftPercent: drift.thrust_coefficient_percent,
+                torqueCoefficientDriftPercent: drift.torque_coefficient_percent,
+                motorTimeConstantDriftPercent: drift.motor_time_constant_percent,
+              } : {}),
+            },
+          });
+          childVersionNotice = " 已生成独立验证子版本，父版本保持不变。";
+        } catch (cause) {
+          childVersionNotice = " 验证结果已保存，但验证子版本登记失败：" + (cause instanceof Error ? cause.message : "未知错误");
+        }
+      }
+      setNotice("独立验证结果已记录；参考模型未被覆盖。" + childVersionNotice);
       setValidationDataset(null);
+      setValidationDatasetVersionId("");
       setValidationFileName("");
       setValidationRunId("HOLDOUT-" + Date.now());
     } catch (cause) {
@@ -471,6 +611,29 @@ export function QuadrotorMotorIdentificationLab() {
     try {
       const generated = dataset ?? generateDataset();
       const source = dataset ? dataSource : "synthetic";
+      const existingDataset = datasetVersionId ? findDatasetVersion(datasetVersionId) : undefined;
+      const registeredDataset = existingDataset ?? await saveDatasetVersion({
+        name: source === "synthetic" ? "合成四旋翼台架数据 · Seed " + config.seed : "导入台架数据",
+        sourceKind: source === "synthetic" ? "synthetic" : "bench-csv",
+        role: "calibration",
+        sampleTime: config.sampleTime,
+        timeStartS: 0,
+        maxMotorSpeedRadS: config.maxMotorSpeed,
+        generationConfig: source === "synthetic" ? {
+          samples: config.samples,
+          sampleTime: config.sampleTime,
+          maxMotorSpeed: config.maxMotorSpeed,
+          thrustCoefficient: config.thrustCoefficient,
+          torqueCoefficient: config.torqueCoefficient,
+          motorTimeConstant: config.motorTimeConstant,
+          processNoiseRatio: config.processNoiseRatio,
+          measurementNoiseRatio: config.measurementNoiseRatio,
+          seed: config.seed,
+        } : undefined,
+        data: generated,
+      });
+      setDataset(generated);
+      setDatasetVersionId(registeredDataset.id);
       const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1";
       const response = await fetch(base + "/identification/quadrotor-motors", {
         method: "POST",
@@ -504,6 +667,7 @@ export function QuadrotorMotorIdentificationLab() {
   function reset() {
     setConfig(DEFAULT_CONFIG);
     setDataset(null);
+    setDatasetVersionId("");
     setDataSource("synthetic");
     setEstimator("ols");
     setResult(null);
@@ -512,6 +676,7 @@ export function QuadrotorMotorIdentificationLab() {
     setCalibrationRunId("CAL-" + Date.now());
     setValidationRunId("HOLDOUT-" + Date.now());
     setValidationDataset(null);
+    setValidationDatasetVersionId("");
     setValidationFileName("");
     setValidationError("");
     setValidationSampleTime(DEFAULT_CONFIG.sampleTime);
@@ -564,6 +729,7 @@ export function QuadrotorMotorIdentificationLab() {
         schemaVersion: 1,
         id: snapshot.id,
         kind: "quadrotor-propulsion",
+        ...(datasetVersionId ? { datasetVersionIds: [datasetVersionId] } : {}),
         title: "四旋翼推进模型",
         sourceRunId: snapshot.id,
         createdAt: snapshot.createdAt,
@@ -760,6 +926,7 @@ export function QuadrotorMotorIdentificationLab() {
               </div>
               <div className="result-actions quad-id-actions">
                 <span className="tiny-tag">{dataSource === "synthetic" ? "合成台架数据 · 非实机认证" : "CSV 台架数据 · 待独立验证"}</span>
+                {datasetVersionId && <a className="ghost-button" href={"/datasets?dataset=" + encodeURIComponent(datasetVersionId)}>数据集 {datasetVersionId}</a>}
                 <button className="primary-button" onClick={saveParametersForPhysicsModel} disabled={result.estimator === "iv" && !result.iv_reliable}><Save size={13} />保存参数供物理模型载入</button>
                 <button className="ghost-button" onClick={exportCsv}><Download size={13} />导出辨识数据 CSV</button>
               </div>
@@ -798,7 +965,7 @@ export function QuadrotorMotorIdentificationLab() {
             <div className="lab-field"><label htmlFor="quad-id-validation-prop">桨叶型号 / ID</label><input id="quad-id-validation-prop" className="field-number" value={validationPropellerId} onChange={(event) => setValidationPropellerId(event.target.value)} /></div>
             <div className="lab-field"><label htmlFor="quad-id-validation-drift">参数漂移筛查阈值 (%)</label><input id="quad-id-validation-drift" className="field-number" type="number" min={0.1} max={100} step={0.5} value={maxParameterDriftPercent} onChange={(event) => setMaxParameterDriftPercent(Math.min(100, Math.max(0.1, Number(event.target.value) || 10)))} /></div>
           </div>
-          <div className="small-hint">本次参考校准批次：{calibrationRunId} · 已累计独立验证批次：{validationHistory.reduce((total, batch) => total + batch.results.length, 0)}</div>
+          <div className="small-hint">本次参考校准批次：{calibrationRunId} · 校准数据集：{datasetVersionId || "尚未登记"} · 验证数据集：{validationDatasetVersionId || "尚未登记"} · 已累计独立验证批次：{validationHistory.reduce((total, batch) => total + batch.results.length, 0)}</div>
           <div className="button-row">
             <button className="primary-button" onClick={runIndependentValidation} disabled={validationBusy || busy || !validationDataset}><Activity size={14} />{validationBusy ? "验证与漂移分析中…" : "运行独立模型验证"}</button>
             <span className="small-hint">{validationDataset ? validationDataset.commands.length + " 个独立控制间隔 · Ts " + validationSampleTime.toFixed(4) + " s" : "尚未导入验证数据"}</span>
