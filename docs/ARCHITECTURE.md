@@ -54,6 +54,7 @@ A source-controlled learning and engineering workbench for quadrotor system iden
 - Transcription: multiple shooting; all predicted state nodes and motor inputs are decision variables, with RK4 dynamics equality constraints between nodes.
 - Solver: SciPy SLSQP (SQP) baseline. The API checks dynamics residuals, velocity norm, tilt, body-rate and motor bounds. An iteration-boundary callback stops SLSQP after the configured soft deadline; any deadline overrun or infeasible result sets `control_authorized=false`, returns no motor command, and tells the caller to invoke the existing flight-controller failsafe.
 - Warm start accepts a shifted motor-command sequence. The deadline is best-effort because SLSQP cannot be interrupted inside an iteration; this is not a hard-real-time guarantee. Any timeout or failed feasibility check returns no motor command and explicitly delegates to the existing flight-controller failsafe.
+- `backend/scripts/benchmark_nmpc_slsqp.py` records a reproducible SLSQP baseline before alternative solver integration. Warm-start benchmark mode repeats the same problem with the previous feasible sequence; it is explicitly not a closed-loop timing result.
 - Closed-loop SIL re-solves at each sample using noisy measurements, then applies only the authorized first input to a plant with separately scaled physical parameters and an external disturbance. It reports actual/measured trajectories and aborts before applying an unauthorized input. SIL is not HIL or real-flight evidence.
 
 ## Quadrotor physics conventions
@@ -90,8 +91,9 @@ Database provisioning and authentication are intentionally deferred until the pr
 ## Unified model library and experiment timeline
 
 - `lib/model-registry.ts` is the browser-local version registry for ARX identification models, quadrotor propulsion snapshots, and full six-degree-of-freedom physics models.
-- The registry imports legacy `model-versions:v1` and `quadrotor-identified-parameters:v1` records on read, preserving original IDs and source metadata. Deletions are tracked so legacy migration does not silently resurrect removed entries.
-- Identification and propulsion workflows write new immutable model versions to the shared registry. The closed-loop workspace can load propulsion parameters or a complete six-degree-of-freedom model and save the current controller model as a child version.
-- Each closed-loop session snapshots the active model identity and lineage; later model edits do not rewrite past experiment sessions.
-- The experiment timeline selects a stored sample index and synchronizes the displayed state, solver diagnostics, selected point in the 3D path, and selected time markers in response charts. It is a deterministic replay of recorded samples, not a rerun of the solver.
+- Each version records sample time and operating conditions, source/data provenance, estimator, parameters, uncertainty where available, validation status and metrics, plus parent-model lineage.
+- The registry imports legacy `model-versions:v1` and `quadrotor-identified-parameters:v1` records on read, preserving original IDs and source metadata. Deletions are tracked so legacy records are not silently restored.
+- Identification and propulsion workflows write new model versions to the shared registry. The closed-loop workspace can load propulsion parameters or a complete six-degree-of-freedom model and save the current controller model as a child version.
+- Each closed-loop session snapshots the active model identity and lineage; later model changes do not rewrite past experiment sessions.
+- The experiment timeline selects a stored sample index and synchronizes displayed state, solver diagnostics, selected point in the 3D path, and selected time markers in response charts. It replays recorded samples and does not rerun the solver.
 - Model versions and SIL sessions remain browser-local. Cross-device synchronization and multi-user concurrency require a separately provisioned persistence service.
