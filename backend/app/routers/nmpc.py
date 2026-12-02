@@ -3,7 +3,7 @@ import time
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
-from scipy.optimize import Bounds, minimize
+from scipy.optimize import Bounds, OptimizeResult, minimize
 
 from app.routers.quadrotor import (
     GRAVITY_M_S2,
@@ -20,6 +20,10 @@ from app.schemas import (
 router = APIRouter(prefix="/nmpc", tags=["nonlinear-model-predictive-control"])
 STATE_DIMENSION = 17
 CONTROL_DIMENSION = 4
+
+
+class _SolveDeadlineExceeded(Exception):
+    """Internal signal used to stop SLSQP at an iteration boundary."""
 CONTROL_VARIABLE_SCALE = 100.0
 
 
@@ -331,6 +335,18 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
     upper_bounds = np.concatenate((upper_state, np.full(horizon * CONTROL_DIMENSION, 1.0 / CONTROL_VARIABLE_SCALE)))
     initial_decision = np.concatenate((states_guess.ravel(), (controls_guess / CONTROL_VARIABLE_SCALE).ravel()))
 
+    deadline = start_time + request.time_limit_s
+    last_iterate = initial_decision.copy()
+    callback_iterations = 0
+    deadline_reached = False
+
+    def deadline_callback(decision: np.ndarray) -> None:
+        nonlocal last_iterate, callback_iterations
+        last_iterate = np.asarray(decision, dtype=float).copy()
+        callback_iterations += 1
+        if time.perf_counter() >= deadline:
+            raise _SolveDeadlineExceeded
+
     try:
         solution = minimize(
             objective,
@@ -342,9 +358,19 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
                 {"type": "eq", "fun": dynamics_constraints, "jac": dynamics_jacobian},
                 {"type": "ineq", "fun": state_constraints, "jac": state_constraints_jacobian},
             ],
+            callback=deadline_callback,
             options={"maxiter": request.max_iterations, "ftol": 1e-7, "eps": 1e-5, "disp": False},
         )
-    except (FloatingPointError, ValueError, OverflowError) as error:
+    except _SolveDeadlineExceeded:
+        deadline_reached = True
+        solution = OptimizeResult(
+            x=last_iterate,
+            fun=objective(last_iterate),
+            success=False,
+            nit=callback_iterations,
+            message="NMPC time budget exceeded at an SQP iteration boundary",
+        )
+    except (FloatingPointError, ValueError, OverflowError, np.linalg.LinAlgError) as error:
         raise HTTPException(status_code=422, detail=f"NMPC numerical failure: {error}") from error
 
     solver_time_ms = (time.perf_counter() - start_time) * 1000.0
@@ -357,7 +383,8 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
         and dynamics_residual <= 1e-3
         and float(np.min(constraint_margins)) >= -1e-3
     )
-    if solver_time_ms > request.time_limit_s * 1000.0:
+    if deadline_reached or solver_time_ms > request.time_limit_s * 1000.0:
+        deadline_reached = True
         status = "time_limit_exceeded"
         feasible = False
     elif solution.success and feasible:
@@ -389,6 +416,10 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
     return QuadrotorNMPCResponse(
         status=status,
         feasible=feasible,
+        control_authorized=feasible,
+        fallback_action="none" if feasible else "do_not_apply_nmpc; invoke_existing_flight_controller_failsafe",
+        solver_deadline_reached=deadline_reached,
+        solver_message=str(getattr(solution, "message", "")),
         solver_name="SciPy SLSQP (SQP) / RK4 multiple shooting",
         solver_time_ms=solver_time_ms,
         iterations=int(getattr(solution, "nit", 0)),
@@ -410,6 +441,6 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
             if status == "optimal"
             else "已找到满足约束的可行解，但尚未达到最优收敛标准。"
             if status == "feasible_suboptimal"
-            else "求解超过时间预算或未找到满足约束的可行解；本次不返回可执行首控制量。"
+            else "求解超过时间预算或未找到满足约束的可行解；control_authorized=false，不返回电机指令。调用方必须转交已有飞控 failsafe，不能将未验证的 NMPC 解用于执行器。"
         ),
     )
