@@ -42,6 +42,10 @@
 - Constraint activity, infeasibility explanation, iteration-boundary soft deadline, explicit `control_authorized` contract, and no-command handoff to the existing flight-controller failsafe on timeout/infeasibility.
 
 ## Phase 4 — Models, experiments, and learning records
+- Unified closed-loop engineering workbench: local experiment sessions group propulsion identification, six-degree-of-freedom simulation, and quadrotor NMPC artifacts. Sessions can be created, paused, resumed, and completed.
+- Versioned propulsion-model registry with OLS/IV estimator and validation labels; switching the active version updates the existing simulator/NMPC import contract without rewriting historical run snapshots.
+- Browser-local workflow activity records capture model registration/loading, saved simulation summaries, and NMPC / closed-loop SIL outcomes, including control authorization, deadline state, and fallback action; full traces remain in their original exports.
+- Current workflow persistence is local-only; immutable raw dataset management, durable cross-device sync, and full cross-run artifact lineage remain future work.
 - Browser-local experiment history with search and CSV export; migrate to Supabase only after project provisioning.
 - Browser-local model version save, search, pairwise parameter comparison, and JSON export.
 - Immutable raw datasets and versioned derived datasets.

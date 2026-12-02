@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Download, History, Play, RotateCcw, Save, SlidersHorizontal, Trash2 } from "lucide-react";
 import { MathBlock } from "@/components/math-block";
 import { QuadrotorCharts, type QuadrotorSample } from "@/components/quadrotor-charts";
+import { recordWorkflowArtifact } from "@/lib/engineering-workflow";
 
 type Config = {
   mass: number;
@@ -106,6 +107,7 @@ type SavedRun = {
   createdAt: string;
   config: Config;
   result: SimulationResponse;
+  modelVersionId?: string | null;
 };
 
 function downloadBlob(filename: string, content: string, mimeType: string) {
@@ -155,6 +157,7 @@ export function QuadrotorWorkbench() {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [saveNotice, setSaveNotice] = useState("");
   const [identifiedModelNotice, setIdentifiedModelNotice] = useState("");
+  const [loadedModelVersionId, setLoadedModelVersionId] = useState<string | null>(null);
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
@@ -210,6 +213,14 @@ export function QuadrotorWorkbench() {
         torqueCoefficient: parameters.torqueCoefficient as number,
         motorTimeConstant: parameters.motorTimeConstant as number,
       }));
+      setLoadedModelVersionId(draft.id ?? null);
+      if (draft.id) {
+        try {
+          recordWorkflowArtifact("model", `LOAD-${draft.id}-${Date.now()}`, "推进模型载入六自由度仿真", draft.validationStatus ?? "unknown", {}, draft.id);
+        } catch {
+          // Model loading must remain available even if local activity logging fails.
+        }
+      }
       setResult(null);
       setError("");
       setSaveNotice("");
@@ -324,12 +335,25 @@ export function QuadrotorWorkbench() {
       createdAt: new Date().toISOString(),
       config: { ...config, motorCommands: [...config.motorCommands] },
       result,
+      modelVersionId: loadedModelVersionId,
     };
     const next = [run, ...history].slice(0, MAX_SAVED_RUNS);
     try {
       window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
       setHistory(next);
-      setSaveNotice("本次仿真已保存到当前浏览器，可从历史记录重新载入。");
+      try {
+        recordWorkflowArtifact("simulation", run.id, "四旋翼六自由度物理仿真", result.status, {
+          integrationMethod: result.integration_method,
+          durationSeconds: result.duration_s,
+          sampleTimeSeconds: result.sample_time_s,
+          peakSpeedMps: result.peak_speed_m_s,
+          peakTiltDeg: result.peak_tilt_deg,
+          hoverFeasible: result.hover_feasible,
+        }, loadedModelVersionId);
+      } catch {
+        // The simulation snapshot is saved even if workflow activity logging is unavailable.
+      }
+      setSaveNotice("本次仿真已保存到当前浏览器，并关联到闭环实验工作台。");
     } catch {
       setSaveNotice("保存失败：浏览器本地存储空间不足。请先导出旧记录或删除历史记录。");
     }
@@ -338,6 +362,7 @@ export function QuadrotorWorkbench() {
   function loadSavedRun(run: SavedRun) {
     setConfig({ ...run.config, motorCommands: [...run.config.motorCommands] });
     setResult(run.result);
+    setLoadedModelVersionId(run.modelVersionId ?? null);
     setError("");
     setSaveNotice(`已载入 ${run.id}，参数与仿真曲线均来自保存时的快照。`);
   }
@@ -356,6 +381,7 @@ export function QuadrotorWorkbench() {
 
   function reset() {
     setConfig(DEFAULT_CONFIG);
+    setLoadedModelVersionId(null);
     setResult(null);
     setError("");
     setSaveNotice("");
@@ -368,7 +394,7 @@ export function QuadrotorWorkbench() {
         <span className="tiny-tag">Rigid body · 4 motors · 17 states</span>
       </div>
       <p className="panel-intro">改变机体质量、惯量、初始姿态或四个电机指令，观察推力差如何产生机体力矩，并通过刚体动力学影响位置、速度和姿态。仿真由后端 RK4 积分，不是前端动画。</p>
-      <div className="quad-identified-model-import"><button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入最新推进系统辨识参数</button>{identifiedModelNotice && <span>{identifiedModelNotice}</span>}</div>
+      <div className="quad-identified-model-import"><button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入当前推进系统模型</button>{identifiedModelNotice && <span>{identifiedModelNotice}</span>}</div>
 
       <div className="quadrotor-frame-note">
         <div><strong>NED 世界系</strong><span>X 北 / Y 东 / Z 地</span></div>
