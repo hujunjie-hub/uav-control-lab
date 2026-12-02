@@ -570,6 +570,7 @@ export function QuadrotorMotorIdentificationLab() {
         createdAt: snapshot.createdAt,
         source: snapshot.source,
         dataSource: snapshot.dataSource,
+        estimator: snapshot.estimator,
         validationStatus: snapshot.validationStatus,
         operatingConditions: snapshot.operatingConditions,
         parameters: snapshot.parameters,
