@@ -389,3 +389,62 @@ class QuadrotorNMPCResponse(BaseModel):
     predicted_motor_speeds_rad_s: list[list[float]]
     active_constraints: list[str]
     message: str
+
+
+class QuadrotorSILRolloutRequest(BaseModel):
+    controller: QuadrotorNMPCRequest
+    steps: int = Field(default=5, ge=1, le=10)
+    disturbance_force_ned_n: list[float] = Field(
+        default_factory=lambda: [0.0, 0.0, 0.0],
+        min_length=3,
+        max_length=3,
+    )
+    plant_mass_scale: float = Field(default=1.05, ge=0.5, le=1.5)
+    plant_inertia_scale: float = Field(default=1.05, ge=0.5, le=1.5)
+    plant_thrust_coefficient_scale: float = Field(default=0.95, ge=0.5, le=1.5)
+    plant_torque_coefficient_scale: float = Field(default=1.0, ge=0.5, le=1.5)
+    plant_motor_time_constant_scale: float = Field(default=1.1, ge=0.5, le=2.0)
+    plant_linear_drag_scale: float = Field(default=1.1, ge=0.5, le=2.0)
+    plant_angular_damping_scale: float = Field(default=1.0, ge=0.5, le=2.0)
+    sensor_noise_position_std_m: float = Field(default=0.002, ge=0, le=0.1)
+    sensor_noise_velocity_std_m_s: float = Field(default=0.01, ge=0, le=1)
+    sensor_noise_attitude_std_deg: float = Field(default=0.1, ge=0, le=5)
+    sensor_noise_body_rate_std_rad_s: float = Field(default=0.005, ge=0, le=1)
+    sensor_noise_motor_speed_std_rad_s: float = Field(default=1.0, ge=0, le=100)
+    random_seed: int = Field(default=42, ge=1, le=999999)
+
+    @model_validator(mode="after")
+    def validate_sil_rollout(self):
+        if any(not math.isfinite(value) for value in self.disturbance_force_ned_n):
+            raise ValueError("SIL disturbance force must contain finite values")
+        if any(abs(value) > 20.0 for value in self.disturbance_force_ned_n):
+            raise ValueError("SIL disturbance force components must be within 20 N")
+        return self
+
+
+class QuadrotorSILSample(BaseModel):
+    step: int
+    time_s: float
+    actual_position_ned_m: list[float]
+    measured_position_ned_m: list[float]
+    actual_velocity_ned_m_s: list[float]
+    actual_attitude_euler_deg: list[float]
+    actual_motor_speeds_rad_s: list[float]
+    first_motor_commands: list[float] | None
+    solver_status: str
+    solver_time_ms: float
+    dynamics_max_residual: float
+    control_authorized: bool
+
+
+class QuadrotorSILRolloutResponse(BaseModel):
+    status: str
+    steps_requested: int
+    steps_completed: int
+    solver_failures: int
+    total_solver_time_ms: float
+    final_position_ned_m: list[float]
+    final_velocity_ned_m_s: list[float]
+    final_position_error_ned_m: list[float]
+    trace: list[QuadrotorSILSample]
+    message: str
