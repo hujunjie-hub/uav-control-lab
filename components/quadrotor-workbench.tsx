@@ -127,7 +127,7 @@ function exportSimulationCsv(run: SavedRun) {
     sample.total_thrust_n,
     ...sample.body_torque_nm,
   ].map((value) => Number(value).toFixed(9)));
-  const csv = "\\uFEFF" + [header.join(","), ...rows.map((row) => row.join(","))].join("\\n");
+  const csv = "\uFEFF" + [header.join(","), ...rows.map((row) => row.join(","))].join("\n");
   downloadBlob(`${run.id}.csv`, csv, "text/csv;charset=utf-8");
 }
 
