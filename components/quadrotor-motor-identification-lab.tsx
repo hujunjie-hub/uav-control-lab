@@ -274,6 +274,7 @@ export function QuadrotorMotorIdentificationLab() {
   const [validationHistory, setValidationHistory] = useState<ValidationResponse[]>([]);
   const [validationHistoryLoaded, setValidationHistoryLoaded] = useState(false);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(VALIDATION_HISTORY_KEY);
@@ -296,6 +297,7 @@ export function QuadrotorMotorIdentificationLab() {
       setNotice("独立验证结果无法写入浏览器本地存储；请保留当前页面或截图记录。");
     }
   }, [validationHistory, validationHistoryLoaded]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   function updateConfig<K extends keyof Config>(key: K, value: Config[K]) {
     setConfig((previous) => ({ ...previous, [key]: value }));
