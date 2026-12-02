@@ -92,7 +92,7 @@ def solve_linear_mpc(request: LinearMPCRequest) -> LinearMPCResponse:
             max_iter=request.max_iterations,
             time_limit=request.time_limit,
         )
-        solution = solver.solve()
+        solution = solver.solve(raise_error=False)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"OSQP failed to run: {exc}") from exc
 
