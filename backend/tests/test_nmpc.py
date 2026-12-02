@@ -137,7 +137,7 @@ def test_quadrotor_nmpc_deadline_never_authorizes_an_unverified_command(monkeypa
     assert body["first_motor_commands"] is None
     assert body["control_sequence"] == []
     assert body["solver_deadline_reached"] is True
-    assert "invoke_existing_flight_controller_failsafe" in body["fallback_action"]
+    assert body["fallback_action"] == "stop_simulation_step; do_not_apply_invalid_control"
 
 
 
