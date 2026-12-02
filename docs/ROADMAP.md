@@ -23,7 +23,7 @@
 - Import synchronized bench CSV records using a documented column contract; export the same measured data and fit results for reproducibility.
 - Store the latest identified propulsion parameters locally and explicitly load them into the six-degree-of-freedom simulator; synthetic and CSV-derived parameters remain clearly distinguished.
 - OLS and command-instrumented 2SLS/IV for noisy RPM; IV motor-lag estimation, first-stage F diagnostics, OLS/IV comparison, and high-RPM-noise regression tests.
-- Independent holdout validation across separately collected run IDs, with frozen-model prediction metrics and per-condition kf/km/τm drift estimates (implemented baseline).
+- Independent holdout validation across separately collected run IDs, with frozen-model prediction metrics, per-condition kf/km/τm drift estimates, and browser-local result history (implemented baseline).
 - Remaining: Chirp, spectral analysis, WLS/RLS, state-space estimation, inertia/drag identification, block-bootstrap uncertainty, and a fuller errors-in-variables / joint maximum-likelihood model.
 
 ## Phase 2 — Interactive discretization laboratory (implemented)
