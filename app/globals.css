@@ -130,3 +130,41 @@
 .topic-complete span{color:#6f988f;text-decoration:line-through;text-decoration-color:#527c73}
 .phase-module-link{display:inline-flex;align-items:center;gap:4px;margin-left:auto;color:#8fd9cd;font-size:9px;white-space:nowrap}
 @media(max-width:700px){.phase-output{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.phase-module-link{margin-left:0}}
+
+/* Interactive six-degree-of-freedom quadrotor physics */
+.quadrotor-workbench{margin-top:0}
+.quadrotor-frame-note{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 14px}
+.quadrotor-frame-note>div{display:flex;flex-direction:column;gap:5px;background:#0f1b29;border:1px solid #293c50;border-radius:6px;padding:10px}
+.quadrotor-frame-note strong{font-size:9px;color:#b4dcd5}
+.quadrotor-frame-note span{font-size:8px;color:#7d92a8;line-height:1.5}
+.quadrotor-controls{grid-template-columns:1fr 1fr;align-items:start}
+.quad-divider{margin-top:13px;padding-top:12px;border-top:1px solid #2a3d51}
+.quad-motor-actions{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 12px}
+.quad-motor-actions .ghost-button{font-size:8px;padding:7px 9px}
+.quad-advanced{margin-top:13px;padding-top:12px;border-top:1px solid #2a3d51}
+.quad-advanced summary{display:flex;align-items:center;gap:7px;color:#9eb2c4;font-size:9px;cursor:pointer;list-style:none;margin-bottom:12px}
+.quad-advanced summary::-webkit-details-marker{display:none}
+.quad-advanced summary svg{color:#79bdb1}
+.quad-advanced[open] summary{margin-bottom:16px}
+.quad-solver-settings{margin-top:13px;padding-top:12px;border-top:1px solid #2a3d51}
+.quad-hover-indicator{display:flex;flex-direction:column;gap:5px;padding:13px;background:#0f1b29;border:1px solid #31504f;border-radius:6px;margin-bottom:12px}
+.quad-hover-indicator span{font-size:9px;color:#8da2b6}
+.quad-hover-indicator strong{font:22px var(--mono);color:#9be0d3}
+.quad-hover-indicator small{font-size:8px;color:#7c93a7}
+.quad-status-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;color:#8196aa;font:9px var(--mono)}
+.quad-result-grid{margin-bottom:12px}
+.quad-final-state{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.quad-final-state>div{background:#0f1b29;border:1px solid #293c50;border-radius:6px;padding:10px;min-width:0}
+.quad-final-state span{display:block;font-size:8px;color:#7f94a9;margin-bottom:7px}
+.quad-final-state strong{display:block;font:9px/1.6 var(--mono);color:#d2e0e8;overflow-wrap:anywhere}
+.quad-chart-heading{margin-top:18px}
+.quadrotor-chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:13px}
+.quadrotor-chart-grid .quadrotor-trajectory-card{grid-column:1/-1}
+.quadrotor-chart-grid .chart-card:last-child{grid-column:1/-1}
+.quad-equation-section{margin-top:22px}
+.quad-equation-section .workbench-section-heading{margin-bottom:12px}
+.quad-assumptions{margin-top:14px}
+.quad-assumptions span{display:block;margin-top:5px}
+@media(max-width:1050px){.quadrotor-frame-note{grid-template-columns:1fr 1fr}.quadrotor-controls{grid-template-columns:1fr}}
+@media(max-width:700px){.quadrotor-chart-grid{grid-template-columns:1fr}.quadrotor-chart-grid .quadrotor-trajectory-card,.quadrotor-chart-grid .chart-card:last-child{grid-column:auto}}
+@media(max-width:560px){.quadrotor-frame-note{grid-template-columns:1fr 1fr}.quad-final-state{grid-template-columns:1fr}.quad-motor-actions{flex-direction:column;align-items:stretch}}
