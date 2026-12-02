@@ -410,6 +410,8 @@ export function QuadrotorNMPCWorkbench() {
     setNotice("");
     setSilError("");
     setSilResult(null);
+    setSilSteps(3);
+    setSilDisturbance(0.05);
   }
 
   const trajectoryData: Data[] = result ? [
@@ -473,7 +475,7 @@ export function QuadrotorNMPCWorkbench() {
       </div>
       <p className="panel-intro">直接使用六自由度物理模型作为非线性预测约束。每个预测节点包含位置、速度、四元数、机体系角速度和四电机转速；优化变量同时包含预测状态与电机指令。求解后可在 SIL 预测模型中推进一步，再用新状态和移位控制序列重新求解。</p>
       <div className="quad-nmpc-import-row">
-        <button className="ghost-button" onClick={loadIdentifiedParameters}><Download size={13} />载入推进系统辨识参数</button>
+        <button className="ghost-button" onClick={loadIdentifiedParameters} disabled={busy || silBusy}><Download size={13} />载入推进系统辨识参数</button>
         <span>{warmStart ? "Warm Start 已就绪" : "首次求解使用悬停电机指令作为初值"}</span>
       </div>
       {notice && <p className="small-hint quad-nmpc-notice">{notice}</p>}
@@ -565,7 +567,7 @@ export function QuadrotorNMPCWorkbench() {
               <div className="small-hint">Warm Start：{result.warm_start_used ? "已使用上一轮移位控制序列" : "未使用，采用悬停初值"}</div>
               <div className="small-hint">活跃约束：{result.active_constraints.length ? result.active_constraints.join(" · ") : "无"}</div>
               <p className="small-hint">{result.message}</p>
-              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.feasible}><StepForward size={14} />在 SIL 预测模型中推进首个采样周期</button>
+              <button className="primary-button quad-nmpc-step-button" onClick={executeFirstPredictedStep} disabled={!result.feasible || busy || silBusy}><StepForward size={14} />在 SIL 预测模型中推进首个采样周期</button>
             </>
           ) : (
             <div className="empty-result"><div className="empty-glyph">NMPC</div><p>设置目标位置、预测步长和约束后运行 SQP。</p><span>优化状态、首个电机指令、预测轨迹和约束活动将在这里显示。</span></div>
