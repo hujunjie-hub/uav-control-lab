@@ -87,10 +87,12 @@ export function ModelRegistry() {
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    refresh();
+    setModels(readModelVersions());
     setLoaded(true);
     const handleStorage = (event: StorageEvent) => {
-      if (!event.key || event.key.includes("model-")) refresh();
+      if (!event.key || event.key.includes("model") || event.key.includes("identified-parameters")) {
+        setModels(readModelVersions());
+      }
     };
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
@@ -116,7 +118,10 @@ export function ModelRegistry() {
     });
   }, [models, query, kindFilter]);
 
-  const selected = models.filter((model) => selectedIds.includes(model.id));
+  const selected = selectedIds.flatMap((id) => {
+    const model = models.find((item) => item.id === id);
+    return model ? [model] : [];
+  });
   const comparable = selected.length === 2 && selected[0].kind === selected[1].kind;
   const comparisonKeys = comparable
     ? [...new Set([...Object.keys(selected[0].parameters), ...Object.keys(selected[1].parameters), ...Object.keys(selected[0].metrics), ...Object.keys(selected[1].metrics)])]
