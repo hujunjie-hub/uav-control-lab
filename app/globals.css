@@ -358,3 +358,6 @@
 .quad-id-validation-drift b{color:#e5c27d}
 @media(max-width:760px){.quad-id-validation-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.quad-id-validation-grid,.quad-id-validation-metrics{grid-template-columns:1fr}}
+
+.quad-id-validation-history{margin:14px 0;padding:14px;background:#0e1a28;border:1px solid #31465a;border-radius:8px}
+.quad-id-validation-note{margin:12px 0;padding:10px;background:#111f2e;border-left:2px solid #8b9caf}
