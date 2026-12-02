@@ -361,3 +361,6 @@
 
 .quad-id-validation-history{margin:14px 0;padding:14px;background:#0e1a28;border:1px solid #31465a;border-radius:8px}
 .quad-id-validation-note{margin:12px 0;padding:10px;background:#111f2e;border-left:2px solid #8b9caf}
+
+.quad-id-validation-history-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.quad-id-validation-history-actions .ghost-button{padding:5px 8px;font-size:8px}
