@@ -22,6 +22,13 @@ if (missingVariableIds.length) {
   errors.push(`Equation traces reference missing dictionary IDs: ${missingVariableIds.join(", ")}`);
 }
 
+const derivationLessons = read("components/derivation-lessons.tsx");
+const inlineVariableIds = [...derivationLessons.matchAll(/\/reference#variable-([A-Za-z0-9_-]+)/g)].map((match) => match[1]);
+const missingInlineVariableIds = [...new Set(inlineVariableIds.filter((id) => !dictionaryIdSet.has(id)))];
+if (missingInlineVariableIds.length) {
+  errors.push(`Inline derivation traces reference missing dictionary IDs: ${missingInlineVariableIds.join(", ")}`);
+}
+
 const equationFiles = [
   "app/foundations/page.tsx",
   "app/models/page.tsx",

@@ -189,7 +189,14 @@
 
 **Teaching rule:** a correct option is not enough. Every checkpoint explains why the answer follows from the model assumptions and why common alternatives are incorrect.
 
-## Remaining Phase 5 audit
+## Phase 5.8 — Trace-link integrity across inline derivations (implemented)
+
+- [x] Extend CI validation beyond the shared registry to inspect inline trace metadata in derivation lessons.
+- [x] Check that every inline `/reference#variable-…` link resolves to a real dictionary entry.
+- [x] Check that all 102 core formulas still have trace metadata and all curriculum stages retain aligned checkpoints.
+- [x] Keep trace validation in the existing frontend lint step so broken knowledge links fail the same CI run as type and lint errors.
+
+
 
 - [ ] Continue chapter-by-chapter equation coverage beyond the five priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.
 - [ ] Compare repeated definitions across pages and backend schemas; keep one authoritative convention for units, frames, state order, and noise assumptions.
