@@ -49,6 +49,7 @@ export default function MpcPage() {
         <MathBlock label="单步离散状态方程" formula={String.raw`\mathbf{x}_{k+1}=A_d\mathbf{x}_k+B_d\mathbf{u}_k`} note="Ad、Bd 来自连续模型的离散化；xk 是当前状态；uk 是当前控制输入。该方程是预测展开的起点。" />
         <MathBlock label="向前展开两步" formula={String.raw`\begin{aligned}\mathbf{x}_{k+1}&=A_d\mathbf{x}_k+B_d\mathbf{u}_k\\\mathbf{x}_{k+2}&=A_d^2\mathbf{x}_k+A_dB_d\mathbf{u}_k+B_d\mathbf{u}_{k+1}\end{aligned}`} note="第二步状态不只取决于初始状态，还取决于前两步控制输入。继续展开即可得到 N 步预测。" />
         <MathBlock label="堆叠成预测矩阵" formula={String.raw`\mathbf{X}=\mathcal{A}\mathbf{x}_k+\mathcal{B}\mathbf{U}`} note="X=[xk+1,…,xk+N]ᵀ；U=[uk,…,uk+N−1]ᵀ；A、B 由 Ad、Bd 和预测步长 N 组成。把预测关系代入二次代价函数，就能得到关于 U 的 QP。" />
+        <MathBlock label="代入预测模型后得到关于控制序列的 QP" formula={String.raw`\begin{aligned}\min_{\mathbf{U}}\quad&\frac{1}{2}\mathbf{U}^{T}H\mathbf{U}+\mathbf{q}^{T}\mathbf{U}\\\text{s.t.}\quad&G\mathbf{U}\leq\mathbf{h}\end{aligned}`} note="把 X=𝒜xk+ℬU 代入二次代价函数，并将状态/输入边界改写成关于 U 的约束，就得到 QP。H、q、G、h 由 Ad、Bd、Q/R/P、参考轨迹和约束边界共同决定；这一步把 MPC 和前面的 QP 标准形式真正连接起来。" />
         <div className="two-col-grid">
           <div><MathBlock label="有限时域目标函数" formula={String.raw`J=\sum_{i=0}^{N-1}\left(\|x_{k+i}-r_{k+i}\|_Q^2+\|u_{k+i}\|_R^2\right)+\|x_{k+N}-r_{k+N}\|_P^2`} note="Q：状态误差权重；R：控制输入权重；P：终端权重；N：预测步长；r：参考状态或轨迹。权重表达性能偏好，不是概率。" /></div>
           <div><MathBlock label="状态、输入与动力学约束" formula={String.raw`x_{k+i}\in\mathcal{X},\quad u_{k+i}\in\mathcal{U},\quad x_{k+i+1}=A_dx_{k+i}+B_du_{k+i}`} note="硬约束不能违反；软约束通过松弛变量允许有限违反并在代价函数中惩罚。不可行时应诊断冲突来源，而不是盲目增加求解器迭代次数。" /></div>
