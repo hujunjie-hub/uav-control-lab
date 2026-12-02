@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Compass, Sigma } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { MathBlock } from "@/components/math-block";
+import { equationTraces } from "@/lib/equation-traces";
 import { LearningContext } from "@/components/learning-context";
 
 export default function FoundationsPage() {
@@ -18,12 +19,12 @@ export default function FoundationsPage() {
         <p className="panel-intro">不要求先学完所有高等数学。只需要在遇到对应模型时，知道数学工具表达什么、为什么需要它，以及它在算法中承担什么作用。</p>
         <div className="two-col-grid">
           <div>
-            <MathBlock label="向量：把同一时刻的多个状态放在一起" formula={String.raw`\mathbf{x}=\begin{bmatrix}p_N& p_E& p_D& v_N& v_E& v_D\end{bmatrix}^{T}`} note="向量把多个有明确单位和坐标含义的分量按固定顺序组织起来。改变排列顺序，就必须同步改变模型矩阵和变量定义。" />
-            <MathBlock label="矩阵：描述状态之间如何耦合" formula={String.raw`\dot{\mathbf{x}}=A\mathbf{x}+B\mathbf{u}`} note="A 描述状态对状态变化率的影响，B 描述输入对状态变化率的影响。矩阵元素的单位由对应行、列变量的单位决定。" />
+            <MathBlock label="向量：把同一时刻的多个状态放在一起" formula={String.raw`\mathbf{x}=\begin{bmatrix}p_N& p_E& p_D& v_N& v_E& v_D\end{bmatrix}^{T}`} note="向量把多个有明确单位和坐标含义的分量按固定顺序组织起来。改变排列顺序，就必须同步改变模型矩阵和变量定义。"  trace={equationTraces.stateVector} />
+            <MathBlock label="矩阵：描述状态之间如何耦合" formula={String.raw`\dot{\mathbf{x}}=A\mathbf{x}+B\mathbf{u}`} note="A 描述状态对状态变化率的影响，B 描述输入对状态变化率的影响。矩阵元素的单位由对应行、列变量的单位决定。"  trace={equationTraces.linearStateEquation} />
           </div>
           <div>
-            <MathBlock label="导数：某个量此刻变化得有多快" formula={String.raw`\dot{x}(t)=\frac{dx(t)}{dt}`} note="位置对时间求导得到速度，速度对时间求导得到加速度。动力学方程通常描述状态的变化率，而不是直接描述最终位置。" />
-            <MathBlock label="微分方程：用变化率定义系统如何演化" formula={String.raw`\dot{\mathbf{x}}(t)=f(\mathbf{x}(t),\mathbf{u}(t),t)`} note="给定初始状态和输入后，求解微分方程就能得到状态随时间变化的轨迹。这是连续时间物理模型的基本形式。" />
+            <MathBlock label="导数：某个量此刻变化得有多快" formula={String.raw`\dot{x}(t)=\frac{dx(t)}{dt}`} note="位置对时间求导得到速度，速度对时间求导得到加速度。动力学方程通常描述状态的变化率，而不是直接描述最终位置。"  trace={equationTraces.derivative} />
+            <MathBlock label="微分方程：用变化率定义系统如何演化" formula={String.raw`\dot{\mathbf{x}}(t)=f(\mathbf{x}(t),\mathbf{u}(t),t)`} note="给定初始状态和输入后，求解微分方程就能得到状态随时间变化的轨迹。这是连续时间物理模型的基本形式。"  trace={equationTraces.nonlinearOde} />
           </div>
         </div>
         <div className="concept-grid">
@@ -33,8 +34,8 @@ export default function FoundationsPage() {
           <div><span className="concept-number">D</span><h3>最优化</h3><p>用于在目标与约束之间寻找最合适的控制序列。</p></div>
         </div>
         <div className="two-col-grid">
-          <MathBlock label="随机模型中的两类噪声" formula={String.raw`\mathbf{x}_{k+1}=f(\mathbf{x}_k,\mathbf{u}_k)+\mathbf{w}_k,\qquad \mathbf{y}_k=h(\mathbf{x}_k)+\mathbf{v}_k`} note="w：过程噪声，影响系统状态如何演化；v：测量噪声，影响我们观察到什么。二者进入模型的位置不同，统计特性也应分别估计。" />
-          <MathBlock label="优化问题的基本语言" formula={String.raw`\min_{\mathbf{z}}\ J(\mathbf{z})\qquad\text{s.t.}\quad g(\mathbf{z})\leq0,\quad h(\mathbf{z})=0`} note="z：待选择的决策变量；J：希望最小化的目标；g、h：不等式和等式约束。后续 KKT、QP 和 MPC 都围绕这三个对象展开。" />
+          <MathBlock label="随机模型中的两类噪声" formula={String.raw`\mathbf{x}_{k+1}=f(\mathbf{x}_k,\mathbf{u}_k)+\mathbf{w}_k,\qquad \mathbf{y}_k=h(\mathbf{x}_k)+\mathbf{v}_k`} note="w：过程噪声，影响系统状态如何演化；v：测量噪声，影响我们观察到什么。二者进入模型的位置不同，统计特性也应分别估计。"  trace={equationTraces.stochasticModel} />
+          <MathBlock label="优化问题的基本语言" formula={String.raw`\min_{\mathbf{z}}\ J(\mathbf{z})\qquad\text{s.t.}\quad g(\mathbf{z})\leq0,\quad h(\mathbf{z})=0`} note="z：待选择的决策变量；J：希望最小化的目标；g、h：不等式和等式约束。后续 KKT、QP 和 MPC 都围绕这三个对象展开。"  trace={equationTraces.optimizationProblem} />
         </div>
       </section>
       <section className="panel" id="system-description">
@@ -45,8 +46,8 @@ export default function FoundationsPage() {
             <div className="flow-step" key={item}><span>0{index + 1}</span><strong>{item}</strong>{index < 3 && <b>→</b>}</div>
           ))}
         </div>
-        <MathBlock label="连续时间状态方程" formula={String.raw`\dot{\mathbf{x}}(t)=f(\mathbf{x}(t),\mathbf{u}(t),\mathbf{d}(t);\boldsymbol\theta)`} note="x：状态；u：控制输入；d：外部扰动；θ：质量、惯量、阻尼等模型参数；f：描述状态变化率的动力学关系。每个向量分量都必须注明单位、坐标系和排列顺序。" />
-        <MathBlock label="离散测量方程" formula={String.raw`\mathbf{y}_k=h(\mathbf{x}_k)+\mathbf{v}_k`} note="y：传感器或实验数据给出的测量；h：状态到测量的映射；v：测量噪声。测量值不一定等于真实状态。" />
+        <MathBlock label="连续时间状态方程" formula={String.raw`\dot{\mathbf{x}}(t)=f(\mathbf{x}(t),\mathbf{u}(t),\mathbf{d}(t);\boldsymbol\theta)`} note="x：状态；u：控制输入；d：外部扰动；θ：质量、惯量、阻尼等模型参数；f：描述状态变化率的动力学关系。每个向量分量都必须注明单位、坐标系和排列顺序。"  trace={equationTraces.continuousSystem} />
+        <MathBlock label="离散测量方程" formula={String.raw`\mathbf{y}_k=h(\mathbf{x}_k)+\mathbf{v}_k`} note="y：传感器或实验数据给出的测量；h：状态到测量的映射；v：测量噪声。测量值不一定等于真实状态。"  trace={equationTraces.measurementEquation} />
         <div className="table-wrap">
           <table>
             <thead><tr><th>概念</th><th>回答的问题</th><th>四旋翼示例</th></tr></thead>

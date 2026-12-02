@@ -157,6 +157,17 @@
 
 **Result:** editing the curriculum stage metadata now updates both the learning roadmap and the corresponding page-level learning context. The next audit will verify that lesson sections and formula definitions follow the same dependency order, not only the page headers.
 
+## Phase 5.5 — Core equation-to-variable trace coverage (implemented)
+
+- [x] Add a shared equation-trace registry so page formulas reference one canonical set of prerequisite, variable, implementation, and experiment links.
+- [x] Add missing dictionary entries for output maps, disturbances, time constants, gains, damping, linearization points, optimization variables/constraints, actuator parameters, and RK4/NMPC notation.
+- [x] Trace every core formula in foundations, dynamics, identification, discretization, MPC/NMPC, and the formula index.
+- [x] Trace all 57 displayed derivation-lesson equations, including intermediate steps in Newton–Euler, OLS/IV, ZOH, H/q, RK4 order conditions, and SQP.
+- [x] Validate that all trace variable IDs exist exactly once in the dictionary and every registered trace key is used.
+- [x] Add a repository validation script and run it as part of the frontend lint/CI step.
+
+**Coverage at this checkpoint:** 102 core-page and derivation-lesson formulas are linked to their knowledge dependencies; 60 shared trace definitions resolve to 82 unique dictionary entries. This is coverage of the audited teaching pages, not a claim that every equation in every simulator/workbench has been audited.
+
 ## Remaining Phase 5 audit
 
 - [ ] Continue chapter-by-chapter equation coverage beyond the five priority derivations; do not mark a chapter complete until every major symbol, assumption, and domain is defined.

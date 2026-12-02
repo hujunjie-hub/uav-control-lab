@@ -1,0 +1,96 @@
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const errors = [];
+const registry = read("lib/equation-traces.ts");
+const dictionary = read("components/reference-dictionary.tsx");
+const curriculum = read("lib/learning-curriculum.ts");
+
+const traceKeys = new Set(
+  [...registry.matchAll(/^\s{2}([A-Za-z]\w*): \{/gm)].map((match) => match[1]),
+);
+const dictionaryIds = [...dictionary.matchAll(/\{ id: "([^"]+)"/g)].map((match) => match[1]);
+const dictionaryIdSet = new Set(dictionaryIds);
+const duplicateDictionaryIds = dictionaryIds.filter((id, index) => dictionaryIds.indexOf(id) !== index);
+if (duplicateDictionaryIds.length) {
+  errors.push(`Duplicate variable dictionary IDs: ${[...new Set(duplicateDictionaryIds)].join(", ")}`);
+}
+
+const traceVariableIds = [...registry.matchAll(/variable\("([^"]+)"/g)].map((match) => match[1]);
+const missingVariableIds = [...new Set(traceVariableIds.filter((id) => !dictionaryIdSet.has(id)))];
+if (missingVariableIds.length) {
+  errors.push(`Equation traces reference missing dictionary IDs: ${missingVariableIds.join(", ")}`);
+}
+
+const equationFiles = [
+  "app/foundations/page.tsx",
+  "app/models/page.tsx",
+  "app/dynamics/page.tsx",
+  "app/identification/page.tsx",
+  "app/discretization/page.tsx",
+  "app/mpc/page.tsx",
+  "app/reference/page.tsx",
+  "components/derivation-lessons.tsx",
+];
+const usedTraceKeys = new Set();
+let formulaCount = 0;
+for (const path of equationFiles) {
+  const source = read(path);
+  const blocks = [...source.matchAll(/<MathBlock\b[\s\S]*?\/>/g)].map((match) => match[0]);
+  formulaCount += blocks.length;
+  for (const block of blocks) {
+    if (!/\btrace=\{/.test(block)) {
+      const label = block.match(/\blabel="([^"]+)"/)?.[1] ?? "unnamed formula";
+      errors.push(`${path}: "${label}" has no equation trace.`);
+    }
+    for (const match of block.matchAll(/equationTraces\.([A-Za-z]\w*)/g)) {
+      const key = match[1];
+      usedTraceKeys.add(key);
+      if (!traceKeys.has(key)) errors.push(`${path}: unknown equation trace key "${key}".`);
+    }
+  }
+}
+for (const key of traceKeys) {
+  if (!usedTraceKeys.has(key)) errors.push(`Unused equation trace definition: "${key}".`);
+}
+
+const stageIds = [...curriculum.matchAll(/"id": "(\d+)"/g)].map((match) => match[1]);
+const stageIdSet = new Set(stageIds);
+if (stageIds.length !== stageIdSet.size) errors.push("Curriculum stage IDs are not unique.");
+const learningPages = [
+  "app/foundations/page.tsx",
+  "app/models/page.tsx",
+  "app/dynamics/page.tsx",
+  "app/identification/page.tsx",
+  "app/discretization/page.tsx",
+  "app/mpc/page.tsx",
+  "app/workspace/page.tsx",
+];
+const boundStageIds = [];
+for (const path of learningPages) {
+  const source = read(path);
+  const contexts = [...source.matchAll(/<LearningContext\s+stageIds=\{\[([^\]]+)\]\}\s*\/>/g)];
+  if (contexts.length !== 1) errors.push(`${path}: expected exactly one curriculum-bound LearningContext.`);
+  for (const context of contexts) {
+    for (const match of context[1].matchAll(/"([^"]+)"/g)) {
+      const id = match[1];
+      boundStageIds.push(id);
+      if (!stageIdSet.has(id)) errors.push(`${path}: unknown curriculum stage ID "${id}".`);
+    }
+  }
+  if (/<LearningContext\b(?!\s+stageIds=)/.test(source)) {
+    errors.push(`${path}: legacy manually-authored LearningContext metadata remains.`);
+  }
+}
+for (const id of stageIdSet) {
+  if (!boundStageIds.includes(id)) errors.push(`Curriculum stage "${id}" is not bound to a learning page.`);
+}
+for (const id of boundStageIds) {
+  if (boundStageIds.filter((value) => value === id).length !== 1) {
+    errors.push(`Curriculum stage "${id}" is bound more than once.`);
+  }
+}
+
+if (errors.length) {
+  throw new Error(`Knowledge-link validation failed:\\n- ${errors.join("\\n- ")}`);
+}

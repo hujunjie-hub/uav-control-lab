@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "node scripts/validate-knowledge-links.mjs && eslint .",
+    "check:knowledge": "node scripts/validate-knowledge-links.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

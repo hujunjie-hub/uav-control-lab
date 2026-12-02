@@ -135,11 +135,11 @@ The MathBlock trace metadata renders these links. Dictionary row IDs use the var
 
 ## Coverage status
 
-The current implementation covers six priority derivation chains and their key equations. This is a focused baseline, not proof that every formula in every chapter has been audited. Remaining work:
+The current implementation links the core equations in foundations, dynamics, identification, discretization, MPC/NMPC, the formula index, and all 57 derivation-lesson formulas. A shared trace registry and a CI validation script check that trace keys and dictionary IDs resolve. This is a focused first-pass audit, not proof that every equation in every simulator and workbench has been audited. Remaining work:
 
 - audit all major equations in foundations, dynamics, propulsion identification, RK4 implementation edge cases, MPC, NMPC, and closed-loop simulation;
 - reconcile repeated symbol definitions against backend request/response schemas;
-- add explicit variable/frame/unit definitions wherever a formula is currently only accompanied by prose;
+- audit remaining formulas in the interactive workbenches and integrated simulation for explicit variable/frame/unit definitions;
 - add learner checkpoints for derivation transitions and common misconceptions;
 - add automated interaction tests for the new workbenches.
 
