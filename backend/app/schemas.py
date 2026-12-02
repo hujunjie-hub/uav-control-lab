@@ -466,6 +466,7 @@ class QuadrotorMotorReferenceParameters(BaseModel):
     thrust_coefficient_n_per_rad_s2: float = Field(gt=0)
     torque_coefficient_nm_per_rad_s2: float = Field(gt=0)
     motor_time_constant_s: float = Field(gt=0, le=2.0)
+    max_motor_speed_rad_s: float = Field(gt=100, le=3000)
     thrust_sensor_bias_n: float = 0.0
     yaw_torque_sensor_bias_nm: float = 0.0
 
@@ -475,6 +476,7 @@ class QuadrotorMotorReferenceParameters(BaseModel):
             self.thrust_coefficient_n_per_rad_s2,
             self.torque_coefficient_nm_per_rad_s2,
             self.motor_time_constant_s,
+            self.max_motor_speed_rad_s,
             self.thrust_sensor_bias_n,
             self.yaw_torque_sensor_bias_nm,
         ]
@@ -545,6 +547,7 @@ class QuadrotorMotorValidationMetrics(BaseModel):
 
 
 class QuadrotorMotorParameterDrift(BaseModel):
+    max_motor_speed_percent: float
     thrust_coefficient_percent: float
     torque_coefficient_percent: float
     motor_time_constant_percent: float
