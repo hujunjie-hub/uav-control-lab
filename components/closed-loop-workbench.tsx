@@ -1093,7 +1093,7 @@ export function ClosedLoopWorkbench() {
       <section className="closed-loop-comparison">
         <div className="panel-heading">
           <div><div className="eyebrow">CROSS-SESSION ANALYSIS</div><h3>跨实验对比</h3></div>
-          <span className="tiny-tag">{comparisonFirst && comparisonSecond ? "A / B 已对齐" : "选择两次实验"}</span>
+          <span className="tiny-tag">{comparisonFirst && comparisonSecond ? "A / B 已选定" : "选择两次实验"}</span>
         </div>
         <div className="closed-loop-comparison-selectors">
           <label>
