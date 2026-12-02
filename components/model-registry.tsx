@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, GitCompareArrows, RefreshCw, Search } from "lucide-react";
 import {
   deleteModelVersion,
+  MODEL_LIBRARY_CHANGED_EVENT,
   readModelVersions,
   type ModelKind,
   type ModelVersion,
@@ -92,13 +93,20 @@ export function ModelRegistry() {
   useEffect(() => {
     setModels(readModelVersions());
     setLoaded(true);
+    const refreshModels = () => {
+      const next = readModelVersions();
+      setModels(next);
+      setSelectedIds((previous) => previous.filter((id) => next.some((model) => model.id === id)));
+    };
     const handleStorage = (event: StorageEvent) => {
-      if (!event.key || event.key.includes("model") || event.key.includes("identified-parameters")) {
-        setModels(readModelVersions());
-      }
+      if (!event.key || event.key.includes("model") || event.key.includes("identified-parameters")) refreshModels();
     };
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+    window.addEventListener(MODEL_LIBRARY_CHANGED_EVENT, refreshModels);
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener(MODEL_LIBRARY_CHANGED_EVENT, refreshModels);
+    };
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
