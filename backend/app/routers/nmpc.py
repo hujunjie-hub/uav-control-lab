@@ -174,6 +174,52 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
             ])
         return np.asarray(margins, dtype=float)
 
+    def dynamics_jacobian(decision: np.ndarray) -> np.ndarray:
+        states, controls = _unpack(decision, horizon)
+        jacobian = np.zeros(
+            (horizon * STATE_DIMENSION, horizon * STATE_DIMENSION + horizon * CONTROL_DIMENSION),
+            dtype=float,
+        )
+        identity = np.eye(STATE_DIMENSION)
+        for index in range(horizon):
+            previous_state = initial_state if index == 0 else states[index - 1]
+            control = controls[index]
+            base_prediction = _rk4_step(previous_state, control, physics, sample_time)
+            control_jacobian = np.empty((STATE_DIMENSION, CONTROL_DIMENSION), dtype=float)
+            for control_index in range(CONTROL_DIMENSION):
+                step = 1e-5
+                perturbed_control = control.copy()
+                perturbed_control[control_index] += step
+                control_jacobian[:, control_index] = (
+                    _rk4_step(previous_state, perturbed_control, physics, sample_time)
+                    - base_prediction
+                ) / step
+
+            row = slice(index * STATE_DIMENSION, (index + 1) * STATE_DIMENSION)
+            current_state_columns = slice(index * STATE_DIMENSION, (index + 1) * STATE_DIMENSION)
+            jacobian[row, current_state_columns] = identity
+            if index > 0:
+                state_jacobian = np.empty((STATE_DIMENSION, STATE_DIMENSION), dtype=float)
+                for state_index in range(STATE_DIMENSION):
+                    step = 1e-5 * max(1.0, abs(float(previous_state[state_index])))
+                    perturbed_state = previous_state.copy()
+                    perturbed_state[state_index] += step
+                    state_jacobian[:, state_index] = (
+                        _rk4_step(perturbed_state, control, physics, sample_time)
+                        - base_prediction
+                    ) / step
+                previous_state_columns = slice(
+                    (index - 1) * STATE_DIMENSION,
+                    index * STATE_DIMENSION,
+                )
+                jacobian[row, previous_state_columns] = -state_jacobian
+            control_columns = slice(
+                horizon * STATE_DIMENSION + index * CONTROL_DIMENSION,
+                horizon * STATE_DIMENSION + (index + 1) * CONTROL_DIMENSION,
+            )
+            jacobian[row, control_columns] = -CONTROL_VARIABLE_SCALE * control_jacobian
+        return jacobian
+
     lower_state = np.tile(
         np.array(
             [-100.0] * 3 + [-request.max_velocity_m_s] * 3
@@ -200,7 +246,7 @@ def solve_quadrotor_nmpc(request: QuadrotorNMPCRequest) -> QuadrotorNMPCResponse
             method="SLSQP",
             bounds=Bounds(lower_bounds, upper_bounds),
             constraints=[
-                {"type": "eq", "fun": dynamics_constraints},
+                {"type": "eq", "fun": dynamics_constraints, "jac": dynamics_jacobian},
                 {"type": "ineq", "fun": state_constraints},
             ],
             options={"maxiter": request.max_iterations, "ftol": 1e-8, "eps": 1e-5, "disp": False},
