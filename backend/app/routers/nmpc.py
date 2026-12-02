@@ -499,7 +499,7 @@ def run_quadrotor_sil_rollout(
             * request.plant_linear_drag_scale
         ),
         "angular_damping_nm_s_per_rad": (
-            controller.angular_damping_nm_per_rad_s
+            controller.angular_damping_nm_s_per_rad
             * request.plant_angular_damping_scale
         ),
         "external_force_ned_n": (
