@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import numpy as np
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.routers import nmpc as nmpc_router
@@ -170,3 +171,28 @@ def test_quadrotor_sil_rollout_re_solves_with_disturbance_and_plant_mismatch():
     assert all(len(sample["first_motor_commands"]) == 4 for sample in body["trace"])
     assert np.all(np.isfinite(body["final_position_ned_m"]))
     assert np.all(np.isfinite(body["final_position_error_ned_m"]))
+
+
+
+def test_quadrotor_sil_rollout_aborts_without_applying_command_on_solver_rejection(monkeypatch):
+    def reject_solver(_request):
+        raise HTTPException(status_code=422, detail="forced NMPC rejection")
+
+    monkeypatch.setattr(nmpc_router, "solve_quadrotor_nmpc", reject_solver)
+    payload = {
+        "controller": default_nmpc_payload(),
+        "steps": 2,
+        "random_seed": 11,
+    }
+
+    response = client.post("/api/v1/nmpc/quadrotor-sil-rollout", json=payload)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "aborted_solver"
+    assert body["steps_completed"] == 0
+    assert body["solver_failures"] == 1
+    assert len(body["trace"]) == 1
+    assert body["trace"][0]["control_authorized"] is False
+    assert body["trace"][0]["first_motor_commands"] is None
+    assert body["final_position_ned_m"] == [0.0, 0.0, 0.0]
